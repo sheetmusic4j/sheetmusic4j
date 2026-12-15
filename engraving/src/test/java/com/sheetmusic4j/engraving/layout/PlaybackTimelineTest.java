@@ -144,6 +144,27 @@ class PlaybackTimelineTest {
     }
 
     @Test
+    void cursorAtMovesToTheNextSystemAtItsFirstOnset() {
+        LayoutResult layout = page(12);
+        PlaybackTimeline timeline = PlaybackTimeline.of(layout);
+        StaffLayout firstStaff = layout.systems().get(0).staves().getFirst();
+        StaffLayout nextStaff = layout.systems().get(1).staves().getFirst();
+        double onset = nextStaff.measures().getFirst().startQuarters();
+        NoteAnchor firstNote = timeline.soundingAt(onset).getFirst();
+
+        CursorPlacement before = timeline.cursorAt(Math.nextDown(onset));
+        assertEquals(0, before.systemIndex());
+        assertEquals(firstStaff.x() + firstStaff.width(), before.x(), 1e-9);
+
+        CursorPlacement at = timeline.cursorAt(onset);
+        assertEquals(1, at.systemIndex());
+        assertEquals(firstNote.x(), at.x(), 1e-9);
+        assertEquals(nextStaff.y(), at.top(), 1e-9);
+
+        assertEquals(1, timeline.cursorAt(Math.nextUp(onset)).systemIndex());
+    }
+
+    @Test
     void cursorAtMatchesCursorXOnOneSystem() {
         LayoutResult layout = layout();
         PlaybackTimeline timeline = PlaybackTimeline.of(layout);
