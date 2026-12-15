@@ -186,9 +186,9 @@ public final class PlaybackTimeline {
     /**
      * The playback cursor at the given musical time on a layout of any
      * number of systems: like {@link #cursorX}, but when the next note is on
-     * the next system the cursor glides to the end of the current one
-     * instead of back across it, and the result tells which system to draw
-     * the line on. Empty layouts give a zero-height cursor at x 0.
+     * the next system the cursor glides to the end of the current one and
+     * moves to the new system at the note's onset. The result tells which
+     * system to draw the line on. Empty layouts give a zero-height cursor at x 0.
      */
     public CursorPlacement cursorAt(double quarters) {
         List<SystemLayout> systems = layout.systems();
@@ -208,13 +208,19 @@ public final class PlaybackTimeline {
             x = sampleX[n - 1];
             system = sampleSystem[n - 1];
         } else {
-            int i = Arrays.binarySearch(sampleOnset, quarters);
-            i = i >= 0 ? Math.max(i, 1) : -i - 1;
-            double span = sampleOnset[i] - sampleOnset[i - 1];
-            double f = span <= 0 ? 0 : (quarters - sampleOnset[i - 1]) / span;
-            system = sampleSystem[i - 1];
-            double target = sampleSystem[i] == system ? sampleX[i] : systemEnd(systems.get(system));
-            x = sampleX[i - 1] + f * (target - sampleX[i - 1]);
+            int index = Arrays.binarySearch(sampleOnset, quarters);
+            if (index >= 0) {
+                x = sampleX[index];
+                system = sampleSystem[index];
+            } else {
+                int next = -index - 1;
+                int previous = next - 1;
+                double span = sampleOnset[next] - sampleOnset[previous];
+                double f = span <= 0 ? 0 : (quarters - sampleOnset[previous]) / span;
+                system = sampleSystem[previous];
+                double target = sampleSystem[next] == system ? sampleX[next] : systemEnd(systems.get(system));
+                x = sampleX[previous] + f * (target - sampleX[previous]);
+            }
         }
         system = Math.clamp(system, 0, systems.size() - 1);
         double[] band = staffBand(systems.get(system));
