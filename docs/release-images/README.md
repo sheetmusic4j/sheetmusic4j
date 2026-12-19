@@ -1,0 +1,12 @@
+# Release images: rendering improvements
+
+Each pair is the same score at the same size, rendered by the commit before the change and by the
+change itself. Sources are in `sources/`; they are synthetic test scores, not real music.
+
+| Pair | Format | What changed |
+|---|---|---|
+| `01-bar-lines-repeats` | MusicXML | Repeat signs, first and second endings and the final bar line are now drawn. |
+| `02-system-breaks` | MusicXML | The line breaks chosen in the file are followed when every line fits the width. |
+| `03-single-staff-bar-line` | All formats | A single staff no longer has a bar line at its left edge. |
+| `04-guitarpro-repeats` | Guitar Pro | Repeats, alternate endings, double bars and the final bar line are imported. |
+| `05-midi-final-bar` | MIDI | An imported MIDI file now ends with a final bar line. |
