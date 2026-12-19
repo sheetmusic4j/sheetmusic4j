@@ -133,6 +133,9 @@ public final class TextBlockLayout {
             if (ScoreAnalysis.hasTuplets(score)) {
                 breathing = Math.max(breathing, gap * 3.0);
             }
+            if (ScoreAnalysis.hasEndings(score)) {
+                breathing = Math.max(breathing, gap * 4.0);
+            }
             consumed += breathing;
         }
         return consumed;

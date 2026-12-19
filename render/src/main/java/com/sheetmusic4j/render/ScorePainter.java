@@ -1395,13 +1395,13 @@ public final class ScorePainter {
     /**
      * Draw a first/second-ending bracket over each contiguous run of
      * measures sharing the same non-null {@link MeasureLayout#ending()}
-     * label: a horizontal line with a short downward tick at each end and
-     * the label centered above it.
+     * label: a horizontal line with a downward hook at each end and the
+     * label inside its left end.
      */
     private void drawEndingBrackets(RenderSurface surface, StaffLayout staff) {
         double gap = staff.lineGap();
-        double y = staff.lineY(0) - gap * 2.2;
-        double tick = gap * 0.6;
+        double y = staff.lineY(0) - gap * 3.0;
+        double tick = gap * 1.8;
         List<MeasureLayout> measures = staff.measures();
         int i = 0;
         while (i < measures.size()) {
@@ -1419,7 +1419,7 @@ public final class ScorePainter {
             surface.strokeLine(x1, y, x1, y + tick);
             surface.strokeLine(x1, y, x2, y);
             surface.strokeLine(x2, y, x2, y + tick);
-            surface.strokeText(label, x1 + gap * 0.5, y - gap * 0.3);
+            surface.strokeText(label, x1 + gap * 0.5, y + gap * 1.4);
         }
     }
 

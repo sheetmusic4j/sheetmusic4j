@@ -114,6 +114,15 @@ public final class ScoreAnalysis {
     }
 
     /**
+     * Whether any measure belongs to a first/second ending, whose bracket is
+     * drawn above the staff.
+     */
+    public static boolean hasEndings(Score score) {
+        return score.parts().stream()
+                .anyMatch(part -> part.measures().stream().anyMatch(measure -> measure.ending().isPresent()));
+    }
+
+    /**
      * Whether any measure in the score carries a chord-symbol annotation.
      */
     public static boolean hasHarmony(Score score) {
