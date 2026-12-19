@@ -37,6 +37,12 @@ public record MeasureStart(double clefOffset, double keyOffset, double timeOffse
                            double contentOffset, double trailingOffset) {
 
     /**
+     * Distance (in staff-line gaps) from a plain barline to the center of the
+     * first note after it.
+     */
+    private static final double BARLINE_NOTE_GAPS = 1.85;
+
+    /**
      * Room (in staff-line gaps) between a barline's last mark and the center
      * of the first note after it: half a notehead plus clear space.
      */
@@ -61,7 +67,8 @@ public record MeasureStart(double clefOffset, double keyOffset, double timeOffse
                                   LayoutOptions options) {
         double gap = options.staffLineGap();
         Measure measure = part.measures().get(measureIdx);
-        double content = gap;
+        // Distances below are measured from MuseScore's engraving.
+        double content = gap * BARLINE_NOTE_GAPS;
         double clefOffset = Double.NaN;
         double keyOffset = Double.NaN;
         double timeOffset = Double.NaN;
@@ -69,19 +76,23 @@ public record MeasureStart(double clefOffset, double keyOffset, double timeOffse
             Clef clef = part.clefAt(measureIdx, staffIdx);
             KeySignature key = part.keyAt(measureIdx);
             TimeSignature time = part.timeAt(measureIdx);
+            // x of the next header item; the clef or a key replaces this.
+            double next = gap;
             if (options.showClef()) {
-                clefOffset = gap * 0.5;
-                content = gap * 4;
+                clefOffset = gap * 0.7;
+                next = gap * 4.9;
+                content = gap * 6.5;
             }
             if (options.showKeySignature() && key.fifths() != 0) {
-                keyOffset = content;
-                content += KeySignatureLayout.positions(clef, key).length * keySignatureAdvance(options)
-                        + gap * 0.5;
+                keyOffset = options.showClef() ? gap * 4.6 : next;
+                next = keyOffset + KeySignatureLayout.positions(clef, key).length * keySignatureAdvance(options)
+                        + gap;
+                content = next + gap * 1.6;
             }
             boolean showTime = (measureIdx == 0 && firstRow) || part.timeChangedAt(measureIdx);
             if (options.showTimeSignature() && time != null && showTime) {
-                timeOffset = content;
-                content += timeSignatureWidth(time, options) + gap;
+                timeOffset = next;
+                content = timeOffset + timeSignatureWidth(time, options) + gap * 2.3;
             }
         }
         double leadingBarlineOffset = Double.NaN;
