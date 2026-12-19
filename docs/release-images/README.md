@@ -10,3 +10,6 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `03-single-staff-bar-line` | All formats | A single staff no longer has a bar line at its left edge. |
 | `04-guitarpro-repeats` | Guitar Pro | Repeats, alternate endings, double bars and the final bar line are imported. |
 | `05-midi-final-bar` | MIDI | An imported MIDI file now ends with a final bar line. |
+| `06-musicxml-fermata-tenuto` | MusicXML | Fermatas and tenuto marks are now drawn. |
+| `07-abc-fermata-tenuto` | ABC | `H`, `!fermata!` and `!tenuto!` are now read and drawn. |
+| `08-lilypond-fermata-tenuto` | LilyPond | `\fermata`, `\tenuto` and `--` are now read and drawn. |
