@@ -68,6 +68,9 @@ import java.util.List;
  */
 public final class Engraver {
 
+    /** Extra room between two systems, in staff-line gaps, on top of the staff spacing. */
+    private static final double SYSTEM_EXTRA_GAPS = 2.0;
+
     public LayoutResult layout(Score score, LayoutOptions options) {
         // 1. Title, subtitle and creators at the top of the page.
         List<TextPlacement> texts = new ArrayList<>();
@@ -103,6 +106,10 @@ public final class Engraver {
         // 5. Lay out each row as a system, stacked top to bottom.
         double y = options.topMargin() + titleBlockHeight;
         for (int rowIdx = 0; rowIdx < plan.rows().size(); rowIdx++) {
+            // Systems stand further apart than the staves within one.
+            if (rowIdx > 0) {
+                y += options.staffLineGap() * SYSTEM_EXTRA_GAPS;
+            }
             y = systemEngraver.layoutRow(rowIdx, y);
         }
         List<SystemLayout> systems = systemEngraver.systems();

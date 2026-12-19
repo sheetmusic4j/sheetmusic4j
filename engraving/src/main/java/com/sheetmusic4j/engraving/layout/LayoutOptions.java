@@ -94,7 +94,7 @@ public final class LayoutOptions {
 
     /** Returns a fresh options instance populated with sensible defaults. */
     public static LayoutOptions defaults() {
-        return new LayoutOptions(10.0, 60.0, 1000.0, 40.0, 20.0, 40.0, 120.0, 32.0);
+        return new LayoutOptions(10.0, 65.0, 1000.0, 40.0, 20.0, 40.0, 120.0, 32.0);
     }
 
     /** Start a new builder pre-populated with {@link #defaults()}. */
