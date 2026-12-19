@@ -54,7 +54,7 @@ public final class AnnotationLayout {
      * Half the maximum opening height (in staff-line gaps) of a crescendo/
      * diminuendo hairpin.
      */
-    private static final double HAIRPIN_HALF_HEIGHT_GAPS = 1.2;
+    private static final double HAIRPIN_HALF_HEIGHT_GAPS = 0.6;
 
     /**
      * Multiplier applied to the staff-line gap to derive the direction text

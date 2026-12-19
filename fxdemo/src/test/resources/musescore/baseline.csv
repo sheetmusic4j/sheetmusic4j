@@ -21,8 +21,8 @@ rendertest-203-sixteenth-line,0.460,0.797
 rendertest-204-accidentals-line,0.635,0.908
 rendertest-205-key-signature-line,0.618,0.886
 rendertest-206-ties-and-slurs,0.482,0.856
-rendertest-207-articulations,0.447,0.829
-rendertest-208-dynamics-hairpins,0.428,0.794
+rendertest-207-articulations,0.460,0.829
+rendertest-208-dynamics-hairpins,0.451,0.779
 rendertest-209-triplets,0.441,0.818
 rendertest-210-chord-line,0.390,0.798
 rendertest-211-two-voices,0.383,0.792
@@ -40,7 +40,7 @@ rendertest-402-piano-line,0.457,0.608
 rendertest-403-duet-line,0.378,0.580
 rendertest-404-satb,0.308,0.496
 rendertest-405-piano-three-lines,0.204,0.307
-rendertest-501-piano-voices-and-expression,0.247,0.401
+rendertest-501-piano-voices-and-expression,0.247,0.400
 rendertest-502-piano-titled,0.213,0.357
 rendertest-503-repeats-and-voltas,0.326,0.568
-rendertest-504-piano-dense,0.175,0.375
+rendertest-504-piano-dense,0.178,0.376

@@ -10,6 +10,7 @@ import com.sheetmusic4j.core.model.Articulation;
 import com.sheetmusic4j.core.model.Chord;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Direction;
+import com.sheetmusic4j.core.model.DirectionType;
 import com.sheetmusic4j.core.model.Harmony;
 import com.sheetmusic4j.core.model.KeySignature;
 import com.sheetmusic4j.core.model.Measure;
@@ -190,7 +191,14 @@ public final class StaffRowEngraver {
             double elementX = columns.xAt(columnX, timed.onset(), contentStart);
             if (element instanceof Direction direction) {
                 if (staffIdx == 0) {
-                    annotations.placeDirection(direction, elementX, measureTopY);
+                    // A hairpin that stops after the last note runs to the
+                    // end of the measure, not back to that note.
+                    boolean closesAtMeasureEnd = direction.type() instanceof DirectionType.Wedge wedge
+                            && wedge.type() == DirectionType.WedgeType.STOP
+                            && timed.onset().toDouble() >= measureDurQ - 1e-9;
+                    annotations.placeDirection(direction,
+                            closesAtMeasureEnd ? cursorX + measureWidth - row.trailingOffset(idx) : elementX,
+                            measureTopY);
                 }
             } else if (element instanceof Harmony harmony) {
                 if (staffIdx == 0) {
