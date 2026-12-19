@@ -16,3 +16,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `09-hairpins` | MusicXML, LilyPond | Hairpins ending at a bar line are drawn at full length instead of as a stroke, and are less tall. |
 | `10-volta-brackets` | All formats with endings | First and second ending brackets no longer overlap the title, and look like standard volta brackets. |
 | `11-measure-start-spacing` | All formats | Clef, key signature, time signature and first note have the breathing room of standard engraving. |
+| `12-system-spacing` | All formats | Lines of music are spaced like standard engraving, with more air between systems. |
