@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.sheetmusic4j.core.io.ScoreReader;
+import com.sheetmusic4j.core.model.DynamicMark;
 import com.sheetmusic4j.core.model.Accidental;
 import com.sheetmusic4j.core.model.Articulation;
 import com.sheetmusic4j.core.model.Attributes;
@@ -1176,8 +1177,13 @@ public final class AbcReader implements ScoreReader {
                             case "fermata" -> Articulation.FERMATA;
                             case "tenuto" -> Articulation.TENUTO;
                             case "accent", ">", "emphasis" -> Articulation.ACCENT;
-                            default -> null; // other decorations have no model representation
+                            default -> null;
                         };
+                        DirectionType direction = directionDecoration(work.substring(i + 1, close));
+                        if (direction != null) {
+                            pendingElements.add(new Direction(direction,
+                                    com.sheetmusic4j.core.model.Placement.DEFAULT));
+                        }
                         if (decoration != null) {
                             pendingArticulations.add(decoration);
                         }
@@ -1945,4 +1951,26 @@ public final class AbcReader implements ScoreReader {
         mutate.accept(b);
         return b.build();
     }
+    /**
+     * The dynamic or hairpin a decoration such as {@code !mf!} or
+     * {@code !<(!} stands for, or {@code null} for any other decoration.
+     */
+    private static DirectionType directionDecoration(String name) {
+        DirectionType.WedgeType wedge = switch (name) {
+            case "<(", "crescendo(" -> DirectionType.WedgeType.CRESCENDO;
+            case ">(", "diminuendo(" -> DirectionType.WedgeType.DIMINUENDO;
+            case "<)", "crescendo)", ">)", "diminuendo)" -> DirectionType.WedgeType.STOP;
+            default -> null;
+        };
+        if (wedge != null) {
+            return new DirectionType.Wedge(wedge, 1);
+        }
+        for (DynamicMark mark : DynamicMark.values()) {
+            if (mark.name().toLowerCase(java.util.Locale.ROOT).equals(name)) {
+                return new DirectionType.Dynamic(mark);
+            }
+        }
+        return null;
+    }
+
 }
