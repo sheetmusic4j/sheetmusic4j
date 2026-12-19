@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -29,6 +30,7 @@ import com.sheetmusic4j.core.io.ScoreReader;
 import com.sheetmusic4j.core.model.Accidental;
 import com.sheetmusic4j.core.model.Articulation;
 import com.sheetmusic4j.core.model.Attributes;
+import com.sheetmusic4j.core.model.Barline;
 import com.sheetmusic4j.core.model.Beam;
 import com.sheetmusic4j.core.model.Chord;
 import com.sheetmusic4j.core.model.Clef;
@@ -444,12 +446,14 @@ public final class MusicXmlReader implements ScoreReader {
         // right staff instead of shifting into whichever list index the
         // partial block alone would occupy (see readAttributes).
         Map<Integer, Clef> clefsByStaff = new TreeMap<>();
+        // The volta bracket that is open, which may span several measures.
+        String[] openEnding = {null};
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 if ("measure".equals(reader.getLocalName())) {
                     int number = parseIntOr(reader.getAttributeValue(null, "number"), 0);
-                    part.addMeasure(readMeasure(reader, number, divisions, clefsByStaff));
+                    part.addMeasure(readMeasure(reader, number, divisions, clefsByStaff, openEnding));
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT && "part".equals(reader.getLocalName())) {
                 break;
@@ -458,8 +462,9 @@ public final class MusicXmlReader implements ScoreReader {
     }
 
     private Measure readMeasure(XMLStreamReader reader, int number, int[] divisions,
-                                 Map<Integer, Clef> clefsByStaff) throws XMLStreamException {
+                                 Map<Integer, Clef> clefsByStaff, String[] openEnding) throws XMLStreamException {
         Measure.Builder measure = Measure.builder(number);
+        measure.ending(openEnding[0]);
         List<Note> pendingChord = new ArrayList<>();
         // A measure can legally carry more than one <attributes> block (most
         // commonly a mid-measure clef change on one staff of a multi-staff
@@ -491,6 +496,7 @@ public final class MusicXmlReader implements ScoreReader {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
+                    case "barline" -> readBarline(reader, measure, openEnding);
                     case "attributes" -> {
                         Attributes attributes = readAttributes(reader, divisions, currentAttributes, clefsByStaff);
                         if (!attributes.isEmpty()) {
@@ -554,6 +560,57 @@ public final class MusicXmlReader implements ScoreReader {
         }
         flushChord(measure, pendingChord);
         return measure.build();
+    }
+
+    /**
+     * Applies one {@code <barline>} (style, repeat and volta ending) to the
+     * measure; consumes the element. A barline without a location is the one
+     * closing the measure.
+     */
+    private void readBarline(XMLStreamReader reader, Measure.Builder measure, String[] openEnding)
+            throws XMLStreamException {
+        boolean left = "left".equals(reader.getAttributeValue(null, "location"));
+        String style = "";
+        String repeat = "";
+        while (reader.hasNext()) {
+            int event = reader.next();
+            if (event == XMLStreamConstants.START_ELEMENT) {
+                switch (reader.getLocalName()) {
+                    case "bar-style" -> style = readText(reader).trim();
+                    case "repeat" -> {
+                        repeat = Objects.toString(reader.getAttributeValue(null, "direction"), "");
+                        skipElement(reader);
+                    }
+                    case "ending" -> {
+                        if ("start".equals(reader.getAttributeValue(null, "type"))) {
+                            openEnding[0] = reader.getAttributeValue(null, "number");
+                            measure.ending(openEnding[0]);
+                        } else {
+                            openEnding[0] = null; // "stop" or "discontinue": this measure is the last
+                        }
+                        skipElement(reader);
+                    }
+                    default -> skipElement(reader);
+                }
+            } else if (event == XMLStreamConstants.END_ELEMENT && "barline".equals(reader.getLocalName())) {
+                break;
+            }
+        }
+        if (left) {
+            if ("forward".equals(repeat)) {
+                measure.leadingBarline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.FORWARD));
+            } else if ("heavy-light".equals(style)) {
+                measure.leadingBarline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.NONE));
+            }
+        } else if ("backward".equals(repeat)) {
+            measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.BACKWARD));
+        } else {
+            switch (style) {
+                case "light-light" -> measure.barline(new Barline(Barline.Style.DOUBLE, Barline.Repeat.NONE));
+                case "light-heavy" -> measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
+                default -> { /* plain single line */ }
+            }
+        }
     }
 
     /**
