@@ -13,3 +13,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `06-musicxml-fermata-tenuto` | MusicXML | Fermatas and tenuto marks are now drawn. |
 | `07-abc-fermata-tenuto` | ABC | `H`, `!fermata!` and `!tenuto!` are now read and drawn. |
 | `08-lilypond-fermata-tenuto` | LilyPond | `\fermata`, `\tenuto` and `--` are now read and drawn. |
+| `09-hairpins` | MusicXML, LilyPond | Hairpins ending at a bar line are drawn at full length instead of as a stroke, and are less tall. |
