@@ -2,6 +2,7 @@ package com.sheetmusic4j.core.midi;
 
 import com.sheetmusic4j.core.io.ScoreReader;
 import com.sheetmusic4j.core.model.Attributes;
+import com.sheetmusic4j.core.model.Barline;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Duration;
 import com.sheetmusic4j.core.model.KeySignature;
@@ -194,6 +195,9 @@ public final class MidiImporter implements ScoreReader {
                 measure.addElement(Rest.builder()
                         .duration(new Duration((int) restTicks, divisions))
                         .build());
+            }
+            if (m == measureCount - 1) {
+                measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
             }
             part.addMeasure(measure.build());
         }
