@@ -451,14 +451,21 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.end("technical");
         }
         List<Articulation> plain = articulations.stream()
-                .filter(a -> a == Articulation.STACCATO || a == Articulation.ACCENT)
+                .filter(a -> a == Articulation.STACCATO || a == Articulation.ACCENT || a == Articulation.TENUTO)
                 .toList();
         if (!plain.isEmpty()) {
             w.start("articulations");
             for (Articulation articulation : plain) {
-                w.emptyElement(articulation == Articulation.STACCATO ? "staccato" : "accent");
+                w.emptyElement(switch (articulation) {
+                    case STACCATO -> "staccato";
+                    case TENUTO -> "tenuto";
+                    default -> "accent";
+                });
             }
             w.end("articulations");
+        }
+        if (articulations.contains(Articulation.FERMATA)) {
+            w.emptyElement("fermata");
         }
         w.end("notations");
     }

@@ -148,6 +148,8 @@ public final class SmuflGlyphs {
             case ARTICULATION_STACCATO -> "\uE4A2";
             case ARTICULATION_DOWN_BOW -> "\uE610";
             case ARTICULATION_UP_BOW -> "\uE612";
+            case ARTICULATION_TENUTO -> "\uE4A4";
+            case ARTICULATION_FERMATA -> "\uE4C0";
             default -> null;
         };
     }

@@ -19,5 +19,9 @@ public enum Articulation {
     /**
      * Irish roll ornament (MusicXML {@code <ornaments><turn>}; ABC {@code ~}).
      */
-    ROLL
+    ROLL,
+    /** Hold the note for its full value (a dash by the notehead). */
+    TENUTO,
+    /** Pause on the note, held longer than written; always above the staff. */
+    FERMATA
 }

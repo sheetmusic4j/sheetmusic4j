@@ -1171,6 +1171,17 @@ public final class AbcReader implements ScoreReader {
                 if (c == '!' || c == '+') {
                     // Decoration wrapped in the same delimiter.
                     int close = work.indexOf(c, i + 1);
+                    if (close >= 0) {
+                        Articulation decoration = switch (work.substring(i + 1, close)) {
+                            case "fermata" -> Articulation.FERMATA;
+                            case "tenuto" -> Articulation.TENUTO;
+                            case "accent", ">", "emphasis" -> Articulation.ACCENT;
+                            default -> null; // other decorations have no model representation
+                        };
+                        if (decoration != null) {
+                            pendingArticulations.add(decoration);
+                        }
+                    }
                     i = close < 0 ? n : close + 1;
                     continue;
                 }
@@ -1181,7 +1192,7 @@ public final class AbcReader implements ScoreReader {
                     // note. Only consume when clearly a decoration prefix
                     // (single char followed by a note letter or accidental).
                     // Beware: capital A-G are note letters — do NOT skip those.
-                    // '.', '~', 'u', 'v' map to a known Articulation; H, L, M,
+                    // '.', '~', 'u', 'v', 'H' map to a known Articulation; L, M,
                     // O, P, R, S, T are legacy decorations with no model
                     // representation yet and are just consumed. We check the
                     // next char: if it's a note letter/accidental/octave-mark,
@@ -1193,6 +1204,7 @@ public final class AbcReader implements ScoreReader {
                             case '~' -> Articulation.ROLL;
                             case 'v' -> Articulation.DOWN_BOW;
                             case 'u' -> Articulation.UP_BOW;
+                            case 'H' -> Articulation.FERMATA;
                             default -> null;
                         };
                         if (articulation != null) {

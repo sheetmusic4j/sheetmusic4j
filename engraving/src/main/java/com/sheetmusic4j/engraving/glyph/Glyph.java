@@ -172,7 +172,15 @@ public enum Glyph {
      * Irish roll ornament. No dedicated SMuFL codepoint; rendered as a small
      * tilde-like squiggle.
      */
-    ARTICULATION_ROLL;
+    ARTICULATION_ROLL,
+    /**
+     * SMuFL {@code articTenutoAbove} glyph (U+E4A4).
+     */
+    ARTICULATION_TENUTO,
+    /**
+     * SMuFL {@code fermataAbove} glyph (U+E4C0).
+     */
+    ARTICULATION_FERMATA;
 
     /**
      * Look up the {@code TIME_DIGIT_N} glyph for a single digit 0..9.

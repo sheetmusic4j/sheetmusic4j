@@ -62,7 +62,8 @@ public final class ScoreAnalysis {
     public static boolean isAlwaysAbove(Articulation articulation) {
         return articulation == Articulation.DOWN_BOW
                 || articulation == Articulation.UP_BOW
-                || articulation == Articulation.ROLL;
+                || articulation == Articulation.ROLL
+                || articulation == Articulation.FERMATA;
     }
 
     /**

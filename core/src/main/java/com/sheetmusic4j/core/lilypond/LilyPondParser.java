@@ -65,7 +65,7 @@ final class LilyPondParser {
 
     /** Post-event commands with no visible counterpart in the model. */
     private static final Set<String> IGNORED_POST_EVENTS = Set.of(
-            "tenuto", "portato", "fermata", "shortfermata", "longfermata", "verylongfermata",
+            "portato", "shortfermata", "longfermata", "verylongfermata",
             "henzeshortfermata", "henzelongfermata", "veryshortfermata",
             "prall", "mordent", "turn", "reverseturn", "upprall", "downprall", "prallprall",
             "prallmordent", "upmordent", "downmordent", "lineprall", "pralldown", "prallup",
@@ -1161,7 +1161,11 @@ final class LilyPondParser {
                 pos++;
                 return new LyMusic.Artic(Articulation.ACCENT);
             }
-            case '-', '_', '+' -> {
+            case '-' -> {
+                pos++;
+                return new LyMusic.Artic(Articulation.TENUTO);
+            }
+            case '_', '+' -> {
                 pos++;
                 return null;
             }
@@ -1229,7 +1233,7 @@ final class LilyPondParser {
 
     private static boolean isPostEventCommand(String name) {
         return DYNAMICS.contains(name) || IGNORED_POST_EVENTS.contains(name) || switch (name) {
-            case "staccato", "staccatissimo", "accent", "marcato", "upbow", "downbow", "arpeggio", "trill",
+            case "staccato", "staccatissimo", "accent", "marcato", "tenuto", "fermata", "upbow", "downbow", "arpeggio", "trill",
                  "cresc", "crescTextCresc", "decresc", "dim", "cr", "decr", "enddecr", "endcresc", "crescHairpin",
                  "dimHairpin", "fermataMarkup" -> true;
             default -> false;
@@ -1243,6 +1247,8 @@ final class LilyPondParser {
         return switch (name) {
             case "staccato", "staccatissimo" -> new LyMusic.Artic(Articulation.STACCATO);
             case "accent", "marcato" -> new LyMusic.Artic(Articulation.ACCENT);
+            case "tenuto" -> new LyMusic.Artic(Articulation.TENUTO);
+            case "fermata" -> new LyMusic.Artic(Articulation.FERMATA);
             case "upbow" -> new LyMusic.Artic(Articulation.UP_BOW);
             case "downbow" -> new LyMusic.Artic(Articulation.DOWN_BOW);
             case "arpeggio" -> new LyMusic.Artic(Articulation.ROLL);
