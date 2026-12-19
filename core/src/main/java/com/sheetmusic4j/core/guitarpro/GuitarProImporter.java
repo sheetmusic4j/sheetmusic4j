@@ -29,6 +29,7 @@ import org.w3c.dom.NodeList;
 import com.sheetmusic4j.core.internal.BoundedRead;
 import com.sheetmusic4j.core.io.ScoreReader;
 import com.sheetmusic4j.core.model.Attributes;
+import com.sheetmusic4j.core.model.Barline;
 import com.sheetmusic4j.core.model.Beam;
 import com.sheetmusic4j.core.model.Chord;
 import com.sheetmusic4j.core.model.Clef;
@@ -310,6 +311,7 @@ public final class GuitarProImporter implements ScoreReader {
                     }
                 }
 
+                applyBarlines(measure, masterBar, m == masterBars.size() - 1);
                 part.addMeasure(measure.build());
             }
 
@@ -317,6 +319,28 @@ public final class GuitarProImporter implements ScoreReader {
         }
 
         return score.build();
+    }
+
+    /**
+     * Repeat signs, alternate endings and double bars of a master bar, plus
+     * the final bar line closing the piece.
+     */
+    private void applyBarlines(Measure.Builder measure, Element masterBar, boolean last) {
+        Element repeat = firstChild(masterBar, "Repeat");
+        if (repeat != null && "true".equals(repeat.getAttribute("start"))) {
+            measure.leadingRepeatStart(true);
+        }
+        if (repeat != null && "true".equals(repeat.getAttribute("end"))) {
+            measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.BACKWARD));
+        } else if (last) {
+            measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
+        } else if (firstChild(masterBar, "DoubleBar") != null) {
+            measure.barline(new Barline(Barline.Style.DOUBLE, Barline.Repeat.NONE));
+        }
+        String endings = textOf(firstChild(masterBar, "AlternateEndings"));
+        if (endings != null && !endings.isBlank()) {
+            measure.ending(String.join(", ", endings.trim().split("\\s+")));
+        }
     }
 
     /**
