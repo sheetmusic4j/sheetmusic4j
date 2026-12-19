@@ -14,3 +14,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `07-abc-fermata-tenuto` | ABC | `H`, `!fermata!` and `!tenuto!` are now read and drawn. |
 | `08-lilypond-fermata-tenuto` | LilyPond | `\fermata`, `\tenuto` and `--` are now read and drawn. |
 | `09-hairpins` | MusicXML, LilyPond | Hairpins ending at a bar line are drawn at full length instead of as a stroke, and are less tall. |
+| `10-volta-brackets` | All formats with endings | First and second ending brackets no longer overlap the title, and look like standard volta brackets. |
