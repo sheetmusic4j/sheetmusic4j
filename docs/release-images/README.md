@@ -17,3 +17,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `10-volta-brackets` | All formats with endings | First and second ending brackets no longer overlap the title, and look like standard volta brackets. |
 | `11-measure-start-spacing` | All formats | Clef, key signature, time signature and first note have the breathing room of standard engraving. |
 | `12-system-spacing` | All formats | Lines of music are spaced like standard engraving, with more air between systems. |
+| `13-abc-dynamics` | ABC | Dynamics (`!p!`, `!f!`, ...) and hairpins are now read and drawn. |
