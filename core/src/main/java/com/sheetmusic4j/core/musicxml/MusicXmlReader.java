@@ -496,6 +496,13 @@ public final class MusicXmlReader implements ScoreReader {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
+                    case "print" -> {
+                        if ("yes".equals(reader.getAttributeValue(null, "new-system"))
+                                || "yes".equals(reader.getAttributeValue(null, "new-page"))) {
+                            measure.preferSystemBreak(true);
+                        }
+                        skipElement(reader);
+                    }
                     case "barline" -> readBarline(reader, measure, openEnding);
                     case "attributes" -> {
                         Attributes attributes = readAttributes(reader, divisions, currentAttributes, clefsByStaff);

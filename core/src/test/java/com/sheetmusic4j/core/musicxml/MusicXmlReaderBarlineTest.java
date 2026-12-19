@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MusicXmlReaderBarlineTest {
@@ -27,6 +28,19 @@ class MusicXmlReaderBarlineTest {
         return new MusicXmlReader()
                 .read(new ByteArrayInputStream(xml.toString().getBytes(StandardCharsets.UTF_8)))
                 .parts().get(0).measures();
+    }
+
+    @Test
+    void readsSystemAndPageBreaks() throws Exception {
+        List<Measure> measures = read(REST,
+                "<print new-system=\"yes\"><system-layout><system-distance>90</system-distance>"
+                        + "</system-layout></print>" + REST,
+                "<print new-page=\"yes\"/>" + REST);
+
+        assertFalse(measures.get(0).preferSystemBreak());
+        assertTrue(measures.get(1).preferSystemBreak());
+        assertTrue(measures.get(2).preferSystemBreak());
+        assertEquals(1, measures.get(1).elements().size());
     }
 
     @Test

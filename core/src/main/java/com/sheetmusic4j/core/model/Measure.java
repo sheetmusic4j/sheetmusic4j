@@ -18,6 +18,7 @@ public final class Measure {
     private final String ending;
     private final String sectionTitle;
     private final boolean forceSystemBreak;
+    private final boolean preferSystemBreak;
 
     private Measure(Builder builder) {
         this.number = builder.number;
@@ -28,6 +29,7 @@ public final class Measure {
         this.ending = builder.ending;
         this.sectionTitle = builder.sectionTitle;
         this.forceSystemBreak = builder.forceSystemBreak;
+        this.preferSystemBreak = builder.preferSystemBreak;
     }
 
     /**
@@ -123,6 +125,18 @@ public final class Measure {
     }
 
     /**
+     * Whether the source document's own page layout starts a new system at
+     * this measure. Unlike {@link #forceSystemBreak()} this is a hint: the
+     * engraver follows the document's breaks only when all of its systems fit
+     * the available width.
+     *
+     * @return {@code true} if the document starts a system here
+     */
+    public boolean preferSystemBreak() {
+        return preferSystemBreak;
+    }
+
+    /**
      * Creates a new builder for a measure with the given number.
      *
      * @param number the 1-based measure number
@@ -142,6 +156,7 @@ public final class Measure {
         private String ending;
         private String sectionTitle;
         private boolean forceSystemBreak;
+        private boolean preferSystemBreak;
 
         private Builder(int number) {
             this.number = number;
@@ -250,6 +265,18 @@ public final class Measure {
          */
         public Builder forceSystemBreak(boolean forceSystemBreak) {
             this.forceSystemBreak = forceSystemBreak;
+            return this;
+        }
+
+        /**
+         * Marks this measure as starting a system in the source document.
+         *
+         * @param preferSystemBreak whether the document starts a system here
+         * @return this builder
+         * @see Measure#preferSystemBreak()
+         */
+        public Builder preferSystemBreak(boolean preferSystemBreak) {
+            this.preferSystemBreak = preferSystemBreak;
             return this;
         }
 

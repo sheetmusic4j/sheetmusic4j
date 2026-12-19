@@ -77,12 +77,14 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
         if (n == 0) {
             return rows;
         }
+        boolean followDocument = documentBreaksFit(baseWidths, staffWidth, firstSystemHeader, parts, options);
         int start = 0;
         double header = firstSystemHeader;
         double cursor = header;
         for (int i = 0; i < n; i++) {
             double w = baseWidths.get(i);
-            if (i > start && (cursor + w > staffWidth + 1e-6 || forcesBreak(parts, i))) {
+            if (i > start && (cursor + w > staffWidth + 1e-6 || forcesBreak(parts, i)
+                    || followDocument && prefersBreak(parts, i))) {
                 rows.add(new int[]{start, i});
                 start = i;
                 header = HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, start, options);
@@ -93,6 +95,31 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
         }
         rows.add(new int[]{start, n});
         return rows;
+    }
+
+    /**
+     * Whether every system of the source document's own layout fits the
+     * staff width. Following only some of its breaks would leave stray short
+     * rows, so they are followed either all or not at all.
+     */
+    private static boolean documentBreaksFit(List<Double> baseWidths, double staffWidth,
+                                             double firstSystemHeader, List<PartInfo> parts,
+                                             LayoutOptions options) {
+        double cursor = firstSystemHeader;
+        for (int i = 0; i < baseWidths.size(); i++) {
+            if (i > 0 && (prefersBreak(parts, i) || forcesBreak(parts, i))) {
+                cursor = HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, i, options);
+            }
+            cursor += baseWidths.get(i);
+            if (cursor > staffWidth + 1e-6) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean prefersBreak(List<PartInfo> parts, int i) {
+        return parts.stream().anyMatch(p -> i < p.measures().size() && p.measures().get(i).preferSystemBreak());
     }
 
     /**
