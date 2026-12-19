@@ -161,7 +161,8 @@ public final class SystemEngraver {
             staffTop += belowStaffReserve(p);
         }
         List<SystemBarline> barlinesForRow = new ArrayList<>();
-        if (!stavesForRow.isEmpty()) {
+        // A system barline joins staves; a lone staff has none.
+        if (stavesForRow.size() > 1) {
             StaffLayout firstStaff = stavesForRow.get(0);
             StaffLayout lastStaff = stavesForRow.get(stavesForRow.size() - 1);
             barlinesForRow.add(new SystemBarline(

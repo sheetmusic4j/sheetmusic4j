@@ -77,6 +77,7 @@ class SystemBarlineTest {
     void systemBarlineXMatchesStaffLeftEdge() {
         Score score = Score.builder()
                 .addPart(namedPart("P1", "Voice"))
+                .addPart(namedPart("P2", "Piano"))
                 .build();
         LayoutResult layout = new Engraver().layout(score, LayoutOptions.defaults());
         SystemLayout system = layout.systems().get(0);
@@ -84,6 +85,13 @@ class SystemBarlineTest {
         SystemBarline bar = system.barlines().get(0);
         assertEquals(staff.x(), bar.x(), 1e-6,
                 "system barline must sit at the same x as the staff's left edge");
+    }
+
+    @Test
+    void loneStaffHasNoSystemBarline() {
+        Score score = Score.builder().addPart(namedPart("P1", "Voice")).build();
+        LayoutResult layout = new Engraver().layout(score, LayoutOptions.defaults());
+        assertTrue(layout.systems().get(0).barlines().isEmpty());
     }
 
     @Test
@@ -106,7 +114,7 @@ class SystemBarlineTest {
                     .duration(new Duration(4, divisions)).type(NoteType.WHOLE).build());
             pb.addMeasure(mb.build());
         }
-        Score score = Score.builder().addPart(pb.build()).build();
+        Score score = Score.builder().addPart(pb.build()).addPart(namedPart("P2", "Bass")).build();
 
         LayoutOptions defaults = LayoutOptions.defaults();
         LayoutOptions narrow = new LayoutOptions(
