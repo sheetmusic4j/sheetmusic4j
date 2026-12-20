@@ -479,11 +479,8 @@ final class LilyPondParser {
                     skipWhitespace();
                     String value = peek() == '#' ? skipSchemeAndReturn() : parseValueText();
                     if (key.equals("systemStartDelimiter") && value != null) {
-                        String v = value.toLowerCase(Locale.ROOT);
-                        delimiter = v.contains("square") ? "square"
-                                : v.contains("brace") ? "brace"
-                                : v.contains("bracket") ? "bracket"
-                                : v.contains("bar") ? "line" : delimiter;
+                        String style = delimiterName(value);
+                        delimiter = style != null ? style : delimiter;
                     }
                 }
                 continue;
@@ -2694,5 +2691,17 @@ final class LilyPondParser {
         while (!atEnd() && !Character.isWhitespace(peek()) && "{}()\"\\".indexOf(peek()) < 0) {
             pos++;
         }
+    }
+
+    /** The delimiter a {@code systemStartDelimiter} value such as {@code #'SystemStartSquare} names, or null. */
+    static String delimiterName(String value) {
+        if (value == null) {
+            return null;
+        }
+        String v = value.toLowerCase(Locale.ROOT);
+        return v.contains("square") ? "square"
+                : v.contains("brace") ? "brace"
+                : v.contains("bracket") ? "bracket"
+                : v.contains("bar") ? "line" : null;
     }
 }

@@ -55,40 +55,39 @@
 ../fxdemo/src/test/resources/lilypond/ancient-headword.ly|ly,lyrics time
 ../fxdemo/src/test/resources/lilypond/ancient-headword.ly|mid,barlines clefs lyrics measureCount notes time
 ../fxdemo/src/test/resources/lilypond/aucun-snippet.ly|abc,beams clefs lyrics notes tuplets
-../fxdemo/src/test/resources/lilypond/aucun-snippet.ly|ly,beams lyrics measureCount notes partGroups rests ties tuplets
+../fxdemo/src/test/resources/lilypond/aucun-snippet.ly|ly,beams lyrics measureCount notes rests ties tuplets
 ../fxdemo/src/test/resources/lilypond/aucun-snippet.ly|mid,barlines beams clefs lyrics notes partGroups rests ties tuplets
 ../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|abc,creators directions
-../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|ly,creators directions
+../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|ly,creators
 ../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|mid,articulations barlines beams creators directions notes rests ties time
 ../fxdemo/src/test/resources/lilypond/bach-schenker.ly|abc,beams directions time
 ../fxdemo/src/test/resources/lilypond/bach-schenker.ly|ly,directions time
 ../fxdemo/src/test/resources/lilypond/bach-schenker.ly|mid,beams creators directions notes partNames slurs time
 ../fxdemo/src/test/resources/lilypond/cary.ly|abc,beams directions notes rests tuplets
-../fxdemo/src/test/resources/lilypond/cary.ly|ly,beams directions measureCount notes partGroups ties tuplets
+../fxdemo/src/test/resources/lilypond/cary.ly|ly,beams directions measureCount notes ties tuplets
 ../fxdemo/src/test/resources/lilypond/cary.ly|mid,barlines beams creators directions notes partGroups rests ties tuplets
 ../fxdemo/src/test/resources/lilypond/chart.ly|abc,lyrics
 ../fxdemo/src/test/resources/lilypond/chart.ly|ly,chordSymbols lyrics
 ../fxdemo/src/test/resources/lilypond/chart.ly|mid,barlines beams chordSymbols lyrics measureCount notes slurs
 ../fxdemo/src/test/resources/lilypond/granados.ly|abc,articulations beams directions graceNotes notes slurs time tuplets
-../fxdemo/src/test/resources/lilypond/granados.ly|ly,articulations directions time
+../fxdemo/src/test/resources/lilypond/granados.ly|ly,articulations time
 ../fxdemo/src/test/resources/lilypond/granados.ly|mid,articulations barlines beams directions graceNotes notes partNames rests slurs ties time tuplets
 ../fxdemo/src/test/resources/lilypond/orchestra.ly|abc,articulations beams clefs directions notes partGroups ties
-../fxdemo/src/test/resources/lilypond/orchestra.ly|ly,articulations beams directions measureCount notes partGroups rests slurs ties
+../fxdemo/src/test/resources/lilypond/orchestra.ly|ly,articulations beams directions measureCount notes rests slurs ties
 ../fxdemo/src/test/resources/lilypond/orchestra.ly|mid,articulations barlines beams clefs creators directions key measureCount notes partCount partGroups partNames rests slurs ties time
 ../fxdemo/src/test/resources/lilypond/sesto-full.ly|abc,directions lyrics partGroups
-../fxdemo/src/test/resources/lilypond/sesto-full.ly|ly,directions lyrics partGroups
+../fxdemo/src/test/resources/lilypond/sesto-full.ly|ly,lyrics partGroups
 ../fxdemo/src/test/resources/lilypond/sesto-full.ly|mid,barlines beams creators directions lyrics notes partGroups rests ties time
 ../fxdemo/src/test/resources/lilypond/sesto-piano.ly|abc,directions lyrics
-../fxdemo/src/test/resources/lilypond/sesto-piano.ly|ly,directions lyrics
+../fxdemo/src/test/resources/lilypond/sesto-piano.ly|ly,lyrics
 ../fxdemo/src/test/resources/lilypond/sesto-piano.ly|mid,barlines beams creators directions lyrics notes partNames rests ties time
 ../fxdemo/src/test/resources/lilypond/sesto-violin.ly|abc,directions
-../fxdemo/src/test/resources/lilypond/sesto-violin.ly|ly,directions
 ../fxdemo/src/test/resources/lilypond/sesto-violin.ly|mid,barlines beams creators directions notes rests ties time
 ../fxdemo/src/test/resources/lilypond/stockhausen-klavierstueckII.ly|abc,beams clefs notes rests tuplets
 ../fxdemo/src/test/resources/lilypond/stockhausen-klavierstueckII.ly|ly,tuplets
 ../fxdemo/src/test/resources/lilypond/stockhausen-klavierstueckII.ly|mid,barlines beams clefs directions notes partNames rests ties tuplets
 ../fxdemo/src/test/resources/lilypond/tab-example.ly|abc,articulations beams clefs graceNotes notes partGroups slurs ties
-../fxdemo/src/test/resources/lilypond/tab-example.ly|ly,articulations measureCount notes partGroups ties
+../fxdemo/src/test/resources/lilypond/tab-example.ly|ly,articulations measureCount notes ties
 ../fxdemo/src/test/resources/lilypond/tab-example.ly|mid,articulations barlines beams clefs graceNotes notes partGroups rests slurs ties time
 ../fxdemo/src/test/resources/lilypond/theory.ly|mid,barlines clefs partNames rests
 ../fxdemo/src/test/resources/melodymatrix/do-re-mi.mid|abc,partNames title
@@ -126,9 +125,8 @@
 ../fxdemo/src/test/resources/musescore/rendertest-304-auto-line-breaks.musicxml|mid,systemBreaks
 ../fxdemo/src/test/resources/musescore/rendertest-402-piano-line.musicxml|abc,beams notes
 ../fxdemo/src/test/resources/musescore/rendertest-402-piano-line.musicxml|ly,beams
-../fxdemo/src/test/resources/musescore/rendertest-403-duet-line.musicxml|ly,beams partGroups
+../fxdemo/src/test/resources/musescore/rendertest-403-duet-line.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-403-duet-line.musicxml|mid,partGroups
-../fxdemo/src/test/resources/musescore/rendertest-404-satb.musicxml|ly,partGroups
 ../fxdemo/src/test/resources/musescore/rendertest-404-satb.musicxml|mid,partGroups
 ../fxdemo/src/test/resources/musescore/rendertest-405-piano-three-lines.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-405-piano-three-lines.musicxml|mid,systemBreaks
@@ -159,7 +157,7 @@
 ../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|ly,lyrics partGroups time
 ../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|mid,articulations barlines beams clefs creators directions lyrics notes partGroups rests slurs systemBreaks ties time
 ../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|abc,beams clefs creators directions lyrics notes slurs ties
-../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|ly,beams creators directions lyrics
+../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|ly,beams creators lyrics
 ../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|mid,barlines beams clefs creators directions lyrics notes rests slurs systemBreaks ties time
 ../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|abc,beams chordSymbols clefs notes
 ../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|ly,beams chordSymbols clefs lyrics
@@ -171,10 +169,10 @@
 ../fxdemo/src/test/resources/xmlsamples/DebuMandSample.musicxml|ly,articulations beams creators directions lyrics measureCount notes rests slurs ties
 ../fxdemo/src/test/resources/xmlsamples/DebuMandSample.musicxml|mid,articulations barlines beams clefs creators directions graceNotes lyrics notes rests slurs systemBreaks
 ../fxdemo/src/test/resources/xmlsamples/Dichterliebe01.musicxml|abc,beams creators directions lyrics slurs
-../fxdemo/src/test/resources/xmlsamples/Dichterliebe01.musicxml|ly,beams creators directions lyrics
+../fxdemo/src/test/resources/xmlsamples/Dichterliebe01.musicxml|ly,beams creators lyrics
 ../fxdemo/src/test/resources/xmlsamples/Dichterliebe01.musicxml|mid,articulations beams creators directions lyrics notes rests slurs systemBreaks ties
 ../fxdemo/src/test/resources/xmlsamples/Echigo-Jishi.musicxml|abc,creators directions partNames
-../fxdemo/src/test/resources/xmlsamples/Echigo-Jishi.musicxml|ly,creators directions lyrics
+../fxdemo/src/test/resources/xmlsamples/Echigo-Jishi.musicxml|ly,creators lyrics
 ../fxdemo/src/test/resources/xmlsamples/Echigo-Jishi.musicxml|mid,beams creators directions lyrics slurs systemBreaks
 ../fxdemo/src/test/resources/xmlsamples/FaurReveSample.musicxml|abc,beams creators directions lyrics notes ties tuplets
 ../fxdemo/src/test/resources/xmlsamples/FaurReveSample.musicxml|ly,creators directions lyrics measureCount notes rests ties tuplets
@@ -186,12 +184,12 @@
 ../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|ly,articulations creators directions lyrics tuplets
 ../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|mid,articulations barlines beams creators directions lyrics notes rests slurs systemBreaks ties time tuplets
 ../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|abc,beams clefs creators directions notes slurs
-../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|ly,creators directions lyrics
+../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|ly,creators lyrics
 ../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|mid,articulations barlines beams clefs creators directions graceNotes lyrics notes rests slurs systemBreaks ties
 ../fxdemo/src/test/resources/xmlsamples/MozartPianoSonata.musicxml|abc,beams graceNotes notes slurs
 ../fxdemo/src/test/resources/xmlsamples/MozartPianoSonata.musicxml|mid,articulations barlines beams creators graceNotes slurs
 ../fxdemo/src/test/resources/xmlsamples/MozartTrio.musicxml|abc,beams notes
-../fxdemo/src/test/resources/xmlsamples/MozartTrio.musicxml|ly,articulations barlines beams directions measureCount notes partGroups rests slurs ties tuplets
+../fxdemo/src/test/resources/xmlsamples/MozartTrio.musicxml|ly,articulations barlines beams directions measureCount notes rests slurs ties tuplets
 ../fxdemo/src/test/resources/xmlsamples/MozartTrio.musicxml|mid,articulations barlines beams clefs creators directions key measureCount notes partGroups rests slurs systemBreaks ties
 ../fxdemo/src/test/resources/xmlsamples/Saltarello.musicxml|abc,partNames
 ../fxdemo/src/test/resources/xmlsamples/Saltarello.musicxml|ly,endings

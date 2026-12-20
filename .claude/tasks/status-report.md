@@ -146,3 +146,6 @@ staves and chord names are not drawn.
   `Note.tabPosition` and `Part.tabStrings` are new, as is `StaffLayout.lines`. Tablature is not written to
   MusicXML yet; let-ring, slides and hammer-ons are not imported.
 
+- ABC export is one tune with `V:` voices and `%%score` (losses 311 to about 190); the reader shows `"^text"`
+  annotations (image 37).
+- LilyPond export writes part groups and bold or italic text (losses 242 to about 225).

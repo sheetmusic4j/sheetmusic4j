@@ -983,6 +983,12 @@ final class LilyPondInterpreter {
                     target.instrumentName = text;
                 }
             }
+            case "systemStartDelimiter" -> {
+                String style = LilyPondParser.delimiterName(text);
+                if (style != null) {
+                    target.delimiter = style;
+                }
+            }
             case "shortInstrumentName", "shortVocalName" -> {
                 if (text != null && !text.startsWith("#") && !text.isBlank()) {
                     target.shortInstrumentName = text;

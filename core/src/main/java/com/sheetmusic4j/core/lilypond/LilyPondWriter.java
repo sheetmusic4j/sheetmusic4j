@@ -1,5 +1,9 @@
 package com.sheetmusic4j.core.lilypond;
 
+import com.sheetmusic4j.core.model.Placement;
+import com.sheetmusic4j.core.model.PartGroup;
+import com.sheetmusic4j.core.model.GroupSymbol;
+import java.util.Comparator;
 import com.sheetmusic4j.core.model.TimeModification;
 import com.sheetmusic4j.core.model.Syllabic;
 import com.sheetmusic4j.core.model.NoteType;
@@ -106,8 +110,19 @@ public final class LilyPondWriter implements ScoreWriter {
         }
         List<Fraction> lengths = measureLengths(parts);
         w.write("\\score {\n  <<\n");
+        List<PartGroup> groups = nestedGroups(score.partGroups());
         for (int i = 0; i < parts.size(); i++) {
+            for (PartGroup group : groups) {
+                if (group.startPartIndex() == i) {
+                    w.write("    " + openGroup(group) + "\n");
+                }
+            }
             writePart(w, parts.get(i), i, lengths);
+            for (PartGroup group : groups) {
+                if (group.endPartIndex() == i) {
+                    w.write("    >>\n");
+                }
+            }
         }
         w.write("  >>\n}\n");
 
@@ -119,6 +134,46 @@ public final class LilyPondWriter implements ScoreWriter {
                 w.write("%{ " + sanitize(text) + " %}\n");
             }
         }
+    }
+
+    /** The groups that can be written inside one another, outer ones first; crossing ones are left out. */
+    private static List<PartGroup> nestedGroups(List<PartGroup> groups) {
+        List<PartGroup> nested = new ArrayList<>();
+        groups.stream()
+                .filter(group -> group.symbol() != GroupSymbol.NONE)
+                .sorted(Comparator.comparingInt(PartGroup::startPartIndex)
+                        .thenComparing(Comparator.comparingInt(PartGroup::endPartIndex).reversed()))
+                .forEach(group -> {
+                    boolean crosses = nested.stream().anyMatch(other -> other.startPartIndex() < group.startPartIndex()
+                            && group.startPartIndex() <= other.endPartIndex()
+                            && other.endPartIndex() < group.endPartIndex());
+                    if (!crosses) {
+                        nested.add(group);
+                    }
+                });
+        return nested;
+    }
+
+    private static String openGroup(PartGroup group) {
+        StringBuilder with = new StringBuilder();
+        String delimiter = switch (group.symbol()) {
+            case BRACE -> "SystemStartBrace";
+            case SQUARE -> "SystemStartSquare";
+            case LINE -> "SystemStartBar";
+            default -> null;
+        };
+        if (delimiter != null) {
+            with.append(" systemStartDelimiter = #'").append(delimiter);
+        }
+        if (group.name() != null) {
+            with.append(" instrumentName = ").append(quote(group.name()));
+        }
+        if (group.abbreviation() != null) {
+            with.append(" shortInstrumentName = ").append(quote(group.abbreviation()));
+        }
+        // A choir staff is a staff group whose bar lines stop at each staff.
+        String context = group.groupBarline() ? "StaffGroup" : "ChoirStaff";
+        return "\\new " + context + (with.isEmpty() ? "" : " \\with {" + with + " }") + " <<";
     }
 
     /** The length in quarters of each measure: its longest content in any part, else its time signature. */
@@ -343,7 +398,14 @@ public final class LilyPondWriter implements ScoreWriter {
                 case DIMINUENDO -> "\\>";
                 default -> "\\!";
             };
-            case DirectionType.Words words -> "^" + quote(words.text());
+            case DirectionType.Words words -> {
+                String side = direction.placement() == Placement.BELOW ? "_" : "^";
+                if (!words.bold() && !words.italic()) {
+                    yield side + quote(words.text());
+                }
+                yield side + "\\markup { " + (words.bold() ? "\\bold " : "") + (words.italic() ? "\\italic " : "")
+                        + quote(words.text()) + " }";
+            }
             default -> "";
         };
     }
