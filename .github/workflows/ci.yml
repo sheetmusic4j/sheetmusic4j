@@ -6,10 +6,16 @@ on:
   pull_request:
     branches: [ main ]
 
+# A newer push to the same branch or pull request makes the running build obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     name: Build & test (JDK 26, no WebView)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
