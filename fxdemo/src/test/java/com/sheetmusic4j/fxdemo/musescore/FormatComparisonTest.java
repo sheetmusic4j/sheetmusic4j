@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -99,19 +98,7 @@ class FormatComparisonTest {
                 }
             }
         }
-        javaFx = startJavaFx();
-    }
-
-    private static boolean startJavaFx() throws InterruptedException {
-        CountDownLatch started = new CountDownLatch(1);
-        try {
-            Platform.startup(started::countDown);
-        } catch (IllegalStateException alreadyRunning) {
-            return true;
-        } catch (Throwable unavailable) {
-            return false;
-        }
-        return started.await(10, TimeUnit.SECONDS);
+        javaFx = FxToolkit.available();
     }
 
     static Stream<String> fixtures() throws IOException {

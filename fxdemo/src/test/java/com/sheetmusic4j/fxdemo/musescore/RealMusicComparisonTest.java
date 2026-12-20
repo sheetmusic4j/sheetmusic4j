@@ -29,7 +29,6 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -78,15 +77,7 @@ class RealMusicComparisonTest {
                 }
             }
         }
-        CountDownLatch started = new CountDownLatch(1);
-        try {
-            Platform.startup(started::countDown);
-            javaFx = started.await(10, TimeUnit.SECONDS);
-        } catch (IllegalStateException alreadyRunning) {
-            javaFx = true;
-        } catch (Throwable unavailable) {
-            javaFx = false;
-        }
+        javaFx = FxToolkit.available();
     }
 
     /** Sample paths relative to the test resources, one per reference image. */
