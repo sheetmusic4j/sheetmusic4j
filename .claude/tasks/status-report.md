@@ -102,3 +102,39 @@ more. Check the account's usage page against the $200 budget.
 
 **Seen in the pictures, not done:** two-verse ABC lyrics overlap; grace-note runs are drawn wrongly; Guitar Pro tab
 staves and chord names are not drawn.
+
+## 2026-12-20 (evening): export accuracy and words
+
+**Done**, one commit each:
+
+- `RoundTripTest` records, per sample and export format, which aspects are lost
+  (`core/src/test/resources/roundtrip/losses.csv`). A new loss fails the build.
+
+| Export | Losses before | After | Main gains |
+|---|---|---|---|
+| MusicXML | most files | 2 kinds on a few files | bar lines, repeats, endings, octave clefs, tuplets |
+| ABC | 703 | about 320 | bar lines, breaks, words, markings, titles |
+| LilyPond | 689 | about 240 | parts, staves, voices, names, clefs, keys, words |
+| MIDI | 1029 | about 700 | title, signatures, tempo, a track per staff, ties held |
+
+- Reader fixes found this way: MusicXML clef octaves and unnumbered clef changes, ABC `:|[2`.
+- ABC words follow the ABC rules, and every verse is drawn in all formats (image 33).
+- LilyPond 4/4 and 2/2 print as C and cut C (image 32).
+- Grace notes: level double beam, flag on a single one, slur below (image 34).
+
+**Behaviour changes to check**
+
+- All lyric verses now take space under the staff; before, only the first was drawn.
+- MIDI export writes an extra first track and one track per staff.
+
+**Limits**
+
+- "Losses" count file and aspect pairs as read back by our own readers. No `lilypond`, `abc2midi` or other outside
+  program checked the exports, except MuseScore for MusicXML.
+- MuseScore calls two MusicXML exports corrupt (`cary.ly`, `stockhausen-klavierstueckII.ly`).
+
+**Next**
+
+1. Guitar Pro tab staves and chord names.
+2. Words-only directions and part groups in the ABC and LilyPond writers.
+3. Row breaking on multi-line real-music scores.
