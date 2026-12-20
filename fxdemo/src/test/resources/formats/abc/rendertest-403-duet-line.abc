@@ -1,0 +1,11 @@
+X:1
+M:4/4
+L:1/16
+%%score [V1 V2]
+V:V1 clef=treble name="Flute"
+V:V2 clef=bass name="Cello"
+K:C
+V:V1
+g4 e4 c4 e4 | f8 d8 | e2f2 g2a2 g8 | c16 |]
+V:V2
+C,8 E,8 | D,4 F,4 G,8 | C,4 E,4 G,4 E,4 | C,16 |]

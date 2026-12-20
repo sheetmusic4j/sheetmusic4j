@@ -1,0 +1,11 @@
+X:1
+M:4/4
+L:1/16
+%%score {V1 V2}
+V:V1 clef=treble name="Piano"
+V:V2 clef=bass
+K:C
+V:V1
+c4 e4 g4 c'4 |]
+V:V2
+[C,G,]8 [E,G,]8 |]

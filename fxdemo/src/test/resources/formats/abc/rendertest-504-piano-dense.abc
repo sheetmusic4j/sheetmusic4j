@@ -1,0 +1,17 @@
+X:1
+T:RENDER TEST 504 - not real music
+C:Sheetmusic4J
+M:4/4
+L:1/16
+%%score {V1 V2}
+V:V1 clef=treble name="Piano"
+V:V2 clef=bass
+K:C
+V:V1
+!p!(cegc') .b2.g2 (3afd !>!e4 | d6 ef g4 {/a2}g4 | !<(!^fgab c'2_b2 a4 ^g4!<)! | !f!!fermata!c'8 z8 |
+!p!(cegc') .b2.g2 (3afd !>!e4 | d6 ef g4 {/a2}g4 | !<(!^fgab c'2_b2 a4 ^g4!<)! | !f!!fermata!c'8 z8 |
+!p!(cegc') .b2.g2 (3afd !>!e4 | d6 ef g4 {/a2}g4 | !<(!^fgab c'2_b2 a4 ^g4!<)! | !f!!fermata!c'8 z8 |]
+V:V2
+[C,G,E]8 [D,G,F]8 | B,,2D,2 G,2D,2 C,2E,2 G,2E,2 | D,4 ^F,4 [_B,,=F,]4 [E,B,]4 | !fermata![C,,C,]8 z8 |
+[C,G,E]8 [D,G,F]8 | B,,2D,2 G,2D,2 C,2E,2 G,2E,2 | D,4 ^F,4 [_B,,=F,]4 [E,B,]4 | !fermata![C,,C,]8 z8 |
+[C,G,E]8 [D,G,F]8 | B,,2D,2 G,2D,2 C,2E,2 G,2E,2 | D,4 ^F,4 [_B,,=F,]4 [E,B,]4 | !fermata![C,,C,]8 z8 |]

@@ -1,0 +1,17 @@
+X:1
+M:4/4
+L:1/16
+%%score [V1 V2 V3 V4]
+V:V1 clef=treble name="Soprano"
+V:V2 clef=treble name="Alto"
+V:V3 clef=bass name="Tenor"
+V:V4 clef=bass name="Bass"
+K:C
+V:V1
+e4 f4 g8 | f4 e4 d8 | e16 |]
+V:V2
+c4 c4 B8 | c4 c4 B8 | c16 |]
+V:V3
+G,4 A,4 D8 | A,4 G,4 G,8 | G,16 |]
+V:V4
+C,4 F,4 G,8 | F,4 C,4 G,,8 | C,16 |]

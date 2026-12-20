@@ -1,0 +1,15 @@
+X:1
+M:4/4
+L:1/16
+%%score {V1 V2}
+V:V1 clef=treble name="Piano"
+V:V2 clef=bass
+K:C
+V:V1
+e2e2 f2g2 g2f2 e2d2 | c4 d4 e6 d2 | d4 d2e2 c4 d4 | e8 d8 |
+e2e2 f2g2 g2f2 e2d2 | c4 d4 e6 d2 | d4 d2e2 c4 d4 | e8 d8 |
+e2e2 f2g2 g2f2 e2d2 | c4 d4 e6 d2 | d4 d2e2 c4 d4 | e8 d8 |]
+V:V2
+[C,E,]8 [B,,D,]8 | C,4 G,,4 C,8 | G,,8 [E,G,]8 | C,4 E,4 G,8 |
+[C,E,]8 [B,,D,]8 | C,4 G,,4 C,8 | G,,8 [E,G,]8 | C,4 E,4 G,8 |
+[C,E,]8 [B,,D,]8 | C,4 G,,4 C,8 | G,,8 [E,G,]8 | C,4 E,4 G,8 |]
