@@ -696,6 +696,7 @@ public final class MusicXmlReader implements ScoreReader {
         Integer beats = null;
         Integer beatType = null;
         Integer fifths = null;
+        TimeSignature.Symbol timeSymbol = TimeSignature.Symbol.NUMBERS;
         int nextClefNumber = clefsByStaff.isEmpty() ? 1 : Collections.max(clefsByStaff.keySet()) + 1;
 
         while (reader.hasNext()) {
@@ -708,6 +709,11 @@ public final class MusicXmlReader implements ScoreReader {
                         divisionsValue = d;
                     }
                     case "fifths" -> fifths = parseIntOr(readText(reader), 0);
+                    case "time" -> {
+                        String symbol = reader.getAttributeValue(null, "symbol");
+                        timeSymbol = "common".equals(symbol) ? TimeSignature.Symbol.COMMON
+                                : "cut".equals(symbol) ? TimeSignature.Symbol.CUT : TimeSignature.Symbol.NUMBERS;
+                    }
                     case "beats" -> beats = parseIntOr(readText(reader), 4);
                     case "beat-type" -> beatType = parseIntOr(readText(reader), 4);
                     case "staves" -> stavesValue = parseIntOr(readText(reader), 1);
@@ -746,7 +752,7 @@ public final class MusicXmlReader implements ScoreReader {
             previousInMeasure.keySignature().ifPresent(builder::keySignature);
         }
         if (beats != null && beatType != null) {
-            builder.timeSignature(new TimeSignature(beats, beatType));
+            builder.timeSignature(new TimeSignature(beats, beatType, timeSymbol));
         } else if (previousInMeasure != null) {
             previousInMeasure.timeSignature().ifPresent(builder::timeSignature);
         }

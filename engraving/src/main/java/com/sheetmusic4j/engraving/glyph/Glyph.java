@@ -112,6 +112,10 @@ public enum Glyph {
     TIME_DIGIT_7,
     TIME_DIGIT_8,
     TIME_DIGIT_9,
+    /** SMuFL {@code timeSigCommon} (U+E08A). */
+    TIME_COMMON,
+    /** SMuFL {@code timeSigCutCommon} (U+E08B). */
+    TIME_CUT,
     REST_WHOLE,
     REST_HALF,
     REST_QUARTER,

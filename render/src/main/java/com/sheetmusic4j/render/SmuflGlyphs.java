@@ -116,6 +116,8 @@ public final class SmuflGlyphs {
             case REST_THIRTY_SECOND -> "\uE4E8";
             case REST_SIXTY_FOURTH -> "\uE4E9";
             case REST_128TH -> "\uE4EA";
+            case TIME_COMMON -> "\uE08A";
+            case TIME_CUT -> "\uE08B";
             case TIME_DIGIT_0 -> "\uE080";
             case TIME_DIGIT_1 -> "\uE081";
             case TIME_DIGIT_2 -> "\uE082";

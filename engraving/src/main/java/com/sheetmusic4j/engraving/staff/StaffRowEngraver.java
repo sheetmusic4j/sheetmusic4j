@@ -281,6 +281,11 @@ public final class StaffRowEngraver {
      * Place the time-signature digits from {@code startX}.
      */
     private void placeTimeSignature(TimeSignature timeSignature, double startX) {
+        if (timeSignature.symbol() != TimeSignature.Symbol.NUMBERS) {
+            Glyph symbol = timeSignature.symbol() == TimeSignature.Symbol.COMMON ? Glyph.TIME_COMMON : Glyph.TIME_CUT;
+            glyphs.add(new GlyphPlacement(startX, staffY + options.staffLineGap() * 2, symbol, 4));
+            return;
+        }
         String beats = Integer.toString(timeSignature.beats());
         String beatType = Integer.toString(timeSignature.beatType());
         int maxLen = Math.max(beats.length(), beatType.length());

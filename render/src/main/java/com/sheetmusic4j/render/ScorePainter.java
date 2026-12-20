@@ -1026,6 +1026,11 @@ public final class ScorePainter {
                     drawFlaggedRestFallback(surface, staff, glyph, 5);
                 }
             }
+            case TIME_COMMON, TIME_CUT -> {
+                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), gap * 4)) {
+                    surface.strokeText(g == Glyph.TIME_CUT ? "\u00a2" : "C", glyph.x(), glyph.y());
+                }
+            }
             default -> {
                 if (g.timeDigitChar() != null) {
                     if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), gap * 4)) {

@@ -338,10 +338,10 @@ public final class AbcReader implements ScoreReader {
             return null;
         }
         if (v.equals("C")) {
-            return new TimeSignature(4, 4);
+            return new TimeSignature(4, 4, TimeSignature.Symbol.COMMON);
         }
         if (v.equals("C|")) {
-            return new TimeSignature(2, 2);
+            return new TimeSignature(2, 2, TimeSignature.Symbol.CUT);
         }
         int slash = v.indexOf('/');
         if (slash > 0 && slash < v.length() - 1) {

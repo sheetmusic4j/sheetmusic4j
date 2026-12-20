@@ -280,7 +280,11 @@ public final class MusicXmlWriter implements ScoreWriter {
             }
             if (attributes.timeSignature().isPresent()) {
                 TimeSignature time = attributes.timeSignature().get();
-                w.start("time");
+                if (time.symbol() == TimeSignature.Symbol.NUMBERS) {
+                    w.start("time");
+                } else {
+                    w.start("time", "symbol", time.symbol() == TimeSignature.Symbol.COMMON ? "common" : "cut");
+                }
                 w.textElement("beats", Integer.toString(time.beats()));
                 w.textElement("beat-type", Integer.toString(time.beatType()));
                 w.end("time");
