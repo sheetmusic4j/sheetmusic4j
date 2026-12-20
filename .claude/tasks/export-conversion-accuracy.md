@@ -41,3 +41,6 @@ Seen while working on the drawing:
   grace notes, clefs, common/cut time (losses 703 to about 325 across all samples). Also a reader bug: `:|[2` lost the
   repeat. Left: free text, several voices per tune, partial slurs, ties in chords.
 
+- LilyPond fixed: one score for all parts with staves, voices and names; clefs, keys, pickups, long bars, repeats,
+  system breaks, beaming, grace notes, articulations, dynamics, lyrics per verse (losses 689 to about 265). No
+  `lilypond` binary is installed here, so the output is only checked with our own reader.
