@@ -30,3 +30,6 @@ notes as its MusicXML twin, and its AWT and JavaFX drawings are compared with Mu
 `RealMusicComparisonTest` does the same for the real music samples of every format (`realmusic/*.png` references and
 `realmusic/baseline.csv` floors, references written by `tools/generate_realmusic_references.py`). The scores are still
 far from MuseScore (title area, row breaks), so the floors only guard against getting worse.
+
+`CompanionLayoutTest` checks the bars per system against the pictures and PDFs shipped next to the ABC, LilyPond and
+Guitar Pro samples (`companion-layout.csv`).

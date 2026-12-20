@@ -1,0 +1,38 @@
+# sample,bars per system in the picture[,bars per system today where they differ] - see CompanionLayoutTest
+abcsamples/accents.abc,1
+abcsamples/accidentals.abc,1
+abcsamples/bar-lines.abc,4 4 5
+abcsamples/beams.abc,3
+abcsamples/broken-rhythm-markers.abc,4
+abcsamples/chord-symbols.abc,1
+abcsamples/chords.abc,2
+abcsamples/dusty-miller-commented.abc,4 4 4
+abcsamples/grace-notes.abc,2
+abcsamples/jericho-chord-symbols.abc,4 5 4 4
+abcsamples/jericho-tenor-sax.abc,4 5 4 4
+abcsamples/keys-and-modes.abc,3 3 3 3 3
+abcsamples/kitchen-girl-reel.abc,4 4 4 4
+abcsamples/lyrics.abc,2 2 2 2 2 2 2 2
+abcsamples/note-lengths.abc,1
+abcsamples/notes-pitches.abc,7,4
+abcsamples/old-sir-simon-the-king-commented.abc,5 5 2
+abcsamples/paddy-oraffertys-jig.abc,4 5 4 5 4 4
+abcsamples/speed-the-plough.abc,4 4 4 4
+abcsamples/ties-and-slurs.abc,3
+abcsamples/tuplets.abc,1
+abcsamples/unit-note-length.abc,1 1 1
+lilypond/aucun-snippet.ly,3
+lilypond/bach-bwv610.ly,2,1
+lilypond/cary.ly,3
+lilypond/chart.ly,5,4
+lilypond/granados.ly,3,2
+lilypond/orchestra.ly,5,2
+lilypond/sesto-full.ly,4,2
+lilypond/sesto-piano.ly,3
+lilypond/sesto-violin.ly,4,3
+lilypond/stockhausen-klavierstueckII.ly,4,5
+lilypond/tab-example.ly,5,3
+lilypond/theory.ly,4
+guitarpro/death-painkiller/death-painkiller.gp,8 3 2 2 2,2 2 2 2 3
+guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp,4 4 3 3 3
+guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp,8 8 8 8 8 8,3 3 3 3 3 3
