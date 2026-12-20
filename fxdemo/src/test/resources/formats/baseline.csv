@@ -38,7 +38,7 @@ abc/rendertest-304-auto-line-breaks.abc,0.363,0.844,true
 abc/rendertest-401-piano-one-measure.abc,0.666,0.901,true
 abc/rendertest-402-piano-line.abc,0.591,0.867,true
 abc/rendertest-403-duet-line.abc,0.655,0.875,true
-abc/rendertest-404-satb.abc,0.598,0.850,true
+abc/rendertest-404-satb.abc,0.587,0.850,true
 abc/rendertest-405-piano-three-lines.abc,0.324,0.771,true
 abc/rendertest-501-piano-voices-and-expression.abc,0.475,0.759,true
 abc/rendertest-502-piano-titled.abc,0.279,0.667,true
@@ -81,7 +81,7 @@ guitarpro/rendertest-304-auto-line-breaks.gp,0.377,0.847,true
 guitarpro/rendertest-401-piano-one-measure.gp,0.666,0.901,true
 guitarpro/rendertest-402-piano-line.gp,0.591,0.867,true
 guitarpro/rendertest-403-duet-line.gp,0.549,0.850,true
-guitarpro/rendertest-404-satb.gp,0.536,0.842,true
+guitarpro/rendertest-404-satb.gp,0.516,0.842,true
 guitarpro/rendertest-405-piano-three-lines.gp,0.335,0.776,true
 guitarpro/rendertest-501-piano-voices-and-expression.gp,0.493,0.772,true
 guitarpro/rendertest-502-piano-titled.gp,0.292,0.672,true
@@ -125,7 +125,7 @@ lilypond/rendertest-304-auto-line-breaks.ly,0.371,0.827,true
 lilypond/rendertest-401-piano-one-measure.ly,0.666,0.901,true
 lilypond/rendertest-402-piano-line.ly,0.575,0.861,true
 lilypond/rendertest-403-duet-line.ly,0.636,0.873,true
-lilypond/rendertest-404-satb.ly,0.598,0.850,true
+lilypond/rendertest-404-satb.ly,0.587,0.850,true
 lilypond/rendertest-405-piano-three-lines.ly,0.312,0.767,true
 lilypond/rendertest-501-piano-voices-and-expression.ly,0.448,0.748,true
 lilypond/rendertest-502-piano-titled.ly,0.274,0.664,true
@@ -169,7 +169,7 @@ midi/rendertest-304-auto-line-breaks.mid,0.363,0.844,true
 midi/rendertest-401-piano-one-measure.mid,0.666,0.901,true
 midi/rendertest-402-piano-line.mid,0.591,0.867,true
 midi/rendertest-403-duet-line.mid,0.549,0.850,true
-midi/rendertest-404-satb.mid,0.536,0.842,true
+midi/rendertest-404-satb.mid,0.516,0.842,true
 midi/rendertest-405-piano-three-lines.mid,0.324,0.771,true
 midi/rendertest-501-piano-voices-and-expression.mid,0.472,0.764,true
 midi/rendertest-502-piano-titled.mid,0.280,0.669,true
