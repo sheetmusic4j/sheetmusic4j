@@ -943,6 +943,16 @@ public final class ScorePainter {
                     surface.strokeText(">", glyph.x(), glyph.y() + gap * 0.4);
                 }
             }
+            case ARTICULATION_STACCATISSIMO, ARTICULATION_STACCATISSIMO_BELOW -> {
+                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
+                    surface.strokeText("'", glyph.x(), glyph.y() + gap * 0.4);
+                }
+            }
+            case ARTICULATION_MARCATO -> {
+                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
+                    surface.strokeText("^", glyph.x(), glyph.y() + gap * 0.4);
+                }
+            }
             case ARTICULATION_TENUTO -> {
                 if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
                     surface.strokeText("-", glyph.x(), glyph.y() + gap * 0.4);

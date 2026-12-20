@@ -1117,6 +1117,8 @@ public final class MusicXmlReader implements ScoreReader {
                     }
                     case "staccato" -> articulations.add(Articulation.STACCATO);
                     case "accent" -> articulations.add(Articulation.ACCENT);
+                    case "staccatissimo" -> articulations.add(Articulation.STACCATISSIMO);
+                    case "strong-accent" -> articulations.add(Articulation.MARCATO);
                     case "tenuto" -> articulations.add(Articulation.TENUTO);
                     case "fermata" -> articulations.add(Articulation.FERMATA);
                     case "down-bow" -> articulations.add(Articulation.DOWN_BOW);

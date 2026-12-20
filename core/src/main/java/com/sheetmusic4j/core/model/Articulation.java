@@ -20,6 +20,10 @@ public enum Articulation {
      * Irish roll ornament (MusicXML {@code <ornaments><turn>}; ABC {@code ~}).
      */
     ROLL,
+    /** Very short note, marked with a wedge (MusicXML {@code <staccatissimo>}). */
+    STACCATISSIMO,
+    /** Strong accent, the upright wedge (MusicXML {@code <strong-accent>}); always above. */
+    MARCATO,
     /** Hold the note for its full value (a dash by the notehead). */
     TENUTO,
     /** Pause on the note, held longer than written; always above the staff. */

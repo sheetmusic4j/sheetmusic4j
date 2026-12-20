@@ -38,6 +38,8 @@ public final class GlyphMetrics {
             case BRACKET_TOP, BRACKET_BOTTOM -> 0.7;
             case ARTICULATION_STACCATO -> 0.5;
             case ARTICULATION_ACCENT -> 1.2;
+            case ARTICULATION_STACCATISSIMO, ARTICULATION_STACCATISSIMO_BELOW -> 0.5;
+            case ARTICULATION_MARCATO -> 1.0;
             case ARTICULATION_TENUTO -> 1.2;
             case ARTICULATION_FERMATA -> 2.4;
             case ARTICULATION_DOWN_BOW, ARTICULATION_UP_BOW -> 1.2;

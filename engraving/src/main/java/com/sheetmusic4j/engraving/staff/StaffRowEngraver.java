@@ -477,6 +477,9 @@ public final class StaffRowEngraver {
                 articulationY = Math.min(aboveStaff, aboveNote);
             } else {
                 articulationY = stemUp ? y + offset : y - offset;
+                if (stemUp && articulationGlyph == Glyph.ARTICULATION_STACCATISSIMO) {
+                    articulationGlyph = Glyph.ARTICULATION_STACCATISSIMO_BELOW;
+                }
             }
             glyphs.add(new GlyphPlacement(noteX, articulationY, articulationGlyph, staffStep, MarkingCategory.NOTE, note));
             articulationIndex++;

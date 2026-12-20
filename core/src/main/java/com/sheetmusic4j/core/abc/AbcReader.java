@@ -1197,6 +1197,8 @@ public final class AbcReader implements ScoreReader {
                             case "fermata" -> Articulation.FERMATA;
                             case "tenuto" -> Articulation.TENUTO;
                             case "accent", ">", "emphasis" -> Articulation.ACCENT;
+                            case "wedge" -> Articulation.STACCATISSIMO;
+                            case "^", "marcato" -> Articulation.MARCATO;
                             default -> null;
                         };
                         DirectionType direction = directionDecoration(work.substring(i + 1, close));

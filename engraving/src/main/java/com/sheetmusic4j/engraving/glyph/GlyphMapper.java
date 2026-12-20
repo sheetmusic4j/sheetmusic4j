@@ -80,6 +80,8 @@ public final class GlyphMapper {
         return switch (articulation) {
             case STACCATO -> Glyph.ARTICULATION_STACCATO;
             case ACCENT -> Glyph.ARTICULATION_ACCENT;
+            case STACCATISSIMO -> Glyph.ARTICULATION_STACCATISSIMO;
+            case MARCATO -> Glyph.ARTICULATION_MARCATO;
             case DOWN_BOW -> Glyph.ARTICULATION_DOWN_BOW;
             case UP_BOW -> Glyph.ARTICULATION_UP_BOW;
             case ROLL -> Glyph.ARTICULATION_ROLL;

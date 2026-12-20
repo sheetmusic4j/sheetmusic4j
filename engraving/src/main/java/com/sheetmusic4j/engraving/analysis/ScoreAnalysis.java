@@ -63,7 +63,8 @@ public final class ScoreAnalysis {
         return articulation == Articulation.DOWN_BOW
                 || articulation == Articulation.UP_BOW
                 || articulation == Articulation.ROLL
-                || articulation == Articulation.FERMATA;
+                || articulation == Articulation.FERMATA
+                || articulation == Articulation.MARCATO;
     }
 
     /**

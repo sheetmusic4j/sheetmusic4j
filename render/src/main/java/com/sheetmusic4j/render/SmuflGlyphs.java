@@ -145,6 +145,9 @@ public final class SmuflGlyphs {
             case BRACKET_TOP -> "\uE003";
             case BRACKET_BOTTOM -> "\uE004";
             case ARTICULATION_ACCENT -> "\uE4A0";
+            case ARTICULATION_STACCATISSIMO -> "\uE4A6";
+            case ARTICULATION_STACCATISSIMO_BELOW -> "\uE4A7";
+            case ARTICULATION_MARCATO -> "\uE4AC";
             case ARTICULATION_STACCATO -> "\uE4A2";
             case ARTICULATION_DOWN_BOW -> "\uE610";
             case ARTICULATION_UP_BOW -> "\uE612";

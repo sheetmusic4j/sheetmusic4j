@@ -161,6 +161,18 @@ public enum Glyph {
      */
     ARTICULATION_ACCENT,
     /**
+     * SMuFL {@code articStaccatissimoAbove} glyph (U+E4A6).
+     */
+    ARTICULATION_STACCATISSIMO,
+    /**
+     * SMuFL {@code articStaccatissimoBelow} glyph (U+E4A7).
+     */
+    ARTICULATION_STACCATISSIMO_BELOW,
+    /**
+     * SMuFL {@code articMarcatoAbove} glyph (U+E4AC).
+     */
+    ARTICULATION_MARCATO,
+    /**
      * SMuFL {@code stringsDownBow} glyph (U+E610).
      */
     ARTICULATION_DOWN_BOW,

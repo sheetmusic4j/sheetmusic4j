@@ -1155,11 +1155,15 @@ final class LilyPondParser {
             }
             case '!' -> {
                 pos++;
-                return new LyMusic.Artic(Articulation.STACCATO);
+                return new LyMusic.Artic(Articulation.STACCATISSIMO);
             }
-            case '>', '^' -> {
+            case '>' -> {
                 pos++;
                 return new LyMusic.Artic(Articulation.ACCENT);
+            }
+            case '^' -> {
+                pos++;
+                return new LyMusic.Artic(Articulation.MARCATO);
             }
             case '-' -> {
                 pos++;
@@ -1245,8 +1249,10 @@ final class LilyPondParser {
             return new LyMusic.Dynamic(name);
         }
         return switch (name) {
-            case "staccato", "staccatissimo" -> new LyMusic.Artic(Articulation.STACCATO);
-            case "accent", "marcato" -> new LyMusic.Artic(Articulation.ACCENT);
+            case "staccato" -> new LyMusic.Artic(Articulation.STACCATO);
+            case "staccatissimo" -> new LyMusic.Artic(Articulation.STACCATISSIMO);
+            case "accent" -> new LyMusic.Artic(Articulation.ACCENT);
+            case "marcato" -> new LyMusic.Artic(Articulation.MARCATO);
             case "tenuto" -> new LyMusic.Artic(Articulation.TENUTO);
             case "fermata" -> new LyMusic.Artic(Articulation.FERMATA);
             case "upbow" -> new LyMusic.Artic(Articulation.UP_BOW);

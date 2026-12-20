@@ -451,7 +451,8 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.end("technical");
         }
         List<Articulation> plain = articulations.stream()
-                .filter(a -> a == Articulation.STACCATO || a == Articulation.ACCENT || a == Articulation.TENUTO)
+                .filter(a -> a == Articulation.STACCATO || a == Articulation.ACCENT || a == Articulation.TENUTO
+                        || a == Articulation.STACCATISSIMO || a == Articulation.MARCATO)
                 .toList();
         if (!plain.isEmpty()) {
             w.start("articulations");
@@ -459,6 +460,8 @@ public final class MusicXmlWriter implements ScoreWriter {
                 w.emptyElement(switch (articulation) {
                     case STACCATO -> "staccato";
                     case TENUTO -> "tenuto";
+                    case STACCATISSIMO -> "staccatissimo";
+                    case MARCATO -> "strong-accent";
                     default -> "accent";
                 });
             }
