@@ -15,6 +15,9 @@ public final class LyricText {
      */
     public static final double FONT_SIZE_GAPS = 1.4;
 
+    /** Distance between the baselines of two verses, in staff line gaps. */
+    public static final double VERSE_HEIGHT_GAPS = FONT_SIZE_GAPS * 1.2;
+
     private LyricText() {
     }
 

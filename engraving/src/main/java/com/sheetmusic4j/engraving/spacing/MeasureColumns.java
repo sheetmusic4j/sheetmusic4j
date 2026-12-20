@@ -597,7 +597,7 @@ public final class MeasureColumns {
         double fontSize = options.staffLineGap() * LyricText.FONT_SIZE_GAPS;
         double width = 0.0;
         for (Lyric lyric : carrier.lyrics()) {
-            if (lyric.verse() == 1 && !lyric.text().isEmpty()) {
+            if (!lyric.text().isEmpty()) {
                 width = Math.max(width, options.textMetrics().width(LyricText.of(lyric), fontSize));
             }
         }

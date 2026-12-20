@@ -163,15 +163,14 @@ class LyricsTest {
     }
 
     @Test
-    void verseTwoIsNotRendered() {
+    void verseTwoAloneIsRendered() {
         Score score = scoreWithSingleLyricNote(new Lyric("V2only", Syllabic.SINGLE, 2));
         LayoutResult layout = new Engraver().layout(score, LayoutOptions.defaults());
-        assertTrue(lyricTexts(layout).isEmpty(),
-                "verse >= 2 lyrics must not be rendered in the MVP (verse-1 only)");
+        assertEquals("V2only", lyricTexts(layout).get(0).text());
     }
 
     @Test
-    void firstVerseRenderedWhileSecondVerseIsSkipped() {
+    void secondVerseIsRenderedBelowTheFirst() {
         Note note = Note.builder()
                 .pitch(new Pitch(Step.C, 4))
                 .duration(new Duration(1, DIVISIONS))
@@ -185,8 +184,8 @@ class LyricsTest {
                 .build();
         LayoutResult layout = new Engraver().layout(score, LayoutOptions.defaults());
         List<TextPlacement> lyrics = lyricTexts(layout);
-        assertEquals(1, lyrics.size());
-        assertEquals("La", lyrics.get(0).text());
+        assertEquals(List.of("La", "Le"), lyrics.stream().map(TextPlacement::text).toList());
+        assertTrue(lyrics.get(1).y() > lyrics.get(0).y());
     }
 
     @Test

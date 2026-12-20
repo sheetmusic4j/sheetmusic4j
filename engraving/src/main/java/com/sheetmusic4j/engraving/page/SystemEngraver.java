@@ -3,6 +3,7 @@ package com.sheetmusic4j.engraving.page;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.sheetmusic4j.engraving.text.LyricText;
 import com.sheetmusic4j.engraving.analysis.MeasureTimeline;
 import com.sheetmusic4j.engraving.analysis.PartInfo;
 import com.sheetmusic4j.engraving.layout.LayoutOptions;
@@ -242,7 +243,8 @@ public final class SystemEngraver {
         double belowReserve = 0.0;
         if (p.hasLyrics()) {
             belowReserve = Math.max(belowReserve,
-                    options.staffLineGap() * LYRIC_RESERVE_GAPS);
+                    options.staffLineGap()
+                            * (LYRIC_RESERVE_GAPS + (p.lyricVerses() - 1) * LyricText.VERSE_HEIGHT_GAPS));
         }
         if (p.hasDirectionsBelow()) {
             belowReserve = Math.max(belowReserve,

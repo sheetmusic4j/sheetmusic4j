@@ -29,7 +29,7 @@ public final class PartInfo {
     private final Clef[][] clefsPerMeasure; // [measureIndex][staffIndex]
     private final KeySignature[] keyPerMeasure;
     private final TimeSignature[] timePerMeasure;
-    private final boolean hasLyrics;
+    private final int lyricVerses;
     private final boolean[] hasDirectionsAbovePerMeasure;
     private final boolean hasDirectionsBelow;
     private final boolean[] hasHarmonyPerMeasure;
@@ -37,7 +37,7 @@ public final class PartInfo {
 
     private PartInfo(Part part, int staveCount,
                      Clef[][] clefs, KeySignature[] keys, TimeSignature[] times,
-                     boolean hasLyrics,
+                     int lyricVerses,
                      boolean[] hasDirectionsAbovePerMeasure,
                      boolean hasDirectionsBelow,
                      boolean[] hasHarmonyPerMeasure,
@@ -47,7 +47,7 @@ public final class PartInfo {
         this.clefsPerMeasure = clefs;
         this.keyPerMeasure = keys;
         this.timePerMeasure = times;
-        this.hasLyrics = hasLyrics;
+        this.lyricVerses = lyricVerses;
         this.hasDirectionsAbovePerMeasure = hasDirectionsAbovePerMeasure;
         this.hasDirectionsBelow = hasDirectionsBelow;
         this.hasHarmonyPerMeasure = hasHarmonyPerMeasure;
@@ -63,7 +63,12 @@ public final class PartInfo {
     }
 
     public boolean hasLyrics() {
-        return hasLyrics;
+        return lyricVerses > 0;
+    }
+
+    /** How many rows of lyrics the part needs. */
+    public int lyricVerses() {
+        return lyricVerses;
     }
 
     public boolean hasDirectionsBelow() {
@@ -223,15 +228,13 @@ public final class PartInfo {
             }
         }
         return new PartInfo(part, staveCount, clefs, keys, times,
-                visible.test(MarkingCategory.LYRIC) && scanHasLyrics(part),
+                visible.test(MarkingCategory.LYRIC) ? countLyricVerses(part) : 0,
                 aboveMask, belowAny, harmonyMask, timings);
     }
 
-    /**
-     * Whether the part contains at least one verse-1 lyric with non-empty
-     * text, on any note (including the primary member of a chord).
-     */
-    private static boolean scanHasLyrics(Part part) {
+    /** The highest verse number with non-empty text on any note, or {@code 0} without lyrics. */
+    private static int countLyricVerses(Part part) {
+        int verses = 0;
         for (Measure measure : part.measures()) {
             for (MusicElement element : measure.elements()) {
                 Note note = ScoreAnalysis.lyricCarrier(element);
@@ -239,13 +242,13 @@ public final class PartInfo {
                     continue;
                 }
                 for (Lyric lyric : note.lyrics()) {
-                    if (lyric.verse() == 1 && !lyric.text().isEmpty()) {
-                        return true;
+                    if (!lyric.text().isEmpty()) {
+                        verses = Math.max(verses, lyric.verse());
                     }
                 }
             }
         }
-        return false;
+        return verses;
     }
 
     /**

@@ -71,7 +71,7 @@ public final class AnnotationLayout {
 
     /**
      * Distance (in staff-line gaps) from the bottom staff line to the baseline
-     * of the verse-1 lyric row.
+     * of the first lyric row.
      */
     private static final double LYRIC_BASELINE_OFFSET_GAPS = 2.2;
 
@@ -194,9 +194,7 @@ public final class AnnotationLayout {
     }
 
     /**
-     * Emit lyric {@link TextPlacement}s for the given measure element. Only
-     * verse-1 lyrics are rendered in the current MVP scope; verses &gt;= 2 are
-     * captured in the model but not drawn.
+     * Emit lyric {@link TextPlacement}s for the given measure element, one row per verse.
      */
     public void placeLyrics(MusicElement element, double noteX) {
         Note note = ScoreAnalysis.lyricCarrier(element);
@@ -208,15 +206,13 @@ public final class AnnotationLayout {
         double baselineY = staffY + options.staffHeight()
                 + gap * LYRIC_BASELINE_OFFSET_GAPS + fontSize;
         for (Lyric lyric : note.lyrics()) {
-            if (lyric.verse() != 1) {
-                continue;
-            }
             String text = lyric.text();
             if (text.isEmpty()) {
                 continue;
             }
             String rendered = LyricText.of(lyric);
-            texts.add(new TextPlacement(rendered, noteX, baselineY, fontSize,
+            texts.add(new TextPlacement(rendered, noteX,
+                    baselineY + (lyric.verse() - 1) * gap * LyricText.VERSE_HEIGHT_GAPS, fontSize,
                     TextPlacement.Align.CENTER, MarkingCategory.LYRIC));
         }
     }

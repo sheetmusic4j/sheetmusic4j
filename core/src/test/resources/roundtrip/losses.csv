@@ -25,8 +25,6 @@
 ../fxdemo/src/test/resources/abcsamples/keys-and-modes.abc|ly,systemBreaks
 ../fxdemo/src/test/resources/abcsamples/keys-and-modes.abc|mid,barlines beams systemBreaks
 ../fxdemo/src/test/resources/abcsamples/kitchen-girl-reel.abc|mid,barlines beams creators systemBreaks time
-../fxdemo/src/test/resources/abcsamples/lyrics.abc|abc,lyrics
-../fxdemo/src/test/resources/abcsamples/lyrics.abc|ly,lyrics
 ../fxdemo/src/test/resources/abcsamples/lyrics.abc|mid,barlines lyrics systemBreaks
 ../fxdemo/src/test/resources/abcsamples/note-lengths.abc|mid,barlines beams measureCount notes rests ties
 ../fxdemo/src/test/resources/abcsamples/notes-pitches.abc|mid,time
@@ -115,7 +113,6 @@
 ../fxdemo/src/test/resources/musescore/rendertest-210-chord-line.musicxml|abc,beams notes
 ../fxdemo/src/test/resources/musescore/rendertest-211-two-voices.musicxml|abc,notes
 ../fxdemo/src/test/resources/musescore/rendertest-211-two-voices.musicxml|ly,beams
-../fxdemo/src/test/resources/musescore/rendertest-212-lyrics.musicxml|abc,lyrics
 ../fxdemo/src/test/resources/musescore/rendertest-212-lyrics.musicxml|mid,lyrics
 ../fxdemo/src/test/resources/musescore/rendertest-213-pickup-3-4.musicxml|mid,notes rests ties
 ../fxdemo/src/test/resources/musescore/rendertest-214-grace-notes.musicxml|mid,graceNotes
@@ -165,19 +162,19 @@
 ../fxdemo/src/test/resources/xmlsamples/BeetAnGeSample.musicxml|abc,beams clefs creators directions lyrics notes partNames rests slurs ties
 ../fxdemo/src/test/resources/xmlsamples/BeetAnGeSample.musicxml|ly,beams creators directions lyrics
 ../fxdemo/src/test/resources/xmlsamples/BeetAnGeSample.musicxml|mid,barlines beams clefs creators directions graceNotes lyrics notes rests slurs systemBreaks
-../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|abc,articulations beams directions lyrics notes partGroups partNames rests ties time
+../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|abc,articulations beams directions notes partGroups partNames rests ties time
 ../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|ly,lyrics partGroups time
 ../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|mid,articulations barlines beams clefs creators directions lyrics notes partGroups rests slurs systemBreaks ties time
 ../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|abc,beams clefs creators directions lyrics measureCount notes partNames rests slurs systemBreaks ties
 ../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|ly,beams creators directions lyrics
 ../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|mid,barlines beams clefs creators directions lyrics notes rests slurs systemBreaks ties time
-../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|abc,beams chordSymbols clefs directions lyrics notes partNames
+../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|abc,beams chordSymbols clefs directions notes partNames
 ../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|ly,beams chordSymbols clefs lyrics
 ../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|mid,barlines beams chordSymbols clefs creators directions lyrics notes rests systemBreaks ties time
-../fxdemo/src/test/resources/xmlsamples/Chant.musicxml|abc,directions lyrics partNames time
+../fxdemo/src/test/resources/xmlsamples/Chant.musicxml|abc,directions partNames time
 ../fxdemo/src/test/resources/xmlsamples/Chant.musicxml|ly,lyrics time
 ../fxdemo/src/test/resources/xmlsamples/Chant.musicxml|mid,barlines directions lyrics measureCount notes rests slurs time
-../fxdemo/src/test/resources/xmlsamples/DebuMandSample.musicxml|abc,articulations beams clefs creators directions lyrics measureCount notes partNames rests slurs systemBreaks
+../fxdemo/src/test/resources/xmlsamples/DebuMandSample.musicxml|abc,articulations beams clefs creators directions measureCount notes partNames rests slurs systemBreaks
 ../fxdemo/src/test/resources/xmlsamples/DebuMandSample.musicxml|ly,articulations beams creators directions lyrics measureCount notes rests slurs ties
 ../fxdemo/src/test/resources/xmlsamples/DebuMandSample.musicxml|mid,articulations barlines beams clefs creators directions graceNotes lyrics notes rests slurs systemBreaks
 ../fxdemo/src/test/resources/xmlsamples/Dichterliebe01.musicxml|abc,articulations beams clefs creators directions lyrics notes partNames rests slurs ties
@@ -192,10 +189,10 @@
 ../fxdemo/src/test/resources/xmlsamples/MahlFaGe4Sample.musicxml|abc,articulations beams clefs creators directions lyrics notes partNames rests slurs tuplets
 ../fxdemo/src/test/resources/xmlsamples/MahlFaGe4Sample.musicxml|ly,beams creators directions lyrics tuplets
 ../fxdemo/src/test/resources/xmlsamples/MahlFaGe4Sample.musicxml|mid,articulations barlines beams creators directions lyrics notes rests slurs systemBreaks ties tuplets
-../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|abc,beams clefs creators directions lyrics notes partNames rests slurs ties
+../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|abc,beams clefs creators directions notes partNames rests slurs ties
 ../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|ly,articulations creators directions lyrics tuplets
 ../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|mid,articulations barlines beams creators directions lyrics notes rests slurs systemBreaks ties time tuplets
-../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|abc,beams clefs creators directions graceNotes lyrics notes partNames rests slurs
+../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|abc,beams clefs creators directions graceNotes notes partNames rests slurs
 ../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|ly,creators directions lyrics
 ../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|mid,articulations barlines beams clefs creators directions graceNotes lyrics notes rests slurs systemBreaks ties
 ../fxdemo/src/test/resources/xmlsamples/MozartPianoSonata.musicxml|abc,beams clefs graceNotes notes partNames slurs
@@ -209,7 +206,7 @@
 ../fxdemo/src/test/resources/xmlsamples/SchbAvMaSample.musicxml|abc,articulations beams clefs creators directions lyrics notes partNames rests tuplets
 ../fxdemo/src/test/resources/xmlsamples/SchbAvMaSample.musicxml|ly,beams creators directions lyrics tuplets
 ../fxdemo/src/test/resources/xmlsamples/SchbAvMaSample.musicxml|mid,articulations barlines beams creators directions graceNotes lyrics notes slurs systemBreaks ties time tuplets
-../fxdemo/src/test/resources/xmlsamples/Telemann.musicxml|abc,beams clefs directions lyrics measureCount notes partNames rests slurs systemBreaks
+../fxdemo/src/test/resources/xmlsamples/Telemann.musicxml|abc,beams clefs directions measureCount notes partNames rests slurs systemBreaks
 ../fxdemo/src/test/resources/xmlsamples/Telemann.musicxml|ly,beams directions lyrics measureCount notes rests slurs systemBreaks ties
 ../fxdemo/src/test/resources/xmlsamples/Telemann.musicxml|mid,barlines beams creators directions lyrics notes rests slurs systemBreaks
 src/test/resources/abc/c-major-scale.abc|mid,barlines creators
@@ -248,8 +245,6 @@ src/test/resources/abc/examples/keys-and-modes.abc|abc,systemBreaks
 src/test/resources/abc/examples/keys-and-modes.abc|ly,systemBreaks
 src/test/resources/abc/examples/keys-and-modes.abc|mid,barlines beams systemBreaks
 src/test/resources/abc/examples/kitchen-girl-reel.abc|mid,barlines beams creators systemBreaks time
-src/test/resources/abc/examples/lyrics.abc|abc,lyrics
-src/test/resources/abc/examples/lyrics.abc|ly,lyrics
 src/test/resources/abc/examples/lyrics.abc|mid,barlines lyrics systemBreaks
 src/test/resources/abc/examples/note-lengths.abc|mid,barlines beams measureCount notes rests ties
 src/test/resources/abc/examples/notes-pitches.abc|mid,time
@@ -287,7 +282,5 @@ src/test/resources/lilypond/examples/musical-notation-simple.ly|mid,barlines tim
 src/test/resources/lilypond/examples/orchestral-score.ly|mid,barlines beams creators directions time
 src/test/resources/lilypond/examples/real-music-bach.ly|mid,barlines beams creators time
 src/test/resources/lilypond/examples/real-music-mozart.ly|mid,barlines creators time
-src/test/resources/lilypond/examples/vocal-music-choral.ly|abc,lyrics
 src/test/resources/lilypond/examples/vocal-music-choral.ly|mid,barlines lyrics time
-src/test/resources/lilypond/examples/vocal-music-lied.ly|abc,lyrics
 src/test/resources/lilypond/examples/vocal-music-lied.ly|mid,barlines creators lyrics time

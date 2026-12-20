@@ -9,7 +9,6 @@ import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Beam;
 import com.sheetmusic4j.core.model.Barline;
 import com.sheetmusic4j.core.model.Articulation;
-import java.util.Objects;
 import java.util.Locale;
 import java.util.ArrayList;
 import java.io.BufferedOutputStream;
@@ -214,8 +213,12 @@ public final class AbcWriter implements ScoreWriter {
                 } else if (MeasureTiming.isTimed(element)
                         && MeasureTiming.voiceKey(element).equals(primaryVoice)) {
                     writeElement(line, element, currentKey, measureAccidentals);
-                    sung.add(element instanceof Note note ? note
-                            : element instanceof Chord chord ? chord.notes().get(0) : null);
+                    // Rests take no syllable.
+                    if (element instanceof Note note) {
+                        sung.add(note);
+                    } else if (element instanceof Chord chord) {
+                        sung.add(chord.notes().get(0));
+                    }
                     // Notes written without a space between them are beamed together.
                     if (!beamedToNext(element)) {
                         line.append(' ');
@@ -305,10 +308,9 @@ public final class AbcWriter implements ScoreWriter {
         }
     }
 
-    /** One {@code w:} line per verse, with {@code *} under every note or rest without a syllable. */
+    /** One {@code w:} line per verse, with {@code *} under every note without a syllable. */
     private static void writeLyrics(Writer w, List<Note> notes) throws IOException {
         List<Integer> verses = notes.stream()
-                .filter(Objects::nonNull)
                 .flatMap(note -> note.lyrics().stream())
                 .map(Lyric::verse)
                 .distinct()
@@ -317,7 +319,7 @@ public final class AbcWriter implements ScoreWriter {
         for (int verse : verses) {
             StringBuilder words = new StringBuilder("w:");
             for (Note note : notes) {
-                Lyric lyric = note == null ? null : note.lyrics().stream()
+                Lyric lyric = note.lyrics().stream()
                         .filter(l -> l.verse() == verse)
                         .findFirst()
                         .orElse(null);

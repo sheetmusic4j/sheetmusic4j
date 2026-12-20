@@ -61,6 +61,9 @@ import com.sheetmusic4j.core.model.Tuplet;
  */
 public final class AbcReader implements ScoreReader {
 
+    /** Stands in for {@code \\-} in a lyric line while it is split at the other hyphens. */
+    private static final char ESCAPED_HYPHEN = '\u0001';
+
     /** Divisions per quarter note used by the produced {@link Score}. */
     private static final int DIVISIONS = 96;
 
@@ -606,6 +609,9 @@ public final class AbcReader implements ScoreReader {
 
         // Whether the last music line ended with a continuation backslash.
         private boolean lineContinued;
+        /** Where in {@link #lyricNoteAnchors} each bar of the music line starts, and the verse last applied. */
+        private final List<Integer> lyricBarStarts = new ArrayList<>();
+        private int lyricVerse;
         private boolean lineBreakPending;
 
         // Post-tune W: text lines collected while parsing the body.
@@ -839,83 +845,85 @@ public final class AbcReader implements ScoreReader {
             }
         }
 
+        /**
+         * Put the syllables of a {@code w:} line under the notes of the music line before it. Each further
+         * {@code w:} line of that music line is the next verse. Rests take no syllable.
+         */
         void applyLyrics(String line) {
             if (line == null || line.isEmpty() || lyricNoteAnchors.isEmpty()) {
                 return;
             }
-            List<String> syllables = splitLyricSyllables(line);
+            lyricVerse++;
             int idx = 0;
-            for (String syl : syllables) {
-                if (idx >= lyricNoteAnchors.size()) {
-                    break;
+            int bar = 0;
+            boolean inWord = false;
+            for (String syllable : splitLyricSyllables(line)) {
+                if (syllable.equals("|")) {
+                    while (bar < lyricBarStarts.size() && lyricBarStarts.get(bar) < idx) {
+                        bar++;
+                    }
+                    if (bar < lyricBarStarts.size()) {
+                        idx = lyricBarStarts.get(bar++);
+                    }
+                    continue;
                 }
-                if (syl.equals("*") || syl.equals("_")) {
-                    // '*' = skip note; '_' = hold syllable (treated as skip
-                    // for MVP).
+                if (idx >= lyricNoteAnchors.size()) {
+                    continue;
+                }
+                // '*' skips a note; '_' and a lone '-' hold the syllable over one.
+                if (syllable.equals("*") || syllable.equals("_") || syllable.equals("-")) {
                     idx++;
                     continue;
                 }
-                if (syl.equals("|")) {
-                    // Advance to next measure boundary — approximate by
-                    // consuming remaining anchors until measure boundary is
-                    // reached. For MVP just consume none extra.
-                    continue;
-                }
-                Syllabic syllabic = Syllabic.SINGLE;
-                String text = syl;
-                boolean hasBegin = false;
-                boolean hasEnd = false;
-                if (text.endsWith("-")) {
-                    hasBegin = true;
-                    text = text.substring(0, text.length() - 1);
-                }
-                if (text.startsWith("-")) {
-                    hasEnd = true;
-                    text = text.substring(1);
-                }
-                if (hasBegin && hasEnd) {
-                    syllabic = Syllabic.MIDDLE;
-                } else if (hasBegin) {
-                    syllabic = Syllabic.BEGIN;
-                } else if (hasEnd) {
-                    syllabic = Syllabic.END;
-                }
-                Note anchor = lyricNoteAnchors.get(idx);
-                Note replaced = attachLyric(anchor, new Lyric(text, syllabic, 1));
+                boolean continues = syllable.endsWith("-");
+                String text = continues ? syllable.substring(0, syllable.length() - 1) : syllable;
+                Syllabic syllabic = continues
+                        ? (inWord ? Syllabic.MIDDLE : Syllabic.BEGIN)
+                        : (inWord ? Syllabic.END : Syllabic.SINGLE);
+                inWord = continues;
+                // An escaped hyphen is part of the text.
+                text = text.replace(ESCAPED_HYPHEN, '-');
+                Note replaced = attachLyric(lyricNoteAnchors.get(idx), new Lyric(text, syllabic, lyricVerse));
                 replaceAnchor(idx, replaced);
                 idx++;
             }
         }
 
+        /** The syllables and control characters of a {@code w:} line; a continuing syllable ends in '-'. */
         private List<String> splitLyricSyllables(String line) {
             List<String> out = new ArrayList<>();
-            int i = 0;
-            int n = line.length();
             StringBuilder sb = new StringBuilder();
-            while (i < n) {
+            int n = line.length();
+            for (int i = 0; i < n; i++) {
                 char c = line.charAt(i);
                 if (c == ' ' || c == '\t') {
-                    if (sb.length() > 0) {
-                        out.add(sb.toString());
-                        sb.setLength(0);
-                    }
-                    i++;
+                    flushSyllable(out, sb);
                 } else if (c == '~') {
                     // '~' is a hard space within a syllable in ABC lyrics.
                     sb.append(' ');
-                    i++;
                 } else if (c == '\\' && i + 1 < n) {
-                    sb.append(line.charAt(i + 1));
-                    i += 2;
+                    char escaped = line.charAt(++i);
+                    sb.append(escaped == '-' ? ESCAPED_HYPHEN : escaped);
+                } else if (c == '-') {
+                    // Ends the syllable it follows; a further one holds over a note.
+                    sb.append('-');
+                    flushSyllable(out, sb);
+                } else if (c == '_' || c == '|' || c == '*') {
+                    flushSyllable(out, sb);
+                    out.add(String.valueOf(c));
                 } else {
                     sb.append(c);
-                    i++;
                 }
             }
-            if (sb.length() > 0) {
-                out.add(sb.toString());
-            }
+            flushSyllable(out, sb);
             return out;
+        }
+
+        private static void flushSyllable(List<String> out, StringBuilder syllable) {
+            if (!syllable.isEmpty()) {
+                out.add(syllable.toString());
+                syllable.setLength(0);
+            }
         }
 
         private Note attachLyric(Note note, Lyric lyric) {
@@ -975,13 +983,19 @@ public final class AbcReader implements ScoreReader {
             }
             // Drop a trailing line-continuation backslash if present.
             String work = line;
+            boolean continuesPrevious = lineContinued;
             lineContinued = work.endsWith("\\");
             if (lineContinued) {
                 work = work.substring(0, work.length() - 1);
             }
             // Reset the lyric anchor list at the start of each music line so
             // a following w: line attaches only to notes on the current line.
-            lyricNoteAnchors.clear();
+            // A continued line is one line of music to the w: lines after it.
+            if (!continuesPrevious) {
+                lyricNoteAnchors.clear();
+                lyricBarStarts.clear();
+            }
+            lyricVerse = 0;
             int i = 0;
             int n = work.length();
             boolean lastWasNote = false;
@@ -1027,6 +1041,7 @@ public final class AbcReader implements ScoreReader {
                     closeChordIfOpen();
                     flushBeamGroup();
                     applyBarToken(token);
+                    lyricBarStarts.add(lyricNoteAnchors.size());
                     // A bar in the middle of a body closes the current
                     // measure and starts a new one.
                     closeMeasure();
@@ -1547,7 +1562,6 @@ public final class AbcReader implements ScoreReader {
                             .visible(!parsed.isInvisibleRest)
                             .build();
                     pendingElements.add(rest);
-                    lyricNoteAnchors.add(null);
                     if (k < measures - 1) {
                         closeMeasure();
                         startMeasure();
@@ -1572,7 +1586,6 @@ public final class AbcReader implements ScoreReader {
             Rest.Builder rb = Rest.builder().duration(duration).visible(!parsed.isInvisibleRest);
             setTypeAndDots(rb, writtenDuration);
             pendingElements.add(rb.build());
-            lyricNoteAnchors.add(null);
         }
 
         private void emitNote(ParsedNote parsed) {
