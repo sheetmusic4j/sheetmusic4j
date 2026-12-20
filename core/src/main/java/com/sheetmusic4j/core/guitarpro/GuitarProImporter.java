@@ -15,11 +15,7 @@ import com.sheetmusic4j.core.model.Direction;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -43,6 +39,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import com.sheetmusic4j.core.internal.BoundedRead;
+import com.sheetmusic4j.core.internal.InMemoryZip;
 import com.sheetmusic4j.core.io.ScoreReader;
 import com.sheetmusic4j.core.model.Attributes;
 import com.sheetmusic4j.core.model.Barline;
@@ -136,27 +133,12 @@ public final class GuitarProImporter implements ScoreReader {
      * @throws GuitarProException when the stream cannot be read or parsed
      */
     public Score fromGuitarPro(InputStream in) {
-        Path temp = null;
         try {
-            // ZipFile needs a seekable file, so spool the stream to a temp file.
-            // Readable and writable by the owner only, whatever the platform's default for the temp directory.
-            temp = FileSystems.getDefault().supportedFileAttributeViews().contains("posix")
-                    ? Files.createTempFile("sheetmusic4j-guitarpro-", ".gp",
-                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-                    : Files.createTempFile("sheetmusic4j-guitarpro-", ".gp");
-            Files.copy(in, temp, StandardCopyOption.REPLACE_EXISTING);
-            return fromGpif(parseXml(extractGpif(temp)));
+            byte[] archive = BoundedRead.readAtMost(in, BoundedRead.MAX_TOTAL_BYTES, "Guitar Pro stream");
+            return fromGpif(parseXml(extractGpif(archive)));
         } catch (IOException e) {
             logger.error("Could not read GuitarPro stream", e);
             throw new GuitarProException("Could not read GuitarPro stream", e);
-        } finally {
-            if (temp != null) {
-                try {
-                    Files.deleteIfExists(temp);
-                } catch (IOException ignored) {
-                    // best effort cleanup of the temporary file
-                }
-            }
         }
     }
 
@@ -188,6 +170,29 @@ public final class GuitarProImporter implements ScoreReader {
                 return BoundedRead.readAtMost(in, BoundedRead.MAX_ENTRY_BYTES, entry.getName());
             }
         }
+    }
+
+    /** The score of a Guitar Pro archive held in memory (no temporary file is written). */
+    private byte[] extractGpif(byte[] archive) throws IOException {
+        InMemoryZip zip = new InMemoryZip(archive);
+        InMemoryZip.Entry chosen = null;
+        for (InMemoryZip.Entry entry : zip.entries()) {
+            String name = entry.name().toLowerCase(Locale.ROOT);
+            if (entry.isDirectory()) {
+                continue;
+            }
+            if (name.endsWith("score.gpif")) {
+                chosen = entry;
+                break;
+            }
+            if (name.endsWith(".gpif") && chosen == null) {
+                chosen = entry;
+            }
+        }
+        if (chosen == null) {
+            throw new GuitarProException("Not a Guitar Pro 8 (.gp) file: no score.gpif entry found");
+        }
+        return zip.read(chosen, BoundedRead.MAX_ENTRY_BYTES);
     }
 
     private ZipEntry findGpifEntry(ZipFile zip) {
