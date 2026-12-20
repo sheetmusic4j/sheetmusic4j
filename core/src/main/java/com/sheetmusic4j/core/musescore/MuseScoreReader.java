@@ -245,6 +245,8 @@ public final class MuseScoreReader implements ScoreReader {
         List<Slur> slurs = new ArrayList<>();
         List<Pitch> graces = new ArrayList<>();
         Boolean stemUp;
+        /** The innermost tuplet this event belongs to (compared by identity), or {@code null}. */
+        OpenTuplet group;
     }
 
     private record Untimed(Fraction onset, MusicElement element) {
@@ -639,6 +641,7 @@ public final class MuseScoreReader implements ScoreReader {
                         for (OpenTuplet open : tuplets) {
                             open.members().add(ev);
                         }
+                        ev.group = tuplets.isEmpty() ? null : tuplets.get(tuplets.size() - 1);
                         cursor = cursor.plus(ev.dur);
                         streamEnd = cursor;
                     }
@@ -945,7 +948,10 @@ public final class MuseScoreReader implements ScoreReader {
                     previous = null;
                     continue;
                 }
-                if (previous != null) {
+                if (previous != null && previous.group != ev.group) {
+                    // A tuplet is beamed on its own, never joined to the notes before or after it.
+                    flushBeams(group);
+                } else if (previous != null && ev.group == null) {
                     Fraction span = previous.type == NoteType.EIGHTH && ev.type == NoteType.EIGHTH ? eighthSpan
                             : beat;
                     boolean contiguous = previous.onset.plus(previous.dur).compareTo(ev.onset) == 0;

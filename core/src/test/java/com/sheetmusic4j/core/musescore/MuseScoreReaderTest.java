@@ -121,6 +121,22 @@ class MuseScoreReaderTest {
     }
 
     @Test
+    void beamsATripletOnItsOwnNotWithTheNotesAfterIt() {
+        Score s = MuseScoreReader.readXml(score("""
+                <Measure><voice>
+                  <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+                  <Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>eighth</baseNote></Tuplet>
+                  """ + chord("eighth", 65, 13) + chord("eighth", 67, 15) + chord("eighth", 69, 17) + """
+                  <endTuplet/>
+                  """ + chord("eighth", 70, 12) + chord("eighth", 72, 14) + """
+                  """ + chord("half", 60, 14) + "</voice></Measure>"));
+        List<Note> notes = notes(s.parts().get(0).measures().get(0));
+        assertEquals(Beam.State.END, notes.get(2).beams().get(0).state());
+        assertEquals(Beam.State.BEGIN, notes.get(3).beams().get(0).state());
+        assertEquals(Beam.State.END, notes.get(4).beams().get(0).state());
+    }
+
+    @Test
     void placesChordSymbolsMidRestAndFillsVoiceGaps() {
         Score s = MuseScoreReader.readXml(score("""
                 <Measure><voice>
