@@ -249,6 +249,7 @@ public final class GuitarProImporter implements ScoreReader {
             score.addCreator(Creator.of("lyricist", textOf(firstChild(scoreElement, "Words"))));
         }
 
+        Set<Integer> systemStarts = systemStarts(scoreElement, tracks);
         for (int t = 0; t < tracks.size(); t++) {
             Element track = tracks.get(t);
             List<StaffInfo> staves = trackStaves.get(t);
@@ -313,6 +314,7 @@ public final class GuitarProImporter implements ScoreReader {
                     }
                 }
 
+                measure.preferSystemBreak(systemStarts.contains(m));
                 applyBarlines(measure, masterBar, m == masterBars.size() - 1);
                 part.addMeasure(measure.build());
             }
@@ -321,6 +323,26 @@ public final class GuitarProImporter implements ScoreReader {
         }
 
         return score.build();
+    }
+
+    /**
+     * Indexes of the bars that start a system in the file's own layout: the score's {@code SystemsLayout}
+     * (bars per system), or else that of the first track.
+     */
+    private Set<Integer> systemStarts(Element scoreElement, List<Element> tracks) {
+        int[] layout = scoreElement == null
+                ? new int[0]
+                : intList(textOf(firstChild(scoreElement, "ScoreSystemsLayout")));
+        if (layout.length == 0 && !tracks.isEmpty()) {
+            layout = intList(textOf(firstChild(tracks.get(0), "SystemsLayout")));
+        }
+        Set<Integer> starts = new HashSet<>();
+        int bar = 0;
+        for (int i = 0; i + 1 < layout.length; i++) {
+            bar += layout[i];
+            starts.add(bar);
+        }
+        return starts;
     }
 
     /**

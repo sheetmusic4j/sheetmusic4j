@@ -25,6 +25,9 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
     /** How far measures may be squeezed below their natural width to keep the source document's systems. */
     private static final double MAX_BREAK_COMPRESSION = 0.6;
 
+    /** The share of the document's systems that must fit for its breaks to be followed at all. */
+    private static final double MIN_FITTING_SYSTEMS = 0.75;
+
     /**
      * Plan the rows for the given layout mode.
      *
@@ -74,13 +77,12 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
     }
 
     /**
-     * Greedy row-break: pack measures into rows so the sum of their base
-     * widths plus the row's header does not exceed the available staff
-     * width. Each row contains at least one measure.
+     * Split the measures into rows. A document whose own systems mostly fit (squeezed if needed) keeps them,
+     * and only a system that does not fit is split further; otherwise rows are packed by width, honouring
+     * forced breaks only.
      */
     private static List<int[]> computeRowRanges(List<Double> baseWidths, List<Double> squeezedWidths,
-                                                double staffWidth,
-                                                double firstSystemHeader, List<PartInfo> parts,
+                                                double staffWidth, double firstSystemHeader, List<PartInfo> parts,
                                                 LayoutOptions options) {
         List<int[]> rows = new ArrayList<>();
         int n = baseWidths.size();
@@ -88,45 +90,62 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
             return rows;
         }
         // A document without breaks of its own says nothing about where its systems end.
-        boolean followDocument = hasDocumentBreaks(parts, n) && documentBreaksFit(squeezedWidths, staffWidth, firstSystemHeader, parts, options);
-        int start = 0;
-        double header = firstSystemHeader;
-        double cursor = header;
-        for (int i = 0; i < n; i++) {
-            double w = baseWidths.get(i);
-            boolean full = !followDocument && cursor + w > staffWidth + 1e-6;
-            if (i > start && (full || forcesBreak(parts, i) || followDocument && prefersBreak(parts, i))) {
-                rows.add(new int[]{start, i});
-                start = i;
-                header = HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, start, options);
-                cursor = header + w;
-            } else {
-                cursor += w;
+        if (hasDocumentBreaks(parts, n)) {
+            List<int[]> systems = new ArrayList<>();
+            List<Boolean> fits = new ArrayList<>();
+            int start = 0;
+            for (int i = 1; i <= n; i++) {
+                if (i == n || prefersBreak(parts, i) || forcesBreak(parts, i)) {
+                    double width = start == 0
+                            ? firstSystemHeader
+                            : HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, start, options);
+                    for (int m = start; m < i; m++) {
+                        width += squeezedWidths.get(m);
+                    }
+                    systems.add(new int[]{start, i});
+                    fits.add(i - start == 1 || width <= staffWidth + 1e-6);
+                    start = i;
+                }
+            }
+            long fitting = fits.stream().filter(f -> f).count();
+            if (fitting >= systems.size() * MIN_FITTING_SYSTEMS) {
+                for (int k = 0; k < systems.size(); k++) {
+                    int[] system = systems.get(k);
+                    if (fits.get(k)) {
+                        rows.add(system);
+                    } else {
+                        pack(rows, system[0], system[1], baseWidths, staffWidth, firstSystemHeader, parts, options);
+                    }
+                }
+                return rows;
             }
         }
-        rows.add(new int[]{start, n});
+        pack(rows, 0, n, baseWidths, staffWidth, firstSystemHeader, parts, options);
         return rows;
     }
 
     /**
-     * Whether every system of the source document's own layout fits the
-     * staff width. Following only some of its breaks would leave stray short
-     * rows, so they are followed either all or not at all.
+     * Greedy row-break of measures {@code [from, to)}: pack measures into rows so the sum of their base
+     * widths plus the row's header does not exceed the available staff
+     * width. Each row contains at least one measure.
      */
-    private static boolean documentBreaksFit(List<Double> baseWidths, double staffWidth,
-                                             double firstSystemHeader, List<PartInfo> parts,
-                                             LayoutOptions options) {
-        double cursor = firstSystemHeader;
-        for (int i = 0; i < baseWidths.size(); i++) {
-            if (i > 0 && (prefersBreak(parts, i) || forcesBreak(parts, i))) {
-                cursor = HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, i, options);
-            }
-            cursor += baseWidths.get(i);
-            if (cursor > staffWidth + 1e-6) {
-                return false;
+    private static void pack(List<int[]> rows, int from, int to, List<Double> baseWidths, double staffWidth,
+                             double firstSystemHeader, List<PartInfo> parts, LayoutOptions options) {
+        int start = from;
+        double cursor = from == 0
+                ? firstSystemHeader
+                : HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, from, options);
+        for (int i = from; i < to; i++) {
+            double w = baseWidths.get(i);
+            if (i > start && (cursor + w > staffWidth + 1e-6 || forcesBreak(parts, i))) {
+                rows.add(new int[]{start, i});
+                start = i;
+                cursor = HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, start, options) + w;
+            } else {
+                cursor += w;
             }
         }
-        return true;
+        rows.add(new int[]{start, to});
     }
 
     private static boolean hasDocumentBreaks(List<PartInfo> parts, int measureCount) {
