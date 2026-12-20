@@ -332,7 +332,7 @@ public final class StaffRowEngraver {
 
     private void placeElement(MusicElement element, double noteX, Clef clef, Stem stem, boolean polyphonic) {
         if (element instanceof Note note) {
-            placeNote(note, noteX, clef, stem, false, true, true);
+            placeNote(note, noteX, clef, stem, false, true, true, Double.NaN);
         } else if (element instanceof Chord chord) {
             placeChord(chord, noteX, clef, stem);
         } else if (element instanceof Rest rest) {
@@ -383,8 +383,10 @@ public final class StaffRowEngraver {
                 stemNote = note;
             }
         }
+        // Marks such as accents belong beyond the whole chord, at the end opposite the stem tip.
+        double markY = staffY + staffStep(stemNote.pitch(), clef) * (options.staffLineGap() / 2.0);
         for (Note note : notes) {
-            placeNote(note, noteX, clef, stem, chordBeamed, note == stemNote, note == beamDataNote);
+            placeNote(note, noteX, clef, stem, chordBeamed, note == stemNote, note == beamDataNote, markY);
         }
     }
 
@@ -406,9 +408,11 @@ public final class StaffRowEngraver {
      * @param chordBeamed           whether any note of the enclosing chord is beamed
      * @param isStemResponsible     whether this note draws the (shared) stem and flag
      * @param isBeamDataResponsible whether this note's beam data drives the beam
+     * @param markY                 y the note's articulations are placed from, or NaN for the note's own y
      */
     private void placeNote(Note note, double noteX, Clef clef, Stem stem,
-                           boolean chordBeamed, boolean isStemResponsible, boolean isBeamDataResponsible) {
+                           boolean chordBeamed, boolean isStemResponsible, boolean isBeamDataResponsible,
+                           double markY) {
         double gap = options.staffLineGap();
         int staffStep = staffStep(note.pitch(), clef);
         double y = staffY + staffStep * (gap / 2.0);
@@ -447,7 +451,7 @@ public final class StaffRowEngraver {
             stems.add(new StemPlacement(stemX, y, stem.tipY(), note));
         }
 
-        placeArticulations(note, noteX, y, staffStep, stem.up());
+        placeArticulations(note, noteX, Double.isNaN(markY) ? y : markY, staffStep, stem.up());
         placeDots(note, noteX, staffStep);
 
         // Beam vs. flag handling. A stacked chord note that carries no
@@ -519,7 +523,9 @@ public final class StaffRowEngraver {
                     articulationGlyph = Glyph.ARTICULATION_STACCATISSIMO_BELOW;
                 }
             }
-            glyphs.add(new GlyphPlacement(noteX, articulationY, articulationGlyph, staffStep, MarkingCategory.NOTE, note));
+            // Marks are drawn centred on x, whereas noteX is the notehead's left edge.
+            double markX = noteX + noteheadHalfWidth(note.type(), gap);
+            glyphs.add(new GlyphPlacement(markX, articulationY, articulationGlyph, staffStep, MarkingCategory.NOTE, note));
             articulationIndex++;
         }
     }
