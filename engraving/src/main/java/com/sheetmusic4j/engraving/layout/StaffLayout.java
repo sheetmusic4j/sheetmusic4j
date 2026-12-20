@@ -41,7 +41,11 @@ public record StaffLayout(
         List<TupletPlacement> tuplets,
         List<HairpinPlacement> hairpins,
         List<StemPlacement> stems,
-        List<GraceNotePlacement> graceNotes) {
+        List<GraceNotePlacement> graceNotes,
+        int lines) {
+
+    /** Lines of an ordinary staff. */
+    public static final int STANDARD_LINES = 5;
 
     public StaffLayout {
         measures = List.copyOf(measures);
@@ -53,6 +57,17 @@ public record StaffLayout(
         hairpins = List.copyOf(hairpins);
         stems = List.copyOf(stems);
         graceNotes = List.copyOf(graceNotes);
+    }
+
+    /** A five-line staff. */
+    public StaffLayout(double x, double y, double width, double lineGap,
+                       List<MeasureLayout> measures, List<GlyphPlacement> glyphs,
+                       List<BeamPlacement> beams, List<TiePlacement> ties,
+                       List<SlurPlacement> slurs, List<TupletPlacement> tuplets,
+                       List<HairpinPlacement> hairpins, List<StemPlacement> stems,
+                       List<GraceNotePlacement> graceNotes) {
+        this(x, y, width, lineGap, measures, glyphs, beams, ties, slurs, tuplets, hairpins, stems, graceNotes,
+                STANDARD_LINES);
     }
 
     /**
@@ -95,9 +110,14 @@ public record StaffLayout(
     }
 
     /**
-     * Y position of the given staff line (0 = top line, 4 = bottom line).
+     * Y position of the given staff line, counted from 0 at the top.
      */
     public double lineY(int line) {
         return y + line * lineGap;
+    }
+
+    /** Y position of the bottom line. */
+    public double bottomY() {
+        return lineY(lines - 1);
     }
 }

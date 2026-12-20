@@ -25,6 +25,7 @@ public final class Part {
     private final boolean abbreviationPrinted;
     private final List<Measure> measures;
     private final List<String> postTuneText;
+    private final int tabStrings;
 
     private Part(Builder builder) {
         this.id = builder.id;
@@ -34,6 +35,7 @@ public final class Part {
         this.abbreviationPrinted = builder.abbreviationPrinted;
         this.measures = List.copyOf(builder.measures);
         this.postTuneText = List.copyOf(builder.postTuneText);
+        this.tabStrings = builder.tabStrings;
     }
 
     /**
@@ -117,6 +119,11 @@ public final class Part {
      * @param id MusicXML {@code <part id>}; must not be {@code null}
      * @return a fresh {@link Builder}
      */
+    /** The number of strings of the part's tablature staff, or {@code 0} when it has none. */
+    public int tabStrings() {
+        return tabStrings;
+    }
+
     public static Builder builder(String id) {
         return new Builder(id);
     }
@@ -132,6 +139,13 @@ public final class Part {
         private boolean abbreviationPrinted = true;
         private final List<Measure> measures = new ArrayList<>();
         private final List<String> postTuneText = new ArrayList<>();
+
+        private int tabStrings;
+
+        public Builder tabStrings(int tabStrings) {
+            this.tabStrings = tabStrings;
+            return this;
+        }
 
         private Builder(String id) {
             this.id = id;

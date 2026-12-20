@@ -1,6 +1,7 @@
 package com.sheetmusic4j.core.guitarpro;
 
 import com.sheetmusic4j.core.model.Step;
+import com.sheetmusic4j.core.model.TabPosition;
 import com.sheetmusic4j.core.model.HarmonyKind;
 import com.sheetmusic4j.core.model.Harmony;
 import java.util.regex.Pattern;
@@ -281,6 +282,7 @@ public final class GuitarProImporter implements ScoreReader {
             // last-seen signature forward so beam grouping stays correct.
             TimeSignature currentTime = TimeSignature.fourFour();
 
+            part.tabStrings(tabStrings(track, staves));
             Map<String, String> chordNames = chordNames(track);
             for (int m = 0; m < masterBars.size(); m++) {
                 Element masterBar = masterBars.get(m);
@@ -499,12 +501,17 @@ public final class GuitarProImporter implements ScoreReader {
         List<Pitch> pitches = new ArrayList<>();
         Set<Pitch> tieStarts = new HashSet<>();
         Set<Pitch> tieStops = new HashSet<>();
+        Map<Pitch, TabPosition> positions = new HashMap<>();
         for (int noteId : intList(textOf(firstChild(beat, "Notes")))) {
             Element note = notesById.get(noteId);
             Integer midi = midiOf(note, staff);
             if (midi != null) {
                 Pitch pitch = Pitch.fromMidiNumber(clampMidi(midi), key);
                 pitches.add(pitch);
+                TabPosition position = tabPosition(note, staff);
+                if (position != null) {
+                    positions.put(pitch, position);
+                }
                 // <Tie origin="true" destination="false"/>: origin starts a tie, destination ends one.
                 Element tie = firstChild(note, "Tie");
                 if (tie != null && "true".equals(tie.getAttribute("origin"))) {
@@ -515,7 +522,7 @@ public final class GuitarProImporter implements ScoreReader {
                 }
             }
         }
-        return new BeatItem(pitches, duration, staffNumber, beamLevels, tieStarts, tieStops);
+        return new BeatItem(pitches, duration, staffNumber, beamLevels, tieStarts, tieStops, positions);
     }
 
     /** Build the model element for a resolved beat, attaching any beams. */
@@ -540,7 +547,8 @@ public final class GuitarProImporter implements ScoreReader {
                 .staff(item.staffNumber)
                 .voice(voice)
                 .tieStart(item.tieStarts.contains(pitch))
-                .tieStop(item.tieStops.contains(pitch));
+                .tieStop(item.tieStops.contains(pitch))
+                .tabPosition(item.positions.get(pitch));
         for (Beam beam : item.beams) {
             note.addBeam(beam);
         }
@@ -685,6 +693,36 @@ public final class GuitarProImporter implements ScoreReader {
             return midiFromPitch(firstChild(concertPitch, "Pitch"));
         }
         return null;
+    }
+
+    /** GPIF counts strings from 0 for the lowest; a tablature staff counts from 1 at the top. */
+    private TabPosition tabPosition(Element note, StaffInfo staff) {
+        Element properties = firstChild(note, "Properties");
+        if (properties == null || staff.tuning == null) {
+            return null;
+        }
+        Integer string = propertyInt(properties, "String");
+        Integer fret = propertyInt(properties, "Fret");
+        if (string == null || fret == null || fret < 0 || string < 0 || string >= staff.tuning.size()) {
+            return null;
+        }
+        return new TabPosition(staff.tuning.size() - string, fret);
+    }
+
+    /**
+     * The strings of the track's tablature: only single-staff guitars and basses get one, since other tracks
+     * (a viola, say) carry a guitar tuning too.
+     */
+    private int tabStrings(Element track, List<StaffInfo> staves) {
+        String type = textOf(firstChild(firstChild(track, "InstrumentSet"), "Type"));
+        if (type == null || staves.size() != 1 || staves.get(0).tuning == null) {
+            return 0;
+        }
+        String instrument = type.toLowerCase(Locale.ROOT);
+        boolean plucked = instrument.contains("guitar") || instrument.endsWith("electricbass")
+                || instrument.endsWith("acousticbass") || instrument.contains("banjo")
+                || instrument.contains("ukulele") || instrument.contains("mandolin");
+        return plucked ? staves.get(0).tuning.size() : 0;
     }
 
     private Integer midiFromPitch(Element pitch) {
@@ -1000,9 +1038,11 @@ public final class GuitarProImporter implements ScoreReader {
 
         private final Set<Pitch> tieStarts;
         private final Set<Pitch> tieStops;
+        private final Map<Pitch, TabPosition> positions;
 
         BeatItem(List<Pitch> pitches, Duration duration, int staffNumber, int beamLevels,
-                 Set<Pitch> tieStarts, Set<Pitch> tieStops) {
+                 Set<Pitch> tieStarts, Set<Pitch> tieStops, Map<Pitch, TabPosition> positions) {
+            this.positions = positions;
             this.tieStarts = tieStarts;
             this.tieStops = tieStops;
             this.pitches = pitches;

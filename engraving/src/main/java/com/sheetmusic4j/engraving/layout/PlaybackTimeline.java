@@ -97,7 +97,7 @@ public final class PlaybackTimeline {
         }
         StaffLayout first = system.staves().get(0);
         StaffLayout last = system.staves().get(system.staves().size() - 1);
-        return new double[] {first.y(), last.y() + last.lineGap() * 4};
+        return new double[] {first.y(), last.bottomY()};
     }
 
     /** Right end of the music on a system. */

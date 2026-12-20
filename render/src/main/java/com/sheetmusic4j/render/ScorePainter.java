@@ -33,7 +33,7 @@ import java.util.function.Function;
  */
 public final class ScorePainter {
 
-    private static final int STAFF_LINES = 5;
+    private static final int STAFF_LINES = StaffLayout.STANDARD_LINES;
     private static final double STEM_LENGTH_GAPS = 3.5;
 
     /**
@@ -570,7 +570,7 @@ public final class ScorePainter {
             StaffLayout first = system.staves().get(0);
             StaffLayout last = system.staves().get(system.staves().size() - 1);
             double top = first.y();
-            double bottom = last.y() + last.lineGap() * 4;
+            double bottom = last.bottomY();
             double distance = y < top ? top - y : Math.max(y - bottom, 0);
             if (distance < bestDistance) {
                 best = system;
@@ -631,16 +631,8 @@ public final class ScorePainter {
 
         // Hidden text still consumes vertical space at the engraver —
         // reclaiming that gap is a follow-up task.
-        for (TextPlacement text : layout.texts()) {
-            if (hiddenCategories.contains(text.category())) {
-                continue;
-            }
-            double width = textMetrics.width(text.text().isEmpty() ? " " : text.text(), text.fontSize());
-            if (!inRegion(text.x() - width, text.x() + width, text.fontSize()) || !revealedText(layout, text)) {
-                continue;
-            }
-            drawText(surface, text);
-        }
+        // Fret numbers go over the lines of their staff, so they are drawn after the staves.
+        drawTexts(surface, layout, false);
         for (SystemLayout system : layout.systems()) {
             for (StaffLayout staff : system.staves()) {
                 drawStaff(surface, staff);
@@ -660,6 +652,29 @@ public final class ScorePainter {
                     }
                 }
             }
+        }
+        drawTexts(surface, layout, true);
+    }
+
+    /** The page's texts, either the fret numbers of tablature staves or everything else. */
+    private void drawTexts(RenderSurface surface, LayoutResult layout, boolean tablature) {
+        for (TextPlacement text : layout.texts()) {
+            if ((text.category() == MarkingCategory.TABLATURE) != tablature
+                    || hiddenCategories.contains(text.category())) {
+                continue;
+            }
+            double width = textMetrics.width(text.text().isEmpty() ? " " : text.text(), text.fontSize());
+            if (!inRegion(text.x() - width, text.x() + width, text.fontSize()) || !revealedText(layout, text)) {
+                continue;
+            }
+            // A fret number interrupts the string line it sits on.
+            if (tablature && pageColor != null) {
+                surface.setFill(pageColor);
+                surface.fillRect(text.x() - width / 2 - 1, text.y() - text.fontSize() * 0.75, width + 2,
+                        text.fontSize() * 0.8);
+                surface.setFill(inkColor);
+            }
+            drawText(surface, text);
         }
     }
 
@@ -751,7 +766,7 @@ public final class ScorePainter {
         double lineX0 = Math.max(staff.x(), regionX0 - margin);
         double lineX1 = Math.min(staff.x() + staff.width(), regionX1 + margin);
         if (lineX0 <= lineX1) {
-            for (int line = 0; line < STAFF_LINES; line++) {
+            for (int line = 0; line < staff.lines(); line++) {
                 double y = staff.lineY(line);
                 surface.strokeLine(lineX0, y, lineX1, y);
             }
@@ -1402,7 +1417,7 @@ public final class ScorePainter {
     /** A full-height vertical line of the given width centered on {@code x}. */
     private void verticalLine(RenderSurface surface, StaffLayout staff, double x, double width) {
         surface.setLineWidth(width);
-        surface.strokeLine(x, staff.lineY(0), x, staff.lineY(STAFF_LINES - 1));
+        surface.strokeLine(x, staff.lineY(0), x, staff.bottomY());
         surface.setLineWidth(1.0);
     }
 
@@ -1410,7 +1425,7 @@ public final class ScorePainter {
     private void drawRepeatDots(RenderSurface surface, StaffLayout staff, double x) {
         double gap = staff.lineGap();
         double radius = gap * BarlineGeometry.DOT_DIAMETER / 2;
-        double midY = (staff.lineY(0) + staff.lineY(STAFF_LINES - 1)) / 2.0;
+        double midY = (staff.lineY(0) + staff.bottomY()) / 2.0;
         surface.fillOval(x - radius, midY - gap * 0.5 - radius, radius * 2, radius * 2);
         surface.fillOval(x - radius, midY + gap * 0.5 - radius, radius * 2, radius * 2);
     }

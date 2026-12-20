@@ -80,7 +80,9 @@ class LayoutSnapshotTest {
                 String key = name + "|" + config.getKey();
                 String dump;
                 try {
-                    dump = normalizeIdentities(new Engraver().layout(score, config.getValue()).toString());
+                    // The line count of an ordinary staff is left out, so that it does not stand for a change.
+                    dump = normalizeIdentities(new Engraver().layout(score, config.getValue()).toString()
+                            .replace(", lines=5]", "]"));
                 } catch (RuntimeException e) {
                     dump = "EXCEPTION " + e;
                 }

@@ -18,7 +18,6 @@ import com.sheetmusic4j.engraving.spacing.MeasureColumns;
 import com.sheetmusic4j.engraving.spacing.MeasureStart;
 import com.sheetmusic4j.engraving.spacing.RowPlan;
 import com.sheetmusic4j.engraving.staff.RowContext;
-import com.sheetmusic4j.engraving.staff.StaffGeometry;
 import com.sheetmusic4j.engraving.staff.StaffRowEngraver;
 
 /**
@@ -135,6 +134,7 @@ public final class SystemEngraver {
             PartInfo p = parts.get(partIdx);
             StaffLayout firstStaffOfPart = null;
             StaffLayout lastStaffOfPart = null;
+            int firstAnchorOfPart = anchors.size();
             for (int staffIdx = 0; staffIdx < p.staveCount(); staffIdx++) {
                 StaffLayout sl = new StaffRowEngraver(row, p, staffIdx, partIdx, systemStaffIndex,
                         contentLeft, staffTop, texts, anchors).layout();
@@ -146,6 +146,13 @@ public final class SystemEngraver {
                 lastStaffOfPart = sl;
                 staffTop += options.staffHeight() + options.staffSpacing();
             }
+            StaffLayout lastStandardStaff = lastStaffOfPart;
+            if (p.tabStrings() > 0 && lastStaffOfPart != null) {
+                lastStaffOfPart = TablatureLayout.layout(lastStaffOfPart, p.tabStrings(), staffTop, options,
+                        anchors.subList(firstAnchorOfPart, anchors.size()), texts);
+                stavesForRow.add(lastStaffOfPart);
+                staffTop += lastStaffOfPart.bottomY() - lastStaffOfPart.y() + options.staffSpacing();
+            }
             if (firstStaffOfPart != null) {
                 TextBlockLayout.emitPartLabel(texts, p.part(), rowIdx,
                         firstStaffOfPart, lastStaffOfPart, options);
@@ -153,7 +160,7 @@ public final class SystemEngraver {
                     bracketsForRow.add(new BracketPlacement(
                             contentLeft - options.staffLineGap() * 0.8,
                             firstStaffOfPart.lineY(0),
-                            lastStaffOfPart.lineY(StaffGeometry.STAFF_LINES - 1),
+                            lastStandardStaff.bottomY(),
                             BracketPlacement.BracketShape.BRACE));
                 }
                 partFirstStaves[partIdx] = firstStaffOfPart;
@@ -169,7 +176,7 @@ public final class SystemEngraver {
             barlinesForRow.add(new SystemBarline(
                     contentLeft,
                     firstStaff.lineY(0),
-                    lastStaff.lineY(StaffGeometry.STAFF_LINES - 1),
+                    lastStaff.bottomY(),
                     SystemBarline.LineStyle.THIN));
         }
         partGroups.emit(partFirstStaves, partLastStaves, contentLeft, options, rowIdx,

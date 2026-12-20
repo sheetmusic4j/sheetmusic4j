@@ -11,7 +11,6 @@ import com.sheetmusic4j.engraving.layout.StaffLayout;
 import com.sheetmusic4j.engraving.layout.SystemBarline;
 import com.sheetmusic4j.engraving.placement.BracketPlacement;
 import com.sheetmusic4j.engraving.placement.TextPlacement;
-import com.sheetmusic4j.engraving.staff.StaffGeometry;
 
 /**
  * Brackets, group barlines and group labels for the score's
@@ -119,7 +118,7 @@ public final class PartGroupLayout {
                 continue;
             }
             double topY = firstStaff.lineY(0);
-            double bottomY = lastStaff.lineY(StaffGeometry.STAFF_LINES - 1);
+            double bottomY = lastStaff.bottomY();
             // Depth from the innermost group inwards: innermost = 0.
             int depthFromInside = maxNestingDepth - nestingDepths[i];
             double columnX = contentLeft - (depthFromInside + 1) * gap * BRACKET_COLUMN_STEP_GAPS;

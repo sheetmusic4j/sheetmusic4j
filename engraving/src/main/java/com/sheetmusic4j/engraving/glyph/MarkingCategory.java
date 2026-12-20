@@ -28,6 +28,9 @@ public enum MarkingCategory {
     REHEARSAL,
     /** Reserved for a follow-up task. */
     CHORD_SYMBOL,
+
+    /** The tablature staff of a fretted instrument, with its fret numbers. */
+    TABLATURE,
     /**
      * Instrument label emitted at the left of a system for each part
      * (full {@code <part-name>} on the first system,

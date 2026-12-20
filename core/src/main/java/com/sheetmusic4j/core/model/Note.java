@@ -25,6 +25,7 @@ public final class Note implements MusicElement {
     private final TimeModification timeModification;
     private final Boolean stemUp;
     private final List<Pitch> graceNotes;
+    private final TabPosition tabPosition;
 
     private Note(Builder builder) {
         this.pitch = builder.pitch;
@@ -44,6 +45,7 @@ public final class Note implements MusicElement {
         this.tuplets = List.copyOf(builder.tuplets);
         this.timeModification = builder.timeModification;
         this.graceNotes = List.copyOf(builder.graceNotes);
+        this.tabPosition = builder.tabPosition;
     }
 
     public Pitch pitch() {
@@ -172,6 +174,11 @@ public final class Note implements MusicElement {
      */
     public List<Pitch> graceNotes() {
         return graceNotes;
+    }
+
+    /** The string and fret the note is played at, when the source says. */
+    public java.util.Optional<TabPosition> tabPosition() {
+        return java.util.Optional.ofNullable(tabPosition);
     }
 
     public static Builder builder() {
@@ -304,6 +311,13 @@ public final class Note implements MusicElement {
 
         public Builder graceNotes(java.util.List<Pitch> graceNotes) {
             this.graceNotes = new java.util.ArrayList<>(graceNotes);
+            return this;
+        }
+
+        private TabPosition tabPosition;
+
+        public Builder tabPosition(TabPosition tabPosition) {
+            this.tabPosition = tabPosition;
             return this;
         }
 

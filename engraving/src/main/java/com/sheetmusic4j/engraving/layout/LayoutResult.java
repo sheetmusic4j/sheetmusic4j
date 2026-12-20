@@ -252,7 +252,7 @@ public record LayoutResult(List<SystemLayout> systems, List<TextPlacement> texts
      */
     private static double systemBottom(SystemLayout system) {
         List<StaffLayout> staves = system.staves();
-        return staves.isEmpty() ? system.y() : staves.get(staves.size() - 1).lineY(4);
+        return staves.isEmpty() ? system.y() : staves.get(staves.size() - 1).bottomY();
     }
 
     /**

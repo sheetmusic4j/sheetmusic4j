@@ -138,3 +138,11 @@ staves and chord names are not drawn.
 1. Guitar Pro tab staves and chord names.
 2. Words-only directions and part groups in the ABC and LilyPond writers.
 3. Row breaking on multi-line real-music scores.
+
+## 2026-12-20 (night): Guitar Pro
+
+- Chord names are imported and printed (image 35).
+- Guitars and basses get a tablature staff with fret numbers (image 36); `MarkingCategory.TABLATURE` hides it.
+  `Note.tabPosition` and `Part.tabStrings` are new, as is `StaffLayout.lines`. Tablature is not written to
+  MusicXML yet; let-ring, slides and hammer-ons are not imported.
+

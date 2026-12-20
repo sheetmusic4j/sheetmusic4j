@@ -1,5 +1,8 @@
 package com.sheetmusic4j.fxdemo.musescore;
 
+import java.util.Set;
+import com.sheetmusic4j.engraving.layout.LayoutOptions;
+import com.sheetmusic4j.engraving.glyph.MarkingCategory;
 import com.sheetmusic4j.core.io.ScoreFile;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.engraving.Engraver;
@@ -132,7 +135,11 @@ class RealMusicComparisonTest {
 
     private static LayoutResult layout(String sample) {
         Score score = ScoreFile.load(RESOURCES.resolve(sample));
-        return new Engraver().layout(score, HeadlessScoreImage.layoutOptions(WIDTH));
+        // The references are engraved from our MusicXML, which carries no tablature staff, so ours is left out too.
+        return new Engraver().layout(score, LayoutOptions.builder()
+                .systemWidth(WIDTH)
+                .hiddenCategories(Set.of(MarkingCategory.TABLATURE))
+                .build());
     }
 
     private static void compare(String sample, String renderer, BufferedImage ours) throws IOException {

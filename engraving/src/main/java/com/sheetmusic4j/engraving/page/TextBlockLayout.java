@@ -14,7 +14,6 @@ import com.sheetmusic4j.engraving.layout.StaffLayout;
 import com.sheetmusic4j.engraving.placement.TextPlacement;
 import com.sheetmusic4j.engraving.analysis.PartInfo;
 import com.sheetmusic4j.engraving.analysis.ScoreAnalysis;
-import com.sheetmusic4j.engraving.staff.StaffGeometry;
 
 /**
  * Page-level text outside the staves: the title block, section titles,
@@ -299,7 +298,7 @@ public final class TextBlockLayout {
         double gap = options.staffLineGap();
         double fontSize = gap * PART_LABEL_FONT_SIZE_GAPS;
         double top = firstStaffOfPart.lineY(0);
-        double bottom = lastStaffOfPart.lineY(StaffGeometry.STAFF_LINES - 1);
+        double bottom = lastStaffOfPart.bottomY();
         double labelY = (top + bottom) / 2.0 + fontSize / 2.0;
         texts.add(new TextPlacement(labelText, options.leftMargin(), labelY,
                 fontSize, TextPlacement.Align.LEFT, MarkingCategory.PART_LABEL));

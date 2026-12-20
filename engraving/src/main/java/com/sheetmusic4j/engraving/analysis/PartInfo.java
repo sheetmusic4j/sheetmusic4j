@@ -26,6 +26,7 @@ import com.sheetmusic4j.engraving.glyph.MarkingCategory;
 public final class PartInfo {
     private final Part part;
     private final int staveCount;
+    private final int tabStrings;
     private final Clef[][] clefsPerMeasure; // [measureIndex][staffIndex]
     private final KeySignature[] keyPerMeasure;
     private final TimeSignature[] timePerMeasure;
@@ -35,7 +36,7 @@ public final class PartInfo {
     private final boolean[] hasHarmonyPerMeasure;
     private final MeasureTiming[] timings;
 
-    private PartInfo(Part part, int staveCount,
+    private PartInfo(Part part, int staveCount, int tabStrings,
                      Clef[][] clefs, KeySignature[] keys, TimeSignature[] times,
                      int lyricVerses,
                      boolean[] hasDirectionsAbovePerMeasure,
@@ -44,6 +45,7 @@ public final class PartInfo {
                      MeasureTiming[] timings) {
         this.part = part;
         this.staveCount = staveCount;
+        this.tabStrings = tabStrings;
         this.clefsPerMeasure = clefs;
         this.keyPerMeasure = keys;
         this.timePerMeasure = times;
@@ -101,6 +103,11 @@ public final class PartInfo {
 
     public List<Measure> measures() {
         return part.measures();
+    }
+
+    /** The strings of the tablature staff drawn under the part, or {@code 0} without one. */
+    public int tabStrings() {
+        return tabStrings;
     }
 
     public int staveCount() {
@@ -227,7 +234,8 @@ public final class PartInfo {
                 }
             }
         }
-        return new PartInfo(part, staveCount, clefs, keys, times,
+        return new PartInfo(part, staveCount,
+                visible.test(MarkingCategory.TABLATURE) ? part.tabStrings() : 0, clefs, keys, times,
                 visible.test(MarkingCategory.LYRIC) ? countLyricVerses(part) : 0,
                 aboveMask, belowAny, harmonyMask, timings);
     }
