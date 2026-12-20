@@ -49,6 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RealMusicComparisonTest {
 
     private static final double TOLERANCE = 0.01;
+    /** The floors are recorded on macOS; JavaFX on Linux (CI) rasterises up to 0.033 lower. */
+    private static final double JAVAFX_TOLERANCE = 0.04;
     private static final int WIDTH = 1000;
     private static final int HEIGHT = 3000;
 
@@ -149,8 +151,9 @@ class RealMusicComparisonTest {
         }
         Scores floor = baseline.get(key);
         assertNotNull(floor, key + " has no entry in " + BASELINE);
-        assertAtLeast(output, "symbols", result.symbols(), floor.symbols() - TOLERANCE);
-        assertAtLeast(output, "full", result.full(), floor.full() - TOLERANCE);
+        double tolerance = renderer.equals("javafx") ? JAVAFX_TOLERANCE : TOLERANCE;
+        assertAtLeast(output, "symbols", result.symbols(), floor.symbols() - tolerance);
+        assertAtLeast(output, "full", result.full(), floor.full() - tolerance);
     }
 
     private static void assertAtLeast(String name, String metric, double actual, double floor) {
