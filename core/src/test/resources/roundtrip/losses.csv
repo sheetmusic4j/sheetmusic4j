@@ -46,11 +46,11 @@
 ../fxdemo/src/test/resources/guitarpro/death-painkiller/death-painkiller.gp|ly,barlines beams creators directions measureCount notes rests systemBreaks ties
 ../fxdemo/src/test/resources/guitarpro/death-painkiller/death-painkiller.gp|mid,beams clefs creators directions notes rests systemBreaks ties tuplets
 ../fxdemo/src/test/resources/guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|abc,beams clefs creators directions notes partNames ties
-../fxdemo/src/test/resources/guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|ly,barlines beams creators directions measureCount notes rests systemBreaks ties
-../fxdemo/src/test/resources/guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|mid,beams clefs creators directions notes rests systemBreaks ties tuplets
+../fxdemo/src/test/resources/guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|ly,barlines beams chordSymbols creators directions measureCount notes rests systemBreaks ties
+../fxdemo/src/test/resources/guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|mid,beams chordSymbols clefs creators directions notes rests systemBreaks ties tuplets
 ../fxdemo/src/test/resources/guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|abc,barlines beams clefs creators endings notes partNames
-../fxdemo/src/test/resources/guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|ly,beams creators endings
-../fxdemo/src/test/resources/guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|mid,barlines beams clefs creators directions endings key measureCount partCount partNames rests systemBreaks time
+../fxdemo/src/test/resources/guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|ly,beams chordSymbols creators endings
+../fxdemo/src/test/resources/guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|mid,barlines beams chordSymbols clefs creators directions endings key measureCount partCount partNames rests systemBreaks time
 ../fxdemo/src/test/resources/lilypond/ancient-headword.ly|abc,lyrics time
 ../fxdemo/src/test/resources/lilypond/ancient-headword.ly|ly,lyrics time
 ../fxdemo/src/test/resources/lilypond/ancient-headword.ly|mid,barlines clefs lyrics measureCount notes time

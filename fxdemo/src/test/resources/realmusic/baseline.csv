@@ -47,10 +47,10 @@ abcsamples/unit-note-length.abc|awt,0.356,0.738
 abcsamples/unit-note-length.abc|javafx,0.368,0.743
 guitarpro/death-painkiller/death-painkiller.gp|awt,0.173,0.458
 guitarpro/death-painkiller/death-painkiller.gp|javafx,0.173,0.449
-guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|awt,0.164,0.269
-guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|javafx,0.164,0.270
-guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|awt,0.238,0.472
-guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|javafx,0.235,0.469
+guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|awt,0.164,0.270
+guitarpro/led-zeppelin-stairway_to_heaven/led-zeppelin-stairway_to_heaven.gp|javafx,0.164,0.271
+guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|awt,0.240,0.474
+guitarpro/pink-floyd-wish_you_were_here_3/pink-floyd-wish_you_were_here_3.gp|javafx,0.237,0.471
 lilypond/ancient-headword.ly|awt,0.153,0.227
 lilypond/ancient-headword.ly|javafx,0.151,0.247
 lilypond/aucun-snippet.ly|awt,0.293,0.437

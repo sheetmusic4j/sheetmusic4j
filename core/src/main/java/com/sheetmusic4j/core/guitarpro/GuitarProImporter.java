@@ -1,5 +1,12 @@
 package com.sheetmusic4j.core.guitarpro;
 
+import com.sheetmusic4j.core.model.Step;
+import com.sheetmusic4j.core.model.HarmonyKind;
+import com.sheetmusic4j.core.model.Harmony;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.util.Optional;
+import java.util.Arrays;
 import com.sheetmusic4j.core.model.NoteType;
 import com.sheetmusic4j.core.model.Placement;
 import com.sheetmusic4j.core.model.DirectionType;
@@ -98,6 +105,9 @@ public final class GuitarProImporter implements ScoreReader {
 
     /** Divisions (ticks) per quarter note used for imported durations. */
     private static final int TICKS_PER_QUARTER = 960;
+
+    /** Root, accidental, quality and optional bass note of a chord name. */
+    private static final Pattern CHORD_NAME = Pattern.compile("([A-G])([#b]?)([^/]*)(?:/([A-G])([#b]?))?");
 
     /**
      * Read and import a Guitar Pro 8 ({@code .gp}) file.
@@ -271,6 +281,7 @@ public final class GuitarProImporter implements ScoreReader {
             // last-seen signature forward so beam grouping stays correct.
             TimeSignature currentTime = TimeSignature.fourFour();
 
+            Map<String, String> chordNames = chordNames(track);
             for (int m = 0; m < masterBars.size(); m++) {
                 Element masterBar = masterBars.get(m);
                 int[] barIds = intList(textOf(firstChild(masterBar, "Bars")));
@@ -318,16 +329,25 @@ public final class GuitarProImporter implements ScoreReader {
                             continue;
                         }
                         List<BeatItem> items = new ArrayList<>();
+                        // The chord named at a beat, by the beat's position in the voice.
+                        Map<Integer, MusicElement> chords = new HashMap<>();
                         for (int beatId : intList(textOf(firstChild(voice, "Beats")))) {
                             BeatItem item = beatItem(beats.get(beatId), rhythms, notes,
                                     staves.get(s), s + 1, partKey);
                             if (item != null) {
+                                String chordId = textOf(firstChild(beats.get(beatId), "Chord"));
+                                if (chordId != null && chordNames.containsKey(chordId.trim())) {
+                                    chords.put(items.size(), chordSymbol(chordNames.get(chordId.trim())));
+                                }
                                 items.add(item);
                             }
                         }
                         assignBeams(items, currentTime);
-                        for (BeatItem item : items) {
-                            measure.addElement(toElement(item, slot + 1));
+                        for (int i = 0; i < items.size(); i++) {
+                            if (chords.containsKey(i)) {
+                                measure.addElement(chords.get(i));
+                            }
+                            measure.addElement(toElement(items.get(i), slot + 1));
                         }
                     }
                 }
@@ -341,6 +361,51 @@ public final class GuitarProImporter implements ScoreReader {
         }
 
         return score.build();
+    }
+
+    /** The names of a track's chord diagrams by the id its beats refer to. */
+    private Map<String, String> chordNames(Element track) {
+        Map<String, String> names = new HashMap<>();
+        NodeList properties = track.getElementsByTagName("Property");
+        for (int i = 0; i < properties.getLength(); i++) {
+            Element property = (Element) properties.item(i);
+            Element items = "DiagramCollection".equals(property.getAttribute("name"))
+                    ? firstChild(property, "Items") : null;
+            if (items == null) {
+                continue;
+            }
+            for (Element item : childElements(items, "Item")) {
+                String name = item.getAttribute("name").trim();
+                if (!name.isEmpty()) {
+                    names.put(item.getAttribute("id"), name);
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
+     * A chord name such as {@code Amadd9/G#} as a chord symbol printed as written; a name that does not start
+     * with a note, such as {@code (G/B)Am}, as words.
+     */
+    private MusicElement chordSymbol(String name) {
+        Matcher matcher = CHORD_NAME.matcher(name);
+        if (!matcher.matches()) {
+            return new Direction(new DirectionType.Words(name, false, false), Placement.ABOVE);
+        }
+        String suffix = matcher.group(3);
+        HarmonyKind kind = Arrays.stream(HarmonyKind.values())
+                .filter(k -> k != HarmonyKind.NONE && k != HarmonyKind.OTHER && k.shortLabel().equals(suffix))
+                .findFirst()
+                .orElse(HarmonyKind.OTHER);
+        Harmony.Bass bass = matcher.group(4) == null ? null
+                : new Harmony.Bass(Step.valueOf(matcher.group(4)), alter(matcher.group(5)));
+        return new Harmony(new Harmony.Root(Step.valueOf(matcher.group(1)), alter(matcher.group(2))), kind,
+                Optional.ofNullable(bass), Optional.of(suffix));
+    }
+
+    private static int alter(String accidental) {
+        return "#".equals(accidental) ? 1 : "b".equals(accidental) ? -1 : 0;
     }
 
     /**
