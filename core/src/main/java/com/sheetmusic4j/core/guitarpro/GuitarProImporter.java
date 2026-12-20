@@ -1,5 +1,9 @@
 package com.sheetmusic4j.core.guitarpro;
 
+import com.sheetmusic4j.core.model.NoteType;
+import com.sheetmusic4j.core.model.Placement;
+import com.sheetmusic4j.core.model.DirectionType;
+import com.sheetmusic4j.core.model.Direction;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -250,6 +254,7 @@ public final class GuitarProImporter implements ScoreReader {
         }
 
         Set<Integer> systemStarts = systemStarts(scoreElement, tracks);
+        Map<Integer, DirectionType.Metronome> tempos = tempos(firstChild(root, "MasterTrack"));
         for (int t = 0; t < tracks.size(); t++) {
             Element track = tracks.get(t);
             List<StaffInfo> staves = trackStaves.get(t);
@@ -289,6 +294,18 @@ public final class GuitarProImporter implements ScoreReader {
                     measure.attributes(attributes.build());
                 }
 
+                // Tempo marks and section names are printed once, over the first part.
+                if (t == 0) {
+                    String section = textOf(firstChild(firstChild(masterBar, "Section"), "Text"));
+                    if (section != null && !section.isBlank()) {
+                        measure.addElement(new Direction(new DirectionType.Words(section.trim(), false, true),
+                                Placement.ABOVE));
+                    }
+                    if (tempos.containsKey(m)) {
+                        measure.addElement(new Direction(tempos.get(m), Placement.ABOVE));
+                    }
+                }
+
                 for (int s = 0; s < numberOfStaves; s++) {
                     Element bar = barAt(bars, barIds, barOffset[t] + s);
                     if (bar == null) {
@@ -324,6 +341,35 @@ public final class GuitarProImporter implements ScoreReader {
         }
 
         return score.build();
+    }
+
+    /**
+     * Tempo changes by bar index, from the master track's automations. A value such as {@code "76 2"} is the
+     * number of beats per minute and the beat: eighth, quarter, dotted quarter, half or dotted half (1 to 5).
+     */
+    private Map<Integer, DirectionType.Metronome> tempos(Element masterTrack) {
+        Map<Integer, DirectionType.Metronome> tempos = new HashMap<>();
+        Element automations = masterTrack == null ? null : firstChild(masterTrack, "Automations");
+        if (automations == null) {
+            return tempos;
+        }
+        for (Element automation : childElements(automations, "Automation")) {
+            String value = textOf(firstChild(automation, "Value"));
+            Integer bar = parseIntOrNull(textOf(firstChild(automation, "Bar")));
+            if (!"Tempo".equals(textOf(firstChild(automation, "Type"))) || value == null || bar == null) {
+                continue;
+            }
+            String[] tokens = value.trim().split("\\s+");
+            int beat = tokens.length > 1 ? (int) Double.parseDouble(tokens[1]) : 2;
+            NoteType unit = switch (beat) {
+                case 1 -> NoteType.EIGHTH;
+                case 4, 5 -> NoteType.HALF;
+                default -> NoteType.QUARTER;
+            };
+            tempos.putIfAbsent(bar, new DirectionType.Metronome(unit, beat == 3 || beat == 5,
+                    (int) Math.round(Double.parseDouble(tokens[0]))));
+        }
+        return tempos;
     }
 
     /**

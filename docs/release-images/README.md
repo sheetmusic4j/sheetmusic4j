@@ -35,3 +35,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `28-mid-row-changes` | All formats | A key or time change in the middle of a system is printed there; before it was invisible, or forced a new system in ABC. |
 | `29-guitarpro-layout` | Guitar Pro | The bars per system stored in the file are kept. |
 | `30-guitarpro-octave` | Guitar Pro | Guitar and bass tracks are written an octave above where they sound, as in Guitar Pro. |
+| `31-guitarpro-marks` | Guitar Pro | Tempo marks and section names are shown. |

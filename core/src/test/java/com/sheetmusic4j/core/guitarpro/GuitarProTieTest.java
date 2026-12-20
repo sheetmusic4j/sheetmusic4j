@@ -1,6 +1,10 @@
 package com.sheetmusic4j.core.guitarpro;
 
 import com.sheetmusic4j.core.model.Note;
+import java.util.List;
+import com.sheetmusic4j.core.model.NoteType;
+import com.sheetmusic4j.core.model.DirectionType;
+import com.sheetmusic4j.core.model.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -63,5 +67,26 @@ class GuitarProTieTest {
 
         assertEquals(-1, measure.attributes().orElseThrow().clefs().get(0).octaveChange());
         assertEquals(4, ((Note) measure.elements().get(0)).pitch().octave());
+    }
+
+    @Test
+    void importsTempoAndSectionNames() throws Exception {
+        String gpif = "<GPIF><MasterTrack><Automations><Automation><Type>Tempo</Type><Bar>0</Bar>"
+                + "<Value>76 2</Value></Automation></Automations></MasterTrack><Tracks><Track id=\"0\"/></Tracks>"
+                + "<MasterBars><MasterBar><Section><Text>Intro</Text></Section><Bars>0</Bars></MasterBar></MasterBars>"
+                + "<Bars><Bar id=\"0\"><Voices>-1 -1 -1 -1</Voices></Bar></Bars></GPIF>";
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("Content/score.gpif"));
+            zip.write(gpif.getBytes(StandardCharsets.UTF_8));
+        }
+
+        var marks = new GuitarProImporter().fromGuitarPro(new ByteArrayInputStream(bytes.toByteArray()))
+                .parts().get(0).measures().get(0).elements().stream()
+                .map(element -> ((Direction) element).type())
+                .toList();
+
+        assertEquals(List.of(new DirectionType.Words("Intro", false, true),
+                new DirectionType.Metronome(NoteType.QUARTER, false, 76)), marks);
     }
 }
