@@ -92,9 +92,7 @@ public record MeasureStart(double clefOffset, double keyOffset, double timeOffse
             boolean showTime = (measureIdx == 0 && firstRow) || part.timeChangedAt(measureIdx);
             if (options.showTimeSignature() && time != null && showTime) {
                 timeOffset = next;
-                // The C symbols leave less room behind them than digits do.
-                double pad = time.symbol() == TimeSignature.Symbol.NUMBERS ? 2.3 : 1.6;
-                content = timeOffset + timeSignatureWidth(time, options) + gap * pad;
+                content = timeOffset + timeSignatureWidth(time, options) + gap * 2.3;
             }
         }
         double leadingBarlineOffset = Double.NaN;
