@@ -260,8 +260,8 @@ public final class GuitarProImporter implements ScoreReader {
             List<StaffInfo> staves = trackStaves.get(t);
             int numberOfStaves = staves.size();
             Part.Builder part = Part.builder("P" + (t + 1))
-                    .name(textOf(firstChild(track, "Name")))
-                    .abbreviation(textOf(firstChild(track, "ShortName")));
+                    .name(blankToNull(textOf(firstChild(track, "Name"))))
+                    .abbreviation(blankToNull(textOf(firstChild(track, "ShortName"))));
 
             KeySignature partKey = masterBars.isEmpty()
                     ? KeySignature.cMajor()
@@ -696,6 +696,10 @@ public final class GuitarProImporter implements ScoreReader {
         Element transpose = firstChild(track, "Transpose");
         Integer octave = transpose == null ? null : parseIntOrNull(textOf(firstChild(transpose, "Octave")));
         return octave == null ? 0 : octave;
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text;
     }
 
     private Clef clefFrom(Element bar, int octaveChange) {

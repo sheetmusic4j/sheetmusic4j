@@ -2,6 +2,7 @@ package com.sheetmusic4j.core.io;
 
 import com.sheetmusic4j.core.model.Attributes;
 import com.sheetmusic4j.core.model.Chord;
+import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Direction;
 import com.sheetmusic4j.core.model.Harmony;
 import com.sheetmusic4j.core.model.Measure;
@@ -145,10 +146,11 @@ class RoundTripTest {
             add(facts, "partCount", "part");
             add(facts, "partNames", part.name());
             int m = 0;
+            Map<Integer, Clef> clefs = new TreeMap<>();
             for (Measure measure : part.measures()) {
                 String at = p + ":" + m++ + " ";
                 add(facts, "measureCount", at);
-                measure.attributes().ifPresent(a -> describe(facts, at, a));
+                measure.attributes().ifPresent(a -> describe(facts, at, a, clefs));
                 measure.barline().ifPresent(b -> add(facts, "barlines", at + b));
                 measure.leadingBarline().ifPresent(b -> add(facts, "barlines", at + "start " + b));
                 measure.ending().ifPresent(e -> add(facts, "endings", at + e));
@@ -165,10 +167,17 @@ class RoundTripTest {
         return facts;
     }
 
-    private static void describe(Map<String, List<String>> facts, String at, Attributes attributes) {
+    /** Clefs count where they change: a reader may or may not repeat an unchanged one. */
+    private static void describe(Map<String, List<String>> facts, String at, Attributes attributes,
+                                 Map<Integer, Clef> clefs) {
         attributes.keySignature().ifPresent(k -> add(facts, "key", at + k.fifths()));
         attributes.timeSignature().ifPresent(t -> add(facts, "time", at + t));
-        attributes.clefs().forEach(c -> add(facts, "clefs", at + c));
+        for (int staff = 0; staff < attributes.clefs().size(); staff++) {
+            Clef clef = attributes.clefs().get(staff);
+            if (!clef.equals(clefs.put(staff, clef))) {
+                add(facts, "clefs", at + staff + " " + clef);
+            }
+        }
     }
 
     private static void describe(Map<String, List<String>> facts, String at, MusicElement element) {

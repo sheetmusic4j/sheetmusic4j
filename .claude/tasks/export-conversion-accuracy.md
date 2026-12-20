@@ -30,3 +30,11 @@ Seen while working on the drawing:
 - The ABC and LilyPond writers write no articulations at all.
 - The MusicXML writer writes no `<beam>` for a note that is flagged on purpose, so MuseScore beams it again
   when a whole score has no beams (`abcsamples/accidentals.abc`).
+
+## Progress 2026-12-20
+
+- Steps 1 and 2 are covered by `RoundTripTest` (core): every sample to MusicXML, MIDI, ABC and LilyPond, with the
+  lost aspects per file in `core/src/test/resources/roundtrip/losses.csv`.
+- MusicXML fixed: bar lines, repeats, endings, octave clefs (export and import), tuplet ratios, unnumbered clef
+  changes, empty part names. Left: a `::` repeat comes back as two bar lines.
+

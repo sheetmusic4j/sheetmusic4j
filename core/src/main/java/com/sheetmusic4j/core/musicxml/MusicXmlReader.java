@@ -7,7 +7,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -429,7 +428,8 @@ public final class MusicXmlReader implements ScoreReader {
                 switch (reader.getLocalName()) {
                     case "part-name" -> {
                         namePrinted = !"no".equals(reader.getAttributeValue(null, "print-object"));
-                        name = readText(reader);
+                        String text = readText(reader);
+                        name = text.isBlank() ? null : text;
                     }
                     case "part-abbreviation" -> {
                         abbreviationPrinted = !"no".equals(reader.getAttributeValue(null, "print-object"));
@@ -581,6 +581,44 @@ public final class MusicXmlReader implements ScoreReader {
     }
 
     /**
+     * A {@code <tuplet>} element with its optional {@code <tuplet-actual>} and {@code <tuplet-normal>} counts;
+     * {@code null} for an unknown type.
+     */
+    private Tuplet readTuplet(XMLStreamReader reader) throws XMLStreamException {
+        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
+        String type = reader.getAttributeValue(null, "type");
+        boolean bracket = !"no".equals(reader.getAttributeValue(null, "bracket"));
+        Placement placement = Placement.fromXml(reader.getAttributeValue(null, "placement"));
+        int actual = 0;
+        int normal = 0;
+        boolean inActual = false;
+        while (reader.hasNext()) {
+            int event = reader.next();
+            if (event == XMLStreamConstants.START_ELEMENT) {
+                switch (reader.getLocalName()) {
+                    case "tuplet-actual" -> inActual = true;
+                    case "tuplet-normal" -> inActual = false;
+                    case "tuplet-number" -> {
+                        int count = parseIntOr(readText(reader), 0);
+                        if (inActual) {
+                            actual = count;
+                        } else {
+                            normal = count;
+                        }
+                    }
+                    default -> { /* note types and dots of the portions are not kept */ }
+                }
+            } else if (event == XMLStreamConstants.END_ELEMENT && "tuplet".equals(reader.getLocalName())) {
+                break;
+            }
+        }
+        if ("start".equals(type)) {
+            return new Tuplet(number, Tuplet.Type.START, bracket, actual, normal, placement);
+        }
+        return "stop".equals(type) ? new Tuplet(number, Tuplet.Type.STOP, bracket) : null;
+    }
+
+    /**
      * Applies one {@code <barline>} (style, repeat and volta ending) to the
      * measure; consumes the element. A barline without a location is the one
      * closing the measure.
@@ -626,6 +664,7 @@ public final class MusicXmlReader implements ScoreReader {
             switch (style) {
                 case "light-light" -> measure.barline(new Barline(Barline.Style.DOUBLE, Barline.Repeat.NONE));
                 case "light-heavy" -> measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
+                case "heavy-light" -> measure.barline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.NONE));
                 default -> { /* plain single line */ }
             }
         }
@@ -697,7 +736,8 @@ public final class MusicXmlReader implements ScoreReader {
         Integer beatType = null;
         Integer fifths = null;
         TimeSignature.Symbol timeSymbol = TimeSignature.Symbol.NUMBERS;
-        int nextClefNumber = clefsByStaff.isEmpty() ? 1 : Collections.max(clefsByStaff.keySet()) + 1;
+        // A <clef> without a number is the first staff's; several unnumbered ones count upwards.
+        int nextClefNumber = 1;
 
         while (reader.hasNext()) {
             int event = reader.next();
@@ -762,12 +802,14 @@ public final class MusicXmlReader implements ScoreReader {
     private Clef readClef(XMLStreamReader reader) throws XMLStreamException {
         ClefSign clefSign = null;
         Integer clefLine = null;
+        int octaveChange = 0;
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
                     case "sign" -> clefSign = ClefSign.fromXml(readText(reader));
                     case "line" -> clefLine = parseIntOr(readText(reader), 2);
+                    case "clef-octave-change" -> octaveChange = parseIntOr(readText(reader), 0);
                     default -> { /* ignore */ }
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT && "clef".equals(reader.getLocalName())) {
@@ -783,7 +825,7 @@ public final class MusicXmlReader implements ScoreReader {
             case G -> 2;
             default -> 2;
         };
-        return new Clef(clefSign, clefLine != null ? clefLine : defaultLine);
+        return new Clef(clefSign, clefLine != null ? clefLine : defaultLine, octaveChange);
     }
 
     /**
@@ -1152,14 +1194,9 @@ public final class MusicXmlReader implements ScoreReader {
                         }
                     }
                     case "tuplet" -> {
-                        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
-                        String tupletType = reader.getAttributeValue(null, "type");
-                        boolean bracket = !"no".equals(reader.getAttributeValue(null, "bracket"));
-                        if ("start".equals(tupletType)) {
-                            Placement tupletPlacement = Placement.fromXml(reader.getAttributeValue(null, "placement"));
-                            tuplets.add(new Tuplet(number, Tuplet.Type.START, bracket, 0, 0, tupletPlacement));
-                        } else if ("stop".equals(tupletType)) {
-                            tuplets.add(new Tuplet(number, Tuplet.Type.STOP, bracket));
+                        Tuplet tuplet = readTuplet(reader);
+                        if (tuplet != null) {
+                            tuplets.add(tuplet);
                         }
                     }
                     case "actual-notes" -> actualNotes = parseIntOr(readText(reader), 0);

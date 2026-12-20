@@ -1,5 +1,7 @@
 package com.sheetmusic4j.core.musicxml;
 
+import java.util.ArrayList;
+import com.sheetmusic4j.core.model.Barline;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -138,7 +140,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             }
             Part part = parts.get(i);
             w.start("score-part", "id", part.id());
-            String partName = part.name() != null ? part.name() : part.id();
+            String partName = part.name() != null ? part.name() : "";
             if (part.namePrinted()) {
                 w.textElement("part-name", partName);
             } else {
@@ -196,11 +198,14 @@ public final class MusicXmlWriter implements ScoreWriter {
     private void writePart(IndentingWriter w, Part part) throws XMLStreamException {
         w.start("part", "id", part.id());
         int divisions = 1;
-        for (Measure measure : part.measures()) {
+        List<Measure> measures = part.measures();
+        for (int i = 0; i < measures.size(); i++) {
+            Measure measure = measures.get(i);
             if (measure.attributes().isPresent() && measure.attributes().get().divisions().isPresent()) {
                 divisions = measure.attributes().get().divisions().get();
             }
-            writeMeasure(w, measure, divisions);
+            writeMeasure(w, i > 0 ? measures.get(i - 1) : null, measure,
+                    i + 1 < measures.size() ? measures.get(i + 1) : null, divisions);
         }
         w.end("part");
     }
@@ -213,13 +218,15 @@ public final class MusicXmlWriter implements ScoreWriter {
      * measure. Invisible rests are not written: the {@code <forward>} in
      * front of the next element of their voice covers the gap.
      */
-    private void writeMeasure(IndentingWriter w, Measure measure, int divisions) throws XMLStreamException {
+    private void writeMeasure(IndentingWriter w, Measure previous, Measure measure, Measure next,
+                              int divisions) throws XMLStreamException {
         w.start("measure", "number", Integer.toString(measure.number()));
         if (measure.forceSystemBreak() || measure.preferSystemBreak()) {
             w.start("print", "new-system", "yes");
             w.end("print");
         }
         measure.attributes().ifPresent(a -> writeAttributes(w, a));
+        writeLeftBarline(w, previous, measure);
         MeasureTiming timing = MeasureTiming.of(measure);
         Fraction position = Fraction.ZERO;
         for (MeasureTiming.Timed timed : timing.elements()) {
@@ -246,7 +253,65 @@ public final class MusicXmlWriter implements ScoreWriter {
                 position = timed.end();
             }
         }
+        writeRightBarline(w, measure, next);
         w.end("measure");
+    }
+
+    /** The bar line opening a measure: a leading bar line, a repeat start, or the start of an ending. */
+    private void writeLeftBarline(IndentingWriter w, Measure previous, Measure measure) throws XMLStreamException {
+        Barline leading = measure.leadingBarline().orElse(null);
+        boolean repeatStart = measure.leadingRepeatStart() || previous != null
+                && previous.barline().map(b -> b.repeat() == Barline.Repeat.BOTH).orElse(false);
+        String ending = measure.ending()
+                .filter(e -> previous == null || !e.equals(previous.ending().orElse(null)))
+                .orElse(null);
+        if (leading == null && !repeatStart && ending == null) {
+            return;
+        }
+        w.start("barline", "location", "left");
+        if (leading != null || repeatStart) {
+            w.textElement("bar-style", "heavy-light");
+        }
+        if (ending != null) {
+            w.start("ending", "number", ending, "type", "start");
+            w.end("ending");
+        }
+        if (repeatStart) {
+            w.start("repeat", "direction", "forward");
+            w.end("repeat");
+        }
+        w.end("barline");
+    }
+
+    /** The bar line closing a measure: its style, a repeat end, and the end of an ending. */
+    private void writeRightBarline(IndentingWriter w, Measure measure, Measure next) throws XMLStreamException {
+        Barline barline = measure.barline().orElse(null);
+        String ending = measure.ending()
+                .filter(e -> next == null || !e.equals(next.ending().orElse(null)))
+                .orElse(null);
+        if (barline == null && ending == null) {
+            return;
+        }
+        boolean repeatEnd = barline != null
+                && (barline.repeat() == Barline.Repeat.BACKWARD || barline.repeat() == Barline.Repeat.BOTH);
+        w.start("barline", "location", "right");
+        if (barline != null) {
+            w.textElement("bar-style", repeatEnd ? "light-heavy" : switch (barline.style()) {
+                case DOUBLE -> "light-light";
+                case FINAL -> "light-heavy";
+                case HEAVY_LIGHT -> "heavy-light";
+                case REGULAR -> "regular";
+            });
+        }
+        if (ending != null) {
+            w.start("ending", "number", ending, "type", "stop");
+            w.end("ending");
+        }
+        if (repeatEnd) {
+            w.start("repeat", "direction", "backward");
+            w.end("repeat");
+        }
+        w.end("barline");
     }
 
     /**
@@ -264,6 +329,12 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.end(element);
         }
         return target;
+    }
+
+    private void writeOctaveChange(IndentingWriter w, Clef clef) throws XMLStreamException {
+        if (clef.octaveChange() != 0) {
+            w.textElement("clef-octave-change", Integer.toString(clef.octaveChange()));
+        }
     }
 
     private void writeAttributes(IndentingWriter w, Attributes attributes) {
@@ -303,6 +374,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                     }
                     w.textElement("sign", clef.sign().xmlValue());
                     w.textElement("line", Integer.toString(clef.line()));
+                    writeOctaveChange(w, clef);
                     w.end("clef");
                 }
             } else if (attributes.clef().isPresent()) {
@@ -310,6 +382,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                 w.start("clef");
                 w.textElement("sign", clef.sign().xmlValue());
                 w.textElement("line", Integer.toString(clef.line()));
+                writeOctaveChange(w, clef);
                 w.end("clef");
             }
             w.end("attributes");
@@ -431,18 +504,22 @@ public final class MusicXmlWriter implements ScoreWriter {
             }
         }
         for (Tuplet tuplet : tuplets) {
-            String placementAttr = tuplet.type() == Tuplet.Type.START ? tuplet.placement().xmlValue() : null;
-            if (placementAttr != null) {
-                w.emptyElementWithAttrs("tuplet",
-                        "number", Integer.toString(tuplet.number()),
-                        "type", "start",
-                        "bracket", tuplet.bracket() ? "yes" : "no",
-                        "placement", placementAttr);
+            boolean start = tuplet.type() == Tuplet.Type.START;
+            List<String> attributes = new ArrayList<>(List.of(
+                    "number", Integer.toString(tuplet.number()),
+                    "type", start ? "start" : "stop",
+                    "bracket", tuplet.bracket() ? "yes" : "no"));
+            if (start && tuplet.placement().xmlValue() != null) {
+                attributes.add("placement");
+                attributes.add(tuplet.placement().xmlValue());
+            }
+            if (start && tuplet.actualNotes() > 0 && tuplet.normalNotes() > 0) {
+                w.start("tuplet", attributes.toArray(String[]::new));
+                writeTupletPortion(w, "tuplet-actual", tuplet.actualNotes());
+                writeTupletPortion(w, "tuplet-normal", tuplet.normalNotes());
+                w.end("tuplet");
             } else {
-                w.emptyElementWithAttrs("tuplet",
-                        "number", Integer.toString(tuplet.number()),
-                        "type", tuplet.type() == Tuplet.Type.START ? "start" : "stop",
-                        "bracket", tuplet.bracket() ? "yes" : "no");
+                w.emptyElementWithAttrs("tuplet", attributes.toArray(String[]::new));
             }
         }
         List<Articulation> ornaments = articulations.stream()
@@ -486,6 +563,12 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.emptyElement("fermata");
         }
         w.end("notations");
+    }
+
+    private void writeTupletPortion(IndentingWriter w, String element, int notes) throws XMLStreamException {
+        w.start(element);
+        w.textElement("tuplet-number", Integer.toString(notes));
+        w.end(element);
     }
 
     private void writeDirection(IndentingWriter w, Direction direction) {
