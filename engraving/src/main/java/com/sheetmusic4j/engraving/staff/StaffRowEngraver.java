@@ -283,7 +283,8 @@ public final class StaffRowEngraver {
     private void placeTimeSignature(TimeSignature timeSignature, double startX) {
         if (timeSignature.symbol() != TimeSignature.Symbol.NUMBERS) {
             Glyph symbol = timeSignature.symbol() == TimeSignature.Symbol.COMMON ? Glyph.TIME_COMMON : Glyph.TIME_CUT;
-            glyphs.add(new GlyphPlacement(startX, staffY + options.staffLineGap() * 2, symbol, 4));
+            glyphs.add(new GlyphPlacement(startX + options.staffLineGap() * 0.2, staffY + options.staffLineGap() * 2,
+                    symbol, 4));
             return;
         }
         String beats = Integer.toString(timeSignature.beats());
