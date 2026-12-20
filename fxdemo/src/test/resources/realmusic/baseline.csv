@@ -17,8 +17,8 @@ abcsamples/chords.abc|awt,0.441,0.787
 abcsamples/chords.abc|javafx,0.440,0.774
 abcsamples/dusty-miller-commented.abc|awt,0.532,0.756
 abcsamples/dusty-miller-commented.abc|javafx,0.556,0.774
-abcsamples/grace-notes.abc|awt,0.359,0.727
-abcsamples/grace-notes.abc|javafx,0.358,0.736
+abcsamples/grace-notes.abc|awt,0.350,0.721
+abcsamples/grace-notes.abc|javafx,0.351,0.728
 abcsamples/jericho-chord-symbols.abc|awt,0.216,0.369
 abcsamples/jericho-chord-symbols.abc|javafx,0.214,0.366
 abcsamples/jericho-tenor-sax.abc|awt,0.218,0.371
@@ -71,8 +71,8 @@ lilypond/sesto-piano.ly|awt,0.100,0.241
 lilypond/sesto-piano.ly|javafx,0.099,0.239
 lilypond/sesto-violin.ly|awt,0.110,0.211
 lilypond/sesto-violin.ly|javafx,0.109,0.209
-lilypond/tab-example.ly|awt,0.266,0.505
-lilypond/tab-example.ly|javafx,0.252,0.526
+lilypond/tab-example.ly|awt,0.268,0.506
+lilypond/tab-example.ly|javafx,0.255,0.527
 lilypond/theory.ly|awt,0.681,0.925
 lilypond/theory.ly|javafx,0.691,0.938
 melodymatrix/do-re-mi.mid|awt,0.342,0.671
@@ -103,10 +103,10 @@ xmlsamples/MahlFaGe4Sample.musicxml|awt,0.086,0.140
 xmlsamples/MahlFaGe4Sample.musicxml|javafx,0.086,0.139
 xmlsamples/MozaChloSample.musicxml|awt,0.067,0.188
 xmlsamples/MozaChloSample.musicxml|javafx,0.071,0.192
-xmlsamples/MozaVeilSample.musicxml|awt,0.078,0.193
+xmlsamples/MozaVeilSample.musicxml|awt,0.077,0.193
 xmlsamples/MozaVeilSample.musicxml|javafx,0.082,0.197
-xmlsamples/MozartPianoSonata.musicxml|awt,0.244,0.504
-xmlsamples/MozartPianoSonata.musicxml|javafx,0.250,0.506
+xmlsamples/MozartPianoSonata.musicxml|awt,0.252,0.505
+xmlsamples/MozartPianoSonata.musicxml|javafx,0.258,0.508
 xmlsamples/MozartTrio.musicxml|awt,0.029,0.095
 xmlsamples/MozartTrio.musicxml|javafx,0.030,0.095
 xmlsamples/Saltarello.musicxml|awt,0.043,0.121

@@ -65,6 +65,7 @@ public final class StaffRowEngraver {
      * would, rather than sitting flat.
      */
     private static final double GRACE_STEM_LENGTH_GAPS = 2.3;
+    private static final double GRACE_BEAM_MAX_RISE_GAPS = 0.6;
 
     private final RowContext row;
     private final LayoutOptions options;
@@ -523,8 +524,7 @@ public final class StaffRowEngraver {
 
     /**
      * Lay out a note's grace-note run: small noteheads spaced immediately
-     * before it, oldest furthest left, with a stem-top / beam line raked
-     * between the first and last grace note.
+     * before it, oldest furthest left, under a nearly level beam.
      */
     private GraceNotePlacement buildGraceNotePlacement(Note note, double mainNoteX, Clef clef) {
         double gap = options.staffLineGap();
@@ -538,17 +538,19 @@ public final class StaffRowEngraver {
             double graceY = staffY + staffStep(pitches.get(i), clef) * (gap / 2.0);
             ys.add(graceY);
         }
-        // Rake the stem-top/beam line between the first and last grace
-        // note's own clearance, following the run's pitch contour instead
-        // of sitting flat - matching how a beam over ordinary notes of
-        // varying pitch is drawn.
+        // The beam follows the run's direction only slightly, and every stem keeps at least the grace length.
         double stemLen = gap * GRACE_STEM_LENGTH_GAPS;
-        double firstTop = ys.get(0) - stemLen;
-        double lastTop = ys.get(count - 1) - stemLen;
+        double maxRise = gap * GRACE_BEAM_MAX_RISE_GAPS;
+        double rise = Math.max(-maxRise, Math.min(maxRise, ys.get(count - 1) - ys.get(0)));
+        double first = Double.MAX_VALUE;
+        for (int i = 0; i < count; i++) {
+            double t = count == 1 ? 0.0 : (double) i / (count - 1);
+            first = Math.min(first, ys.get(i) - stemLen - rise * t);
+        }
         List<Double> stemTops = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             double t = count == 1 ? 0.0 : (double) i / (count - 1);
-            stemTops.add(firstTop + (lastTop - firstTop) * t);
+            stemTops.add(first + rise * t);
         }
         double mainNoteY = staffY + staffStep(note.pitch(), clef) * (gap / 2.0);
         return new GraceNotePlacement(xs, ys, stemTops, mainNoteX, mainNoteY);

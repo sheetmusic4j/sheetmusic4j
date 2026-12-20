@@ -28,7 +28,7 @@ abc/rendertest-210-chord-line.abc,0.767,0.927,true
 abc/rendertest-211-two-voices.abc,0.741,0.902,true
 abc/rendertest-212-lyrics.abc,0.639,0.842,true
 abc/rendertest-213-pickup-3-4.abc,0.611,0.922,true
-abc/rendertest-214-grace-notes.abc,0.758,0.939,true
+abc/rendertest-214-grace-notes.abc,0.760,0.938,true
 abc/rendertest-215-bass-line.abc,0.661,0.920,true
 abc/rendertest-216-whole-rests.abc,0.677,0.917,true
 abc/rendertest-301-two-lines.abc,0.623,0.907,true
@@ -115,7 +115,7 @@ lilypond/rendertest-210-chord-line.ly,0.767,0.927,true
 lilypond/rendertest-211-two-voices.ly,0.733,0.882,true
 lilypond/rendertest-212-lyrics.ly,0.639,0.842,true
 lilypond/rendertest-213-pickup-3-4.ly,0.611,0.922,true
-lilypond/rendertest-214-grace-notes.ly,0.758,0.939,true
+lilypond/rendertest-214-grace-notes.ly,0.760,0.938,true
 lilypond/rendertest-215-bass-line.ly,0.623,0.907,true
 lilypond/rendertest-216-whole-rests.ly,0.677,0.917,true
 lilypond/rendertest-301-two-lines.ly,0.595,0.892,true
@@ -130,7 +130,7 @@ lilypond/rendertest-405-piano-three-lines.ly,0.312,0.767,true
 lilypond/rendertest-501-piano-voices-and-expression.ly,0.281,0.524,true
 lilypond/rendertest-502-piano-titled.ly,0.274,0.664,true
 lilypond/rendertest-503-repeats-and-voltas.ly,0.392,0.609,true
-lilypond/rendertest-504-piano-dense.ly,0.129,0.280,true
+lilypond/rendertest-504-piano-dense.ly,0.130,0.280,true
 midi/rendertest-101-one-whole-note.mid,0.985,0.998,true
 midi/rendertest-102-four-quarters.mid,0.903,0.987,true
 midi/rendertest-103-half-notes.mid,0.948,0.993,true

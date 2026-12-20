@@ -38,3 +38,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `31-guitarpro-marks` | Guitar Pro | Tempo marks and section names are shown. |
 | `32-lilypond-common-time` | LilyPond | 4/4 is printed as C and 2/2 as cut C, as LilyPond does |
 | `33-abc-lyrics` | ABC (all formats for verses) | Syllables follow the hyphens, holds and bar jumps of the words line, and every verse is drawn |
+| `34-grace-notes` | All | Grace-note runs have a nearly level double beam, single ones a flag, and the slur runs below |

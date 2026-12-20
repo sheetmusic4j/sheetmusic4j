@@ -1176,10 +1176,9 @@ public final class ScorePainter {
 
     /**
      * Draw a grace-note run: small noteheads with stems reaching a shared
-     * beam line that is raked (sloped) to follow the run's pitch contour
-     * (a lone grace note just gets its own short stem), an acciaccatura
+     * double beam (a lone grace note gets a flag), an acciaccatura
      * slash across the beam (or the stem, when there is only one), and a
-     * curved line connecting the last grace note to the main note it leads
+     * curved line below, connecting the last grace note to the main note it leads
      * into.
      */
     private void drawGraceNotes(RenderSurface surface, StaffLayout staff, GraceNotePlacement grace) {
@@ -1200,11 +1199,16 @@ public final class ScorePainter {
         double firstStemX = xs.get(0) + headW / 2;
         double firstStemTop = stemTops.get(0);
         if (count > 1) {
-            surface.strokeLine(firstStemX, firstStemTop,
-                    xs.get(count - 1) + headW / 2, stemTops.get(count - 1));
+            double lastStemX = xs.get(count - 1) + headW / 2;
+            // Two beams: a run of grace notes is written in sixteenths.
+            for (double below : new double[] {0, gap * 0.45}) {
+                surface.strokeLine(firstStemX, firstStemTop + below, lastStemX, stemTops.get(count - 1) + below);
+            }
             surface.strokeLine(firstStemX - slashHalf * 0.5, firstStemTop + slashHalf,
                     firstStemX + slashHalf * 0.5, firstStemTop - slashHalf);
         } else {
+            surface.strokeQuadCurve(firstStemX, firstStemTop, firstStemX + gap * 0.3, firstStemTop + gap * 0.7,
+                    firstStemX + gap * 0.8, firstStemTop + gap * 1.2);
             double slashY = (ys.get(0) + firstStemTop) / 2.0;
             surface.strokeLine(firstStemX - slashHalf * 0.6, slashY + slashHalf,
                     firstStemX + slashHalf * 0.6, slashY - slashHalf);
@@ -1212,7 +1216,8 @@ public final class ScorePainter {
         double lastX = xs.get(count - 1);
         double lastY = ys.get(count - 1);
         double curveMidX = (lastX + grace.mainNoteX()) / 2.0;
-        double curveY = Math.min(lastY, grace.mainNoteY()) - gap * 1.2;
+        // The stems point up, so the slur runs below the heads.
+        double curveY = Math.max(lastY, grace.mainNoteY()) + gap * 1.2;
         surface.strokeQuadCurve(lastX, lastY, curveMidX, curveY, grace.mainNoteX(), grace.mainNoteY());
     }
 
