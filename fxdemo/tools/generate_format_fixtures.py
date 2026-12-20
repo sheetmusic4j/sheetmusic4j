@@ -92,9 +92,7 @@ def abc_pitch(text, alters):
 
 
 def abc_length(e):
-    units = e["len"] // 6
-    if e["tuplet"]:
-        units = units * 3 // 2
+    units = (e["len"] * 3 // 2 if e["tuplet"] else e["len"]) // 6
     return str(units) if units != 1 else ""
 
 

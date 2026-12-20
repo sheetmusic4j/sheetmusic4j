@@ -1059,8 +1059,13 @@ public final class AbcReader implements ScoreReader {
                     continue;
                 }
                 if (c == ']') {
+                    // "[CEG]4": a length after the chord applies to all of its notes.
+                    AbcNoteLength.Parsed length = AbcNoteLength.parseSuffix(work, i + 1);
+                    if (inChord) {
+                        scaleChord(length.multiplier());
+                    }
                     closeChordIfOpen();
-                    i++;
+                    i += 1 + length.consumed();
                     lastWasNote = false;
                     continue;
                 }
@@ -1564,7 +1569,10 @@ public final class AbcReader implements ScoreReader {
                 if (tupletCountRemaining == 1) {
                     tuplets.add(new Tuplet(currentTupletNumber, Tuplet.Type.STOP, tupletBracket));
                 }
-                tupletCountRemaining--;
+                // A chord is one member of the tuplet, counted when it closes.
+                if (!inChord) {
+                    tupletCountRemaining--;
+                }
             }
             Duration duration = toDuration(m);
             Pitch pitch = new Pitch(parsed.step, parsed.octave, parsed.alter);
@@ -1609,6 +1617,20 @@ public final class AbcReader implements ScoreReader {
             }
         }
 
+        private void scaleChord(Fraction multiplier) {
+            chordNotes.replaceAll(note -> {
+                Duration sounding = scale(note.duration(), multiplier);
+                // Type and dots show the written length, which a tuplet does not shorten.
+                Duration written = note.timeModification()
+                        .map(t -> scale(sounding, Fraction.of(t.actualNotes(), t.normalNotes())))
+                        .orElse(sounding);
+                return rebuildNote(note, b -> {
+                    b.duration(sounding);
+                    setTypeAndDots(b, written);
+                });
+            });
+        }
+
         private void closeChordIfOpen() {
             if (!inChord) {
                 return;
@@ -1616,6 +1638,9 @@ public final class AbcReader implements ScoreReader {
             inChord = false;
             if (chordNotes.isEmpty()) {
                 return;
+            }
+            if (tupletCountRemaining > 0) {
+                tupletCountRemaining--;
             }
             if (chordNotes.size() == 1) {
                 Note only = chordNotes.get(0);
