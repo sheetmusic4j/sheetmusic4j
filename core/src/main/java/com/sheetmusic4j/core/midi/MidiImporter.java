@@ -3,6 +3,15 @@ package com.sheetmusic4j.core.midi;
 import com.sheetmusic4j.core.io.ScoreReader;
 import com.sheetmusic4j.core.model.Attributes;
 import com.sheetmusic4j.core.model.Barline;
+import com.sheetmusic4j.core.model.Beam;
+import com.sheetmusic4j.core.model.Chord;
+import com.sheetmusic4j.core.model.ClefSign;
+import com.sheetmusic4j.core.model.Direction;
+import com.sheetmusic4j.core.model.DirectionType;
+import com.sheetmusic4j.core.model.NoteType;
+import com.sheetmusic4j.core.model.Placement;
+import com.sheetmusic4j.core.model.TimeModification;
+import com.sheetmusic4j.core.model.Tuplet;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Duration;
 import com.sheetmusic4j.core.model.KeySignature;
@@ -15,6 +24,7 @@ import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.core.model.TimeSignature;
 
 import javax.sound.midi.InvalidMidiDataException;
+import javax.sound.midi.MetaMessage;
 import javax.sound.midi.MidiEvent;
 import javax.sound.midi.MidiMessage;
 import javax.sound.midi.MidiSystem;
@@ -24,10 +34,14 @@ import javax.sound.midi.Track;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 
 /**
  * Imports a Standard MIDI File into a {@link Score}.
@@ -36,10 +50,13 @@ import java.util.Map;
  * <ul>
  *   <li>Only PPQ-based sequences are supported; the tick resolution becomes the
  *       MusicXML {@code divisions}.</li>
- *   <li>A default 4/4 time signature is assumed for barring.</li>
- *   <li>Each track that contains notes becomes one {@link Part}.</li>
- *   <li>Notes are treated monophonically within a measure and laid out
- *       sequentially; gaps become rests.</li>
+ *   <li>Time and key signatures, the tempo and track names come from the file; without a time
+ *       signature the one given to the constructor (default 4/4) is used.</li>
+ *   <li>Each track with notes becomes one {@link Part}; consecutive tracks with the same name are the
+ *       staves of one part. A staff lying mostly below middle C gets a bass clef.</li>
+ *   <li>Notes starting and ending together form a chord, overlapping ones go to further voices. Notes
+ *       crossing a bar line or with no single written value are tied; eighths and shorter are beamed
+ *       by beat; gaps become rests.</li>
  * </ul>
  */
 public final class MidiImporter implements ScoreReader {
@@ -85,23 +102,73 @@ public final class MidiImporter implements ScoreReader {
             throw new MidiException("Only PPQ-based MIDI sequences are supported");
         }
         int divisions = sequence.getResolution();
+        Meta meta = new Meta();
+        List<NoteTrack> tracks = new ArrayList<>();
         Score.Builder score = Score.builder();
-
-        int partIndex = 1;
-        for (Track track : sequence.getTracks()) {
-            List<TimedNote> notes = collectNotes(track);
-            if (notes.isEmpty()) {
-                continue;
+        Track[] all = sequence.getTracks();
+        for (int t = 0; t < all.length; t++) {
+            String name = readMeta(all[t], meta);
+            List<TimedNote> notes = collectNotes(all[t], divisions);
+            if (!notes.isEmpty()) {
+                tracks.add(new NoteTrack(name, notes));
+            } else if (t == 0 && all.length > 1 && !name.isBlank()) {
+                // The name of the conductor track is the title of the piece.
+                score.workTitle(name);
             }
-            String id = "P" + partIndex;
-            Part part = buildPart(id, "Part " + partIndex, notes, divisions);
-            score.addPart(part);
-            partIndex++;
+        }
+
+        long end = tracks.stream().flatMap(t -> t.notes().stream()).mapToLong(TimedNote::endTick).max().orElse(0);
+        List<Bar> bars = bars(meta, divisions, end);
+        for (int first = 0; first < tracks.size(); ) {
+            int next = first + 1;
+            String name = tracks.get(first).name();
+            while (!name.isBlank() && next < tracks.size() && tracks.get(next).name().equals(name)) {
+                next++;
+            }
+            score.addPart(buildPart("P" + (score.build().parts().size() + 1), name, tracks.subList(first, next),
+                    bars, divisions, meta, first == 0));
+            first = next;
         }
         return score.build();
     }
 
-    private List<TimedNote> collectNotes(Track track) {
+    /** Records time, key and tempo events and returns the track's name ("" without one). */
+    private String readMeta(Track track, Meta meta) {
+        String name = "";
+        for (int i = 0; i < track.size(); i++) {
+            MidiEvent event = track.get(i);
+            if (event.getMessage() instanceof MetaMessage message) {
+                byte[] data = message.getData();
+                switch (message.getType()) {
+                    case 0x03 -> name = new String(data, StandardCharsets.UTF_8).trim();
+                    case 0x51 -> {
+                        if (data.length == 3 && event.getTick() == 0) {
+                            int microseconds = (data[0] & 0xFF) << 16 | (data[1] & 0xFF) << 8 | data[2] & 0xFF;
+                            meta.tempo = microseconds == 0 ? 0 : Math.round(60_000_000f / microseconds);
+                        }
+                    }
+                    case 0x58 -> {
+                        if (data.length >= 2 && data[0] > 0 && data[1] >= 0 && data[1] <= 6) {
+                            meta.times.put(event.getTick(), new TimeSignature(data[0], 1 << data[1]));
+                        }
+                    }
+                    case 0x59 -> {
+                        if (data.length >= 1 && data[0] >= -7 && data[0] <= 7) {
+                            meta.keys.put(event.getTick(), new KeySignature(data[0]));
+                        }
+                    }
+                    default -> {
+                        // Other meta events have no counterpart in the model.
+                    }
+                }
+            }
+        }
+        return name;
+    }
+
+    private List<TimedNote> collectNotes(Track track, int divisions) {
+        // Snap to 1/24 of a quarter (32nds and 16th triplets), which absorbs small timing slips.
+        long grid = divisions % 24 == 0 ? divisions / 24 : 1;
         Map<Integer, Long> onTicks = new HashMap<>();
         List<TimedNote> notes = new ArrayList<>();
         for (int i = 0; i < track.size(); i++) {
@@ -109,94 +176,126 @@ public final class MidiImporter implements ScoreReader {
             MidiMessage message = event.getMessage();
             if (message instanceof ShortMessage sm) {
                 int command = sm.getCommand();
-                int key = sm.getData1();
+                int key = sm.getData1() | sm.getChannel() << 8;
                 int velocity = sm.getData2();
                 if (command == ShortMessage.NOTE_ON && velocity > 0) {
                     onTicks.put(key, event.getTick());
                 } else if (command == ShortMessage.NOTE_OFF
                         || (command == ShortMessage.NOTE_ON && velocity == 0)) {
                     Long start = onTicks.remove(key);
-                    if (start != null) {
-                        long duration = event.getTick() - start;
-                        if (duration > 0) {
-                            notes.add(new TimedNote(key, start, duration));
-                        }
+                    if (start != null && event.getTick() > start) {
+                        long from = Math.round((double) start / grid) * grid;
+                        long to = Math.max(from + grid, Math.round((double) event.getTick() / grid) * grid);
+                        notes.add(new TimedNote(sm.getData1(), from, to));
                     }
                 }
             }
         }
-        notes.sort((a, b) -> Long.compare(a.startTick, b.startTick));
+        notes.sort(Comparator.comparingLong(TimedNote::startTick).thenComparingInt(TimedNote::key));
         return notes;
     }
 
-    private Part buildPart(String id, String name, List<TimedNote> notes, int divisions) {
-        Part.Builder part = Part.builder(id).name(name);
-        long measureTicks = Math.round(timeSignature.measureLengthInQuarters() * divisions);
-        long articulationFloorTicks = Math.max(1, divisions / 32);
+    private List<Bar> bars(Meta meta, int divisions, long end) {
+        List<Bar> bars = new ArrayList<>();
+        long at = 0;
+        do {
+            Map.Entry<Long, TimeSignature> change = meta.times.floorEntry(at);
+            TimeSignature time = change == null ? timeSignature : change.getValue();
+            Map.Entry<Long, KeySignature> key = meta.keys.floorEntry(at);
+            long length = Math.max(1, Math.round(time.measureLengthInQuarters() * divisions));
+            bars.add(new Bar(at, at + length, time, key == null ? KeySignature.cMajor() : key.getValue()));
+            at += length;
+        } while (at < end);
+        return bars;
+    }
 
-        long totalTicks = 0;
-        for (TimedNote note : notes) {
-            totalTicks = Math.max(totalTicks, note.startTick + note.durationTicks);
+    /**
+     * MIDI players commonly release a note a few percent early for articulation; such a gap before the
+     * next note or bar line must not become a written rest.
+     */
+    private List<TimedNote> closeGaps(List<TimedNote> notes, List<Bar> bars, int divisions) {
+        TreeMap<Long, Boolean> onsets = new TreeMap<>();
+        notes.forEach(n -> onsets.put(n.startTick(), true));
+        bars.forEach(b -> onsets.put(b.end(), true));
+        long floor = Math.max(1, divisions / 32);
+        return notes.stream().map(note -> {
+            Long next = onsets.higherKey(note.startTick());
+            if (next != null && note.endTick() < next
+                    && next - note.endTick() <= Math.max(floor, Math.round((next - note.startTick()) * 0.15))) {
+                return new TimedNote(note.key(), note.startTick(), next);
+            }
+            return note;
+        }).toList();
+    }
+
+    /** Groups notes into chords and gives each a voice in which it overlaps nothing. */
+    private List<List<Group>> voices(List<TimedNote> notes) {
+        Map<List<Long>, List<Integer>> chords = new java.util.LinkedHashMap<>();
+        notes.forEach(n -> chords.computeIfAbsent(List.of(n.startTick(), n.endTick()), x -> new ArrayList<>())
+                .add(n.key()));
+        List<Group> groups = chords.entrySet().stream()
+                .map(e -> new Group(e.getKey().get(0), e.getKey().get(1),
+                        e.getValue().stream().distinct().sorted().toList()))
+                // The higher line becomes the first voice.
+                .sorted(Comparator.comparingLong(Group::start)
+                        .thenComparing(g -> -g.keys().get(g.keys().size() - 1)))
+                .toList();
+        List<List<Group>> voices = new ArrayList<>();
+        for (Group group : groups) {
+            List<Group> free = voices.stream()
+                    .filter(v -> v.get(v.size() - 1).end() <= group.start())
+                    .findFirst()
+                    .orElseGet(() -> {
+                        List<Group> voice = new ArrayList<>();
+                        voices.add(voice);
+                        return voice;
+                    });
+            free.add(group);
         }
-        int measureCount = Math.max(1, (int) Math.ceil((double) totalTicks / measureTicks));
+        return voices;
+    }
 
-        int noteIndex = 0;
-        for (int m = 0; m < measureCount; m++) {
-            long measureStart = (long) m * measureTicks;
-            long measureEnd = measureStart + measureTicks;
+    private Part buildPart(String id, String name, List<NoteTrack> staves, List<Bar> bars, int divisions,
+                           Meta meta, boolean first) {
+        Part.Builder part = Part.builder(id).name(name.isBlank() ? null : name);
+        List<List<List<Group>>> staffVoices = new ArrayList<>();
+        List<Clef> clefs = new ArrayList<>();
+        for (NoteTrack staff : staves) {
+            staffVoices.add(voices(closeGaps(staff.notes(), bars, divisions)));
+            double average = staff.notes().stream().mapToInt(TimedNote::key).average().orElse(60);
+            clefs.add(average < 60 ? new Clef(ClefSign.F, 4) : Clef.treble());
+        }
+
+        for (int m = 0; m < bars.size(); m++) {
+            Bar bar = bars.get(m);
+            Bar previous = m == 0 ? null : bars.get(m - 1);
             Measure.Builder measure = Measure.builder(m + 1);
-            if (m == 0) {
+            if (previous == null) {
                 measure.attributes(Attributes.builder()
                         .divisions(divisions)
-                        .keySignature(KeySignature.cMajor())
-                        .timeSignature(timeSignature)
-                        .clef(Clef.treble())
+                        .keySignature(bar.key())
+                        .timeSignature(bar.time())
+                        .staves(staves.size() > 1 ? staves.size() : null)
+                        .clefs(clefs)
+                        .build());
+                if (first && meta.tempo > 0 && meta.tempo != 120) {
+                    measure.addElement(new Direction(
+                            new DirectionType.Metronome(NoteType.QUARTER, false, meta.tempo), Placement.ABOVE));
+                }
+            } else if (!previous.key().equals(bar.key()) || !previous.time().equals(bar.time())) {
+                measure.attributes(Attributes.builder()
+                        .keySignature(bar.key())
+                        .timeSignature(bar.time())
                         .build());
             }
-
-            long cursor = measureStart;
-            while (noteIndex < notes.size() && notes.get(noteIndex).startTick < measureEnd) {
-                TimedNote timed = notes.get(noteIndex);
-                if (timed.startTick > cursor) {
-                    long restTicks = timed.startTick - cursor;
-                    measure.addElement(Rest.builder()
-                            .duration(new Duration((int) restTicks, divisions))
-                            .build());
-                }
-
-                // Notated duration runs until the next note-on (or the end of the
-                // measure); MIDI exporters commonly shorten the sounding note-off by a
-                // few percent for playback articulation, which must not be mistaken
-                // for a genuine written rest.
-                long slotEnd = noteIndex + 1 < notes.size()
-                        ? Math.min(notes.get(noteIndex + 1).startTick, measureEnd)
-                        : measureEnd;
-                long soundingEnd = Math.min(Math.min(timed.startTick + timed.durationTicks, measureEnd), slotEnd);
-                long articulationGap = slotEnd - soundingEnd;
-                long tolerance = Math.max(articulationFloorTicks,
-                        Math.round((slotEnd - timed.startTick) * 0.15));
-                long noteEnd = articulationGap <= tolerance ? slotEnd : soundingEnd;
-
-                long dur = Math.max(1, noteEnd - timed.startTick);
-                measure.addElement(Note.builder()
-                        .pitch(Pitch.fromMidiNumber(timed.key))
-                        .duration(new Duration((int) dur, divisions))
-                        .build());
-                cursor = noteEnd;
-                if (timed.startTick + timed.durationTicks <= measureEnd) {
-                    noteIndex++;
-                } else {
-                    // note extends past the bar; stop filling this measure
-                    break;
+            for (int s = 0; s < staffVoices.size(); s++) {
+                List<List<Group>> voices = staffVoices.get(s);
+                for (int v = 0; v < Math.max(1, voices.size()); v++) {
+                    List<Group> groups = v < voices.size() ? voices.get(v) : List.of();
+                    fillVoice(measure, bar, groups, divisions, s + 1, s * 4 + v + 1, v == 0);
                 }
             }
-            if (cursor < measureEnd) {
-                long restTicks = measureEnd - cursor;
-                measure.addElement(Rest.builder()
-                        .duration(new Duration((int) restTicks, divisions))
-                        .build());
-            }
-            if (m == measureCount - 1) {
+            if (m == bars.size() - 1) {
                 measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
             }
             part.addMeasure(measure.build());
@@ -204,6 +303,167 @@ public final class MidiImporter implements ScoreReader {
         return part.build();
     }
 
-    private record TimedNote(int key, long startTick, long durationTicks) {
+    /** Writes one voice of one measure: tied values for its notes and rests for its gaps. */
+    private void fillVoice(Measure.Builder measure, Bar bar, List<Group> groups, int divisions, int staff,
+                           int voice, boolean mainVoice) {
+        List<Written> written = new ArrayList<>();
+        long cursor = bar.start();
+        for (Group group : groups) {
+            if (group.end() <= bar.start() || group.start() >= bar.end()) {
+                continue;
+            }
+            long start = Math.max(group.start(), bar.start());
+            long end = Math.min(group.end(), bar.end());
+            rests(written, cursor, start, divisions);
+            List<MidiNotation.Value> values = MidiNotation.split(end - start, divisions);
+            long at = start;
+            for (MidiNotation.Value value : values) {
+                written.add(new Written(at, value, group.keys(), at > group.start(),
+                        at + value.ticks() < group.end()));
+                at += value.ticks();
+            }
+            cursor = end;
+        }
+        if (written.isEmpty()) {
+            if (mainVoice) {
+                measure.addElement(Rest.builder()
+                        .duration(new Duration((int) (bar.end() - bar.start()), divisions))
+                        .type(NoteType.WHOLE)
+                        .staff(staff)
+                        .voice(voice)
+                        .build());
+            }
+            return;
+        }
+        rests(written, cursor, bar.end(), divisions);
+
+        List<List<Beam>> beams = beams(written, bar, divisions);
+        long tripletTicks = 0;
+        long tripletLength = 0;
+        for (int i = 0; i < written.size(); i++) {
+            Written w = written.get(i);
+            Duration duration = new Duration((int) w.value().ticks(), divisions);
+            Tuplet tuplet = null;
+            if (w.value().triplet()) {
+                if (tripletTicks == 0) {
+                    tripletLength = 3 * w.value().ticks();
+                    tuplet = new Tuplet(1, Tuplet.Type.START, true);
+                }
+                tripletTicks += w.value().ticks();
+                if (tripletTicks >= tripletLength) {
+                    tuplet = new Tuplet(1, Tuplet.Type.STOP, true);
+                    tripletTicks = 0;
+                }
+            }
+            if (w.keys().isEmpty()) {
+                Rest.Builder rest = Rest.builder().duration(duration).staff(staff).voice(voice).visible(mainVoice);
+                if (w.value().type() != null) {
+                    rest.type(w.value().type()).dots(w.value().dots());
+                }
+                if (w.value().triplet()) {
+                    rest.timeModification(new TimeModification(3, 2));
+                }
+                if (tuplet != null) {
+                    rest.addTuplet(tuplet);
+                }
+                measure.addElement(rest.build());
+                continue;
+            }
+            List<Note> notes = new ArrayList<>();
+            for (int key : w.keys()) {
+                Note.Builder note = Note.builder()
+                        .pitch(Pitch.fromMidiNumber(key, bar.key()))
+                        .duration(duration)
+                        .tieStop(w.tieStop())
+                        .tieStart(w.tieStart())
+                        .staff(staff)
+                        .voice(voice);
+                if (w.value().type() != null) {
+                    note.type(w.value().type()).dots(w.value().dots());
+                }
+                if (w.value().triplet()) {
+                    note.timeModification(new TimeModification(3, 2));
+                }
+                if (notes.isEmpty()) {
+                    beams.get(i).forEach(note::addBeam);
+                    if (tuplet != null) {
+                        note.addTuplet(tuplet);
+                    }
+                }
+                notes.add(note.build());
+            }
+            measure.addElement(notes.size() == 1 ? notes.get(0) : new Chord(notes));
+        }
+    }
+
+    private void rests(List<Written> written, long from, long to, int divisions) {
+        long at = from;
+        for (MidiNotation.Value value : MidiNotation.split(Math.max(0, to - from), divisions)) {
+            written.add(new Written(at, value, List.of(), false, false));
+            at += value.ticks();
+        }
+    }
+
+    /** Beams the eighths and shorter notes that follow each other within one beat. */
+    private List<List<Beam>> beams(List<Written> written, Bar bar, int divisions) {
+        long beat = bar.time().beatType() >= 8 && bar.time().beats() % 3 == 0
+                ? divisions * 12L / bar.time().beatType()
+                : divisions * 4L / bar.time().beatType();
+        List<List<Beam>> beams = new ArrayList<>();
+        written.forEach(w -> beams.add(new ArrayList<>()));
+        for (int from = 0; from < written.size(); ) {
+            int to = from + 1;
+            if (levels(written.get(from)) > 0) {
+                long group = (written.get(from).start() - bar.start()) / Math.max(1, beat);
+                while (to < written.size() && levels(written.get(to)) > 0
+                        && (written.get(to).start() - bar.start()) / Math.max(1, beat) == group) {
+                    to++;
+                }
+            }
+            if (to - from > 1) {
+                for (int i = from; i < to; i++) {
+                    for (int level = 1; level <= levels(written.get(i)); level++) {
+                        boolean before = i > from && levels(written.get(i - 1)) >= level;
+                        boolean after = i < to - 1 && levels(written.get(i + 1)) >= level;
+                        Beam.State state = before && after ? Beam.State.CONTINUE
+                                : after ? Beam.State.BEGIN
+                                : before ? Beam.State.END
+                                : i > from ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK;
+                        beams.get(i).add(new Beam(level, state));
+                    }
+                }
+            }
+            from = to;
+        }
+        return beams;
+    }
+
+    /** Number of beams or flags of a written note; 0 for rests and quarters or longer. */
+    private int levels(Written written) {
+        NoteType type = written.value().type();
+        return written.keys().isEmpty() || type == null ? 0
+                : Math.max(0, type.ordinal() - NoteType.QUARTER.ordinal());
+    }
+
+    private static final class Meta {
+        final NavigableMap<Long, TimeSignature> times = new TreeMap<>();
+        final NavigableMap<Long, KeySignature> keys = new TreeMap<>();
+        int tempo;
+    }
+
+    private record NoteTrack(String name, List<TimedNote> notes) {
+    }
+
+    private record TimedNote(int key, long startTick, long endTick) {
+    }
+
+    private record Group(long start, long end, List<Integer> keys) {
+    }
+
+    private record Bar(long start, long end, TimeSignature time, KeySignature key) {
+    }
+
+    private record Written(long start, MidiNotation.Value value, List<Integer> keys, boolean tieStop,
+                           boolean tieStart) {
     }
 }

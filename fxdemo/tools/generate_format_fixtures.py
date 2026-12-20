@@ -366,8 +366,9 @@ def midi(case):
         conductor.append((0, 0, meta(0x03, case["title"].encode())))
     tracks = [track(conductor)]
     for channel, part in enumerate(case["parts"]):
-        events = [(0, 0, meta(0x03, part.get("name", "").encode()))]
+        # One track per staff, both named after the instrument, as notation programs export it.
         for staff, _ in enumerate(part.get("clefs", ["treble"])):
+            events = [(0, 0, meta(0x03, part.get("name", "").encode()))]
             for v in range(voice_count(part, staff)):
                 start, tied = 0, {}
                 for i, measure in enumerate(bars(case, part, staff, v)):
@@ -389,7 +390,7 @@ def midi(case):
                         at = end
                     full = bar_length(case) * ppq // 24
                     start += at - start if case.get("pickup") and i == 0 else full
-        tracks.append(track(events))
+            tracks.append(track(events))
     return b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), ppq) + b"".join(tracks)
 
 

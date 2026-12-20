@@ -21,3 +21,5 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `14-abc-chord-lengths` | ABC | A length written after a chord, such as `[CEG]4`, is now applied to its notes. |
 | `15-abc-clef` | ABC | The clef named on the `K:` line (bass, alto, tenor) is now used. |
 | `16-abc-voices` | ABC | Several `V:` voices now play together, on a grand staff or shared staff as `%%score` says, instead of following each other. |
+| `17-midi-notation` | MIDI | Chords, voices, ties, beams and triplets are now written; tracks of one instrument form a grand staff with a bass clef. |
+| `18-midi-key-time` | MIDI | Key and time signatures, tempo, title and track names are read from the file. |
