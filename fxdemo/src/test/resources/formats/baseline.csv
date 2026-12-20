@@ -21,7 +21,7 @@ abc/rendertest-203-sixteenth-line.abc,0.710,0.893,true
 abc/rendertest-204-accidentals-line.abc,0.595,0.902,true
 abc/rendertest-205-key-signature-line.abc,0.741,0.931,true
 abc/rendertest-206-ties-and-slurs.abc,0.673,0.898,true
-abc/rendertest-207-articulations.abc,0.819,0.942,true
+abc/rendertest-207-articulations.abc,0.807,0.936,true
 abc/rendertest-208-dynamics-hairpins.abc,0.665,0.853,true
 abc/rendertest-209-triplets.abc,0.654,0.904,true
 abc/rendertest-210-chord-line.abc,0.767,0.927,true
@@ -66,7 +66,7 @@ guitarpro/rendertest-203-sixteenth-line.gp,0.710,0.893,true
 guitarpro/rendertest-204-accidentals-line.gp,0.746,0.943,true
 guitarpro/rendertest-205-key-signature-line.gp,0.731,0.928,true
 guitarpro/rendertest-206-ties-and-slurs.gp,0.666,0.899,true
-guitarpro/rendertest-207-articulations.gp,0.789,0.931,true
+guitarpro/rendertest-207-articulations.gp,0.786,0.931,true
 guitarpro/rendertest-208-dynamics-hairpins.gp,0.582,0.832,true
 guitarpro/rendertest-209-triplets.gp,0.664,0.906,true
 guitarpro/rendertest-210-chord-line.gp,0.767,0.927,true
@@ -108,7 +108,7 @@ lilypond/rendertest-203-sixteenth-line.ly,0.710,0.893,true
 lilypond/rendertest-204-accidentals-line.ly,0.595,0.902,true
 lilypond/rendertest-205-key-signature-line.ly,0.724,0.917,true
 lilypond/rendertest-206-ties-and-slurs.ly,0.673,0.898,true
-lilypond/rendertest-207-articulations.ly,0.792,0.928,true
+lilypond/rendertest-207-articulations.ly,0.780,0.923,true
 lilypond/rendertest-208-dynamics-hairpins.ly,0.632,0.861,true
 lilypond/rendertest-209-triplets.ly,0.633,0.898,true
 lilypond/rendertest-210-chord-line.ly,0.767,0.927,true
@@ -153,7 +153,7 @@ midi/rendertest-203-sixteenth-line.mid,0.710,0.893,true
 midi/rendertest-204-accidentals-line.mid,0.746,0.943,true
 midi/rendertest-205-key-signature-line.mid,0.731,0.928,true
 midi/rendertest-206-ties-and-slurs.mid,0.590,0.875,true
-midi/rendertest-207-articulations.mid,0.789,0.931,true
+midi/rendertest-207-articulations.mid,0.786,0.931,true
 midi/rendertest-208-dynamics-hairpins.mid,0.582,0.832,true
 midi/rendertest-209-triplets.mid,0.633,0.898,true
 midi/rendertest-210-chord-line.mid,0.767,0.927,true

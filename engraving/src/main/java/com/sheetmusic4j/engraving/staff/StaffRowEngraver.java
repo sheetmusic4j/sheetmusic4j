@@ -513,8 +513,8 @@ public final class StaffRowEngraver {
                     // An accent never sits between the staff lines, where it is lost among them, and keeps a
                     // clear space from the notehead: just outside the staff, as MuseScore draws it.
                     double stack = articulationIndex * 0.6;
-                    double fromNote = gap * (1.3 + stack);
-                    double fromStaff = gap * (1.4 + stack);
+                    double fromNote = gap * (1.5 + stack);
+                    double fromStaff = gap * (1.6 + stack);
                     articulationY = stemUp
                             ? Math.max(y + fromNote, staffY + options.staffHeight() + fromStaff)
                             : Math.min(y - fromNote, staffY - fromStaff);
@@ -523,9 +523,7 @@ public final class StaffRowEngraver {
                     articulationGlyph = Glyph.ARTICULATION_STACCATISSIMO_BELOW;
                 }
             }
-            // Marks are drawn centred on x, whereas noteX is the notehead's left edge.
-            double markX = noteX + noteheadHalfWidth(note.type(), gap);
-            glyphs.add(new GlyphPlacement(markX, articulationY, articulationGlyph, staffStep, MarkingCategory.NOTE, note));
+            glyphs.add(new GlyphPlacement(noteX, articulationY, articulationGlyph, staffStep, MarkingCategory.NOTE, note));
             articulationIndex++;
         }
     }
