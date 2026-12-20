@@ -51,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RealMusicComparisonTest {
 
-    private static final double TOLERANCE = 0.01;
+    /** AWT draws text a little differently on Linux (CI) than on macOS, where the floors are recorded. */
+    private static final double TOLERANCE = 0.015;
     /** The floors are recorded on macOS; JavaFX on Linux (CI) rasterises up to 0.033 lower. */
     private static final double JAVAFX_TOLERANCE = 0.04;
     private static final int WIDTH = 1000;
