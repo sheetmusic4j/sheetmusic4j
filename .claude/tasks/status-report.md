@@ -86,3 +86,19 @@ more. Check the account's usage page against the $200 budget.
 1. Row breaking and vertical spacing on multi-line scores.
 2. Exports and conversions: `.claude/tasks/export-conversion-accuracy.md` (requested, not started).
 
+
+## 2026-12-20 (later): companion pictures and further drawing fixes
+
+**Done**, one commit each, images 24-31:
+
+- A file's own system breaks are kept; only a system that does not fit is split further.
+- ABC: a new system per source line; a first or second ending closes at its bar line.
+- Common and cut time are printed as symbols.
+- Key and time changes in the middle of a system are printed (they were invisible).
+- MusicXML export writes system breaks.
+- Guitar Pro: system layout, octave clefs for guitar and bass, tempo marks and section names.
+- `CompanionLayoutTest`: bars per system against the pictures next to the samples. 26 of 37 matched when written;
+  the rest are listed in `companion-layout.csv`, mostly dense LilyPond scores and two Guitar Pro files.
+
+**Seen in the pictures, not done:** two-verse ABC lyrics overlap; grace-note runs are drawn wrongly; Guitar Pro tab
+staves and chord names are not drawn.
