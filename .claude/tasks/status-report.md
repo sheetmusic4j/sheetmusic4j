@@ -76,7 +76,9 @@ more. Check the account's usage page against the $200 budget.
   different break shifts everything after it. The floors only guard against getting worse.
 - ABC and LilyPond references are made from our own MusicXML export, so they check drawing, not reading.
 - `lilypond/cary.ly` and `stockhausen-klavierstueckII.ly` have no reference: MuseScore rejects our MusicXML.
-- JavaFX comparisons run locally; they are skipped where JavaFX cannot start.
+- CI runs the JavaFX comparisons headless (`-Pheadless-tests`, JavaFX 26, test runs only). Without the profile
+  and without a display they are skipped. The real-music JavaFX tolerance is wider (0.04) for Linux.
+- CI cancels a run when a newer push arrives on the same branch, and stops one after 15 minutes.
 - `MozartPianoSonata` scores a little lower on symbols (28% to 24%) now that its part name is hidden.
 
 **Next**
