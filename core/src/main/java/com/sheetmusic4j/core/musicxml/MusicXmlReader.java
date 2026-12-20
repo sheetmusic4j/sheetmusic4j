@@ -230,7 +230,9 @@ public final class MusicXmlReader implements ScoreReader {
                         ScorePartInfo info = scoreParts.get(id);
                         Part.Builder part = Part.builder(id)
                                 .name(info != null ? info.name() : null)
-                                .abbreviation(info != null ? info.abbreviation() : null);
+                                .abbreviation(info != null ? info.abbreviation() : null)
+                                .namePrinted(info == null || info.namePrinted())
+                                .abbreviationPrinted(info == null || info.abbreviationPrinted());
                         partBuilders.put(id, part);
                         partOrder.add(id);
                         readPart(reader, part);
@@ -339,7 +341,8 @@ public final class MusicXmlReader implements ScoreReader {
      * Immutable pair of a part's full name and abbreviation, gathered from
      * a single {@code <score-part>} entry in the {@code <part-list>}.
      */
-    private record ScorePartInfo(String name, String abbreviation) {
+    private record ScorePartInfo(String name, String abbreviation,
+                                 boolean namePrinted, boolean abbreviationPrinted) {
     }
 
     private void readIdentification(XMLStreamReader reader, Score.Builder score) throws XMLStreamException {
@@ -418,12 +421,20 @@ public final class MusicXmlReader implements ScoreReader {
         String id = reader.getAttributeValue(null, "id");
         String name = null;
         String abbreviation = null;
+        boolean namePrinted = true;
+        boolean abbreviationPrinted = true;
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
-                    case "part-name" -> name = readText(reader);
-                    case "part-abbreviation" -> abbreviation = readText(reader);
+                    case "part-name" -> {
+                        namePrinted = !"no".equals(reader.getAttributeValue(null, "print-object"));
+                        name = readText(reader);
+                    }
+                    case "part-abbreviation" -> {
+                        abbreviationPrinted = !"no".equals(reader.getAttributeValue(null, "print-object"));
+                        abbreviation = readText(reader);
+                    }
                     default -> { /* ignore other score-part children */ }
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT && "score-part".equals(reader.getLocalName())) {
@@ -431,7 +442,7 @@ public final class MusicXmlReader implements ScoreReader {
             }
         }
         if (id != null) {
-            scoreParts.put(id, new ScorePartInfo(name, abbreviation));
+            scoreParts.put(id, new ScorePartInfo(name, abbreviation, namePrinted, abbreviationPrinted));
         }
     }
 

@@ -247,8 +247,8 @@ public final class TextBlockLayout {
         double fontSize = gap * PART_LABEL_FONT_SIZE_GAPS;
         double widest = 0.0;
         for (Part part : score.parts()) {
-            widest = Math.max(widest, labelWidth(part.name(), fontSize, options));
-            widest = Math.max(widest, labelWidth(part.abbreviation(), fontSize, options));
+            widest = Math.max(widest, labelWidth(label(part, true), fontSize, options));
+            widest = Math.max(widest, labelWidth(label(part, false), fontSize, options));
         }
         for (PartGroup group : score.partGroups()) {
             widest = Math.max(widest, labelWidth(group.name(), fontSize, options));
@@ -292,12 +292,7 @@ public final class TextBlockLayout {
     public static void emitPartLabel(List<TextPlacement> texts, Part part, int rowIdx,
                               StaffLayout firstStaffOfPart, StaffLayout lastStaffOfPart,
                               LayoutOptions options) {
-        String labelText;
-        if (rowIdx == 0) {
-            labelText = part.name();
-        } else {
-            labelText = part.abbreviation() != null ? part.abbreviation() : part.name();
-        }
+        String labelText = label(part, rowIdx == 0);
         if (labelText == null || labelText.isBlank() || !options.isVisible(MarkingCategory.PART_LABEL)) {
             return;
         }
@@ -308,5 +303,13 @@ public final class TextBlockLayout {
         double labelY = (top + bottom) / 2.0 + fontSize / 2.0;
         texts.add(new TextPlacement(labelText, options.leftMargin(), labelY,
                 fontSize, TextPlacement.Align.LEFT, MarkingCategory.PART_LABEL));
+    }
+
+    /** The label of a part on the first or a later system; {@code null} when it is not printed. */
+    private static String label(Part part, boolean firstSystem) {
+        if (!firstSystem && part.abbreviation() != null) {
+            return part.abbreviationPrinted() ? part.abbreviation() : null;
+        }
+        return part.namePrinted() ? part.name() : null;
     }
 }

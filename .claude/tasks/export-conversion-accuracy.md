@@ -24,3 +24,9 @@ express. Writers: MusicXML, MIDI, ABC, LilyPond (Guitar Pro is import only).
 
 MuseScore 4.7.8 rejects the MusicXML that Sheetmusic4J writes for
 `fxdemo/src/test/resources/lilypond/cary.ly` and `stockhausen-klavierstueckII.ly`.
+
+Seen while working on the drawing:
+
+- The ABC and LilyPond writers write no articulations at all.
+- The MusicXML writer writes no `<beam>` for a note that is flagged on purpose, so MuseScore beams it again
+  when a whole score has no beams (`abcsamples/accidentals.abc`).

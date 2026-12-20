@@ -138,9 +138,16 @@ public final class MusicXmlWriter implements ScoreWriter {
             }
             Part part = parts.get(i);
             w.start("score-part", "id", part.id());
-            w.textElement("part-name", part.name() != null ? part.name() : part.id());
-            if (part.abbreviation() != null) {
+            String partName = part.name() != null ? part.name() : part.id();
+            if (part.namePrinted()) {
+                w.textElement("part-name", partName);
+            } else {
+                w.textElementWithAttr("part-name", "print-object", "no", partName);
+            }
+            if (part.abbreviation() != null && part.abbreviationPrinted()) {
                 w.textElement("part-abbreviation", part.abbreviation());
+            } else if (part.abbreviation() != null) {
+                w.textElementWithAttr("part-abbreviation", "print-object", "no", part.abbreviation());
             }
             w.end("score-part");
             // Close inner groups first: iterate in reverse start-order.

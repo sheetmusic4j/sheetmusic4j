@@ -21,6 +21,8 @@ public final class Part {
     private final String id;
     private final String name;
     private final String abbreviation;
+    private final boolean namePrinted;
+    private final boolean abbreviationPrinted;
     private final List<Measure> measures;
     private final List<String> postTuneText;
 
@@ -28,6 +30,8 @@ public final class Part {
         this.id = builder.id;
         this.name = builder.name;
         this.abbreviation = builder.abbreviation;
+        this.namePrinted = builder.namePrinted;
+        this.abbreviationPrinted = builder.abbreviationPrinted;
         this.measures = List.copyOf(builder.measures);
         this.postTuneText = List.copyOf(builder.postTuneText);
     }
@@ -61,6 +65,25 @@ public final class Part {
      */
     public String abbreviation() {
         return abbreviation;
+    }
+
+    /**
+     * Whether {@link #name()} is shown on the page; {@code false} for MusicXML
+     * {@code <part-name print-object="no">}.
+     *
+     * @return whether the name is printed
+     */
+    public boolean namePrinted() {
+        return namePrinted;
+    }
+
+    /**
+     * Whether {@link #abbreviation()} is shown on the page.
+     *
+     * @return whether the abbreviation is printed
+     */
+    public boolean abbreviationPrinted() {
+        return abbreviationPrinted;
     }
 
     /**
@@ -105,6 +128,8 @@ public final class Part {
         private final String id;
         private String name;
         private String abbreviation;
+        private boolean namePrinted = true;
+        private boolean abbreviationPrinted = true;
         private final List<Measure> measures = new ArrayList<>();
         private final List<String> postTuneText = new ArrayList<>();
 
@@ -131,6 +156,28 @@ public final class Part {
          */
         public Builder abbreviation(String abbreviation) {
             this.abbreviation = abbreviation;
+            return this;
+        }
+
+        /**
+         * Set whether the full name is shown on the page (default {@code true}).
+         *
+         * @param namePrinted whether the name is printed
+         * @return this builder for chaining
+         */
+        public Builder namePrinted(boolean namePrinted) {
+            this.namePrinted = namePrinted;
+            return this;
+        }
+
+        /**
+         * Set whether the abbreviation is shown on the page (default {@code true}).
+         *
+         * @param abbreviationPrinted whether the abbreviation is printed
+         * @return this builder for chaining
+         */
+        public Builder abbreviationPrinted(boolean abbreviationPrinted) {
+            this.abbreviationPrinted = abbreviationPrinted;
             return this;
         }
 

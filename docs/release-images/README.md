@@ -26,3 +26,5 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `19-guitarpro-ties` | Guitar Pro | Tied notes are now read and drawn. |
 | `20-note-spacing` | All formats | Notes within a bar are spaced more like MuseScore. |
 | `21-beam-slant` | All formats | Beams follow the line of their notes, as in engraved music, instead of always being flat. |
+| `22-wedge-articulations` | MusicXML, ABC, LilyPond | Staccatissimo and marcato marks are drawn as their own wedges instead of being lost or shown as staccato and accent. |
+| `23-hidden-part-names` | MusicXML | Part names that the file marks as not printed are no longer drawn. |

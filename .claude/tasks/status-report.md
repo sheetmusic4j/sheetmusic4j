@@ -58,3 +58,29 @@ Part names per line, then `rendering-accuracy.md`: extra height per system, then
 
 Neither session can read its cost. The first estimated under $60; the second is estimated at well under $100
 more. Check the account's usage page against the $200 budget.
+
+## 2026-12-20: regression coverage and real music
+
+**Done**
+
+- Every sample score now takes part in a test: the layout snapshots include `.gp` files and the inputs behind the
+  release images (`fxdemo/src/test/resources/regression/`).
+- New `RealMusicComparisonTest`: 58 real-music files of all formats drawn with AWT and JavaFX and compared with
+  MuseScore references, with a floor per file, like the Lottie4J comparison test.
+- Staccatissimo and marcato are drawn (images 22).
+- Hidden part names are not printed (images 23).
+
+**Limits**
+
+- Real-music scores are far from MuseScore: mostly under 50% on the symbols measure. Row breaks differ, and one
+  different break shifts everything after it. The floors only guard against getting worse.
+- ABC and LilyPond references are made from our own MusicXML export, so they check drawing, not reading.
+- `lilypond/cary.ly` and `stockhausen-klavierstueckII.ly` have no reference: MuseScore rejects our MusicXML.
+- JavaFX comparisons run locally; they are skipped where JavaFX cannot start.
+- `MozartPianoSonata` scores a little lower on symbols (28% to 24%) now that its part name is hidden.
+
+**Next**
+
+1. Row breaking and vertical spacing on multi-line scores.
+2. Exports and conversions: `.claude/tasks/export-conversion-accuracy.md` (requested, not started).
+
