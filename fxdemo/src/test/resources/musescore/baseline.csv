@@ -34,7 +34,7 @@ rendertest-216-whole-rests,0.677,0.917
 rendertest-301-two-lines,0.635,0.907
 rendertest-302-four-lines,0.583,0.897
 rendertest-303-four-lines-g-major,0.699,0.924
-rendertest-304-auto-line-breaks,0.366,0.844
+rendertest-304-auto-line-breaks,0.686,0.921
 rendertest-401-piano-one-measure,0.666,0.901
 rendertest-402-piano-line,0.595,0.867
 rendertest-403-duet-line,0.658,0.876
@@ -43,4 +43,4 @@ rendertest-405-piano-three-lines,0.324,0.771
 rendertest-501-piano-voices-and-expression,0.308,0.539
 rendertest-502-piano-titled,0.279,0.667
 rendertest-503-repeats-and-voltas,0.386,0.592
-rendertest-504-piano-dense,0.130,0.294
+rendertest-504-piano-dense,0.200,0.381

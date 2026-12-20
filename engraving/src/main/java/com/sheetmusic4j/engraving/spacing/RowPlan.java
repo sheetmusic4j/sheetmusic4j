@@ -22,6 +22,9 @@ import com.sheetmusic4j.engraving.layout.LayoutOptions;
 public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWidth, double systemWidth,
                       double pixelsPerQuarter) {
 
+    /** How far measures may be squeezed below their natural width to keep the source document's systems. */
+    private static final double MAX_BREAK_COMPRESSION = 0.6;
+
     /**
      * Plan the rows for the given layout mode.
      *
@@ -60,7 +63,13 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
         for (MeasureColumns measure : columns) {
             baseWidths.add(measure.naturalWidth(options));
         }
-        List<int[]> rows = computeRowRanges(baseWidths, staffWidth, firstSystemHeader, parts, options);
+        List<Double> squeezedWidths = new ArrayList<>(measureCount);
+        for (int m = 0; m < columns.size(); m++) {
+            squeezedWidths.add(Math.max(columns.get(m).minWidth(options),
+                    baseWidths.get(m) * MAX_BREAK_COMPRESSION));
+        }
+        List<int[]> rows = computeRowRanges(baseWidths, squeezedWidths, staffWidth, firstSystemHeader, parts,
+                options);
         return new RowPlan(rows, baseWidths, staffWidth, systemWidth, 0.0);
     }
 
@@ -69,7 +78,8 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
      * widths plus the row's header does not exceed the available staff
      * width. Each row contains at least one measure.
      */
-    private static List<int[]> computeRowRanges(List<Double> baseWidths, double staffWidth,
+    private static List<int[]> computeRowRanges(List<Double> baseWidths, List<Double> squeezedWidths,
+                                                double staffWidth,
                                                 double firstSystemHeader, List<PartInfo> parts,
                                                 LayoutOptions options) {
         List<int[]> rows = new ArrayList<>();
@@ -77,14 +87,15 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
         if (n == 0) {
             return rows;
         }
-        boolean followDocument = documentBreaksFit(baseWidths, staffWidth, firstSystemHeader, parts, options);
+        // A document without breaks of its own says nothing about where its systems end.
+        boolean followDocument = hasDocumentBreaks(parts, n) && documentBreaksFit(squeezedWidths, staffWidth, firstSystemHeader, parts, options);
         int start = 0;
         double header = firstSystemHeader;
         double cursor = header;
         for (int i = 0; i < n; i++) {
             double w = baseWidths.get(i);
-            if (i > start && (cursor + w > staffWidth + 1e-6 || forcesBreak(parts, i)
-                    || followDocument && prefersBreak(parts, i))) {
+            boolean full = !followDocument && cursor + w > staffWidth + 1e-6;
+            if (i > start && (full || forcesBreak(parts, i) || followDocument && prefersBreak(parts, i))) {
                 rows.add(new int[]{start, i});
                 start = i;
                 header = HorizontalSpacing.maxHeaderAdvanceAtRowStart(parts, start, options);
@@ -116,6 +127,15 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
             }
         }
         return true;
+    }
+
+    private static boolean hasDocumentBreaks(List<PartInfo> parts, int measureCount) {
+        for (int i = 1; i < measureCount; i++) {
+            if (prefersBreak(parts, i)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean prefersBreak(List<PartInfo> parts, int i) {
