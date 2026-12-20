@@ -306,6 +306,17 @@ final class LilyPondScoreAssembler {
         return e == null ? null : e.getValue();
     }
 
+    /** LilyPond prints 4/4 as C and 2/2 as cut C, unless numeric time signatures are asked for. */
+    private TimeSignature printed(TimeSignature time) {
+        if (!global.numericTime && time.beats() == 4 && time.beatType() == 4) {
+            return new TimeSignature(4, 4, TimeSignature.Symbol.COMMON);
+        }
+        if (!global.numericTime && time.beats() == 2 && time.beatType() == 2) {
+            return new TimeSignature(2, 2, TimeSignature.Symbol.CUT);
+        }
+        return time;
+    }
+
     private static Fraction measureLength(TimeSignature ts) {
         return ts == null ? FOUR_FOUR : Fraction.of(4L * ts.beats(), ts.beatType());
     }
@@ -544,7 +555,7 @@ final class LilyPondScoreAssembler {
             // Unmetered music (chant, cadenza from the start) shows no time signature.
             boolean unmetered = global.timeSignaturesHidden
                     || (global.times.isEmpty() && Boolean.TRUE.equals(global.cadenza.get(Fraction.ZERO)));
-            TimeSignature shownTime = unmetered ? null : time == null ? TimeSignature.fourFour() : time;
+            TimeSignature shownTime = unmetered ? null : printed(time == null ? TimeSignature.fourFour() : time);
             List<Clef> clefs = new ArrayList<>();
             for (Ctx staff : plan.staves) {
                 clefs.add(clefAt(staff, start));

@@ -226,6 +226,12 @@ public final class LilyPondWriter implements ScoreWriter {
                         .map(c -> c.get(staff - 1))
                         .orElse(clef == null ? Clef.treble() : clef);
                 if (m == 0 || meterChanged) {
+                    // LilyPond prints C and cut C by default; figures have to be asked for.
+                    if (meter.symbol() == TimeSignature.Symbol.NUMBERS
+                            && (meter.beats() == 4 && meter.beatType() == 4
+                                    || meter.beats() == 2 && meter.beatType() == 2)) {
+                        out.add("\\numericTimeSignature");
+                    }
                     out.add("\\time " + meter.beats() + "/" + meter.beatType());
                 }
                 if (key == null || newKey.fifths() != key.fifths()) {

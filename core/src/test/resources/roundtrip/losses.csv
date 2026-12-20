@@ -1,36 +1,34 @@
 # sample|target,aspects lost - see RoundTripTest
-../fxdemo/src/test/resources/abcsamples/accents.abc|ly,articulations beams time
+../fxdemo/src/test/resources/abcsamples/accents.abc|ly,articulations beams
 ../fxdemo/src/test/resources/abcsamples/accents.abc|mid,articulations beams time title
-../fxdemo/src/test/resources/abcsamples/accidentals.abc|ly,beams time
+../fxdemo/src/test/resources/abcsamples/accidentals.abc|ly,beams
 ../fxdemo/src/test/resources/abcsamples/accidentals.abc|mid,beams notes rests time title
-../fxdemo/src/test/resources/abcsamples/bar-lines.abc|ly,barlines endings time
+../fxdemo/src/test/resources/abcsamples/bar-lines.abc|ly,barlines endings
 ../fxdemo/src/test/resources/abcsamples/bar-lines.abc|mid,barlines endings systemBreaks time title
 ../fxdemo/src/test/resources/abcsamples/bar-lines.abc|musicxml,barlines
-../fxdemo/src/test/resources/abcsamples/beams.abc|ly,beams time
+../fxdemo/src/test/resources/abcsamples/beams.abc|ly,beams
 ../fxdemo/src/test/resources/abcsamples/beams.abc|mid,beams time title
 ../fxdemo/src/test/resources/abcsamples/broken-rhythm-markers.abc|mid,barlines beams measureCount notes ties time title
 ../fxdemo/src/test/resources/abcsamples/c-major-scale.abc|mid,barlines creators title
-../fxdemo/src/test/resources/abcsamples/chord-symbols.abc|ly,beams chordSymbols time
+../fxdemo/src/test/resources/abcsamples/chord-symbols.abc|ly,beams chordSymbols
 ../fxdemo/src/test/resources/abcsamples/chord-symbols.abc|mid,beams chordSymbols rests time title
 ../fxdemo/src/test/resources/abcsamples/chords.abc|abc,beams
 ../fxdemo/src/test/resources/abcsamples/chords.abc|mid,barlines beams measureCount notes rests time title
 ../fxdemo/src/test/resources/abcsamples/dusty-miller-commented.abc|ly,beams
 ../fxdemo/src/test/resources/abcsamples/dusty-miller-commented.abc|mid,barlines beams creators key measureCount notes systemBreaks time title
 ../fxdemo/src/test/resources/abcsamples/grace-notes.abc|mid,beams graceNotes notes rests ties time title
-../fxdemo/src/test/resources/abcsamples/jericho-chord-symbols.abc|ly,beams chordSymbols time
+../fxdemo/src/test/resources/abcsamples/jericho-chord-symbols.abc|ly,beams chordSymbols
 ../fxdemo/src/test/resources/abcsamples/jericho-chord-symbols.abc|mid,barlines beams chordSymbols creators key measureCount notes systemBreaks ties time title
-../fxdemo/src/test/resources/abcsamples/jericho-tenor-sax.abc|ly,beams chordSymbols time
+../fxdemo/src/test/resources/abcsamples/jericho-tenor-sax.abc|ly,beams chordSymbols
 ../fxdemo/src/test/resources/abcsamples/jericho-tenor-sax.abc|mid,barlines beams chordSymbols creators key measureCount notes systemBreaks ties time title
 ../fxdemo/src/test/resources/abcsamples/keys-and-modes.abc|abc,systemBreaks
 ../fxdemo/src/test/resources/abcsamples/keys-and-modes.abc|ly,systemBreaks
 ../fxdemo/src/test/resources/abcsamples/keys-and-modes.abc|mid,barlines beams key notes systemBreaks title
-../fxdemo/src/test/resources/abcsamples/kitchen-girl-reel.abc|ly,time
 ../fxdemo/src/test/resources/abcsamples/kitchen-girl-reel.abc|mid,barlines beams creators key systemBreaks time title
 ../fxdemo/src/test/resources/abcsamples/lyrics.abc|abc,lyrics
 ../fxdemo/src/test/resources/abcsamples/lyrics.abc|ly,lyrics
 ../fxdemo/src/test/resources/abcsamples/lyrics.abc|mid,barlines lyrics systemBreaks title
 ../fxdemo/src/test/resources/abcsamples/note-lengths.abc|mid,barlines beams measureCount notes rests ties title
-../fxdemo/src/test/resources/abcsamples/notes-pitches.abc|ly,time
 ../fxdemo/src/test/resources/abcsamples/notes-pitches.abc|mid,time title
 ../fxdemo/src/test/resources/abcsamples/old-sir-simon-the-king-commented.abc|ly,endings
 ../fxdemo/src/test/resources/abcsamples/old-sir-simon-the-king-commented.abc|mid,barlines beams creators directions endings key notes rests systemBreaks ties time title
@@ -39,10 +37,9 @@
 ../fxdemo/src/test/resources/abcsamples/speed-the-plough.abc|ly,barlines
 ../fxdemo/src/test/resources/abcsamples/speed-the-plough.abc|mid,barlines beams creators key systemBreaks title
 ../fxdemo/src/test/resources/abcsamples/ties-and-slurs.abc|abc,slurs
-../fxdemo/src/test/resources/abcsamples/ties-and-slurs.abc|ly,time
 ../fxdemo/src/test/resources/abcsamples/ties-and-slurs.abc|mid,beams notes rests slurs ties time title
 ../fxdemo/src/test/resources/abcsamples/tuplets.abc|abc,beams notes
-../fxdemo/src/test/resources/abcsamples/tuplets.abc|ly,beams notes time tuplets
+../fxdemo/src/test/resources/abcsamples/tuplets.abc|ly,beams notes tuplets
 ../fxdemo/src/test/resources/abcsamples/tuplets.abc|mid,barlines beams measureCount notes rests ties time title tuplets
 ../fxdemo/src/test/resources/abcsamples/unit-note-length.abc|mid,barlines beams measureCount notes rests systemBreaks ties title
 ../fxdemo/src/test/resources/basic/c-major-scale.musicxml|abc,partNames
@@ -64,7 +61,7 @@
 ../fxdemo/src/test/resources/lilypond/aucun-snippet.ly|mid,barlines beams clefs lyrics measureCount notes partGroups partNames rests ties time tuplets
 ../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|abc,articulations beams clefs creators directions notes partNames rests ties
 ../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|ly,creators directions
-../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|mid,articulations barlines beams clefs creators directions key notes partNames rests ties title
+../fxdemo/src/test/resources/lilypond/bach-bwv610.ly|mid,articulations barlines beams clefs creators directions key notes partNames rests ties time title
 ../fxdemo/src/test/resources/lilypond/bach-schenker.ly|abc,beams clefs directions notes slurs ties time
 ../fxdemo/src/test/resources/lilypond/bach-schenker.ly|ly,directions time
 ../fxdemo/src/test/resources/lilypond/bach-schenker.ly|mid,beams clefs creators directions key notes slurs ties time title
@@ -82,19 +79,19 @@
 ../fxdemo/src/test/resources/lilypond/orchestra.ly|mid,articulations barlines beams clefs creators directions key measureCount notes partCount partGroups partNames rests slurs ties time title
 ../fxdemo/src/test/resources/lilypond/sesto-full.ly|abc,directions lyrics partGroups partNames
 ../fxdemo/src/test/resources/lilypond/sesto-full.ly|ly,directions lyrics partGroups
-../fxdemo/src/test/resources/lilypond/sesto-full.ly|mid,barlines beams creators directions key lyrics notes partGroups partNames rests ties title
+../fxdemo/src/test/resources/lilypond/sesto-full.ly|mid,barlines beams creators directions key lyrics notes partGroups partNames rests ties time title
 ../fxdemo/src/test/resources/lilypond/sesto-piano.ly|abc,beams clefs directions lyrics notes partNames rests
 ../fxdemo/src/test/resources/lilypond/sesto-piano.ly|ly,directions lyrics
-../fxdemo/src/test/resources/lilypond/sesto-piano.ly|mid,barlines beams clefs creators directions key lyrics notes partNames rests ties title
+../fxdemo/src/test/resources/lilypond/sesto-piano.ly|mid,barlines beams clefs creators directions key lyrics notes partNames rests ties time title
 ../fxdemo/src/test/resources/lilypond/sesto-violin.ly|abc,directions
 ../fxdemo/src/test/resources/lilypond/sesto-violin.ly|ly,directions
-../fxdemo/src/test/resources/lilypond/sesto-violin.ly|mid,barlines beams creators directions key notes rests ties title
+../fxdemo/src/test/resources/lilypond/sesto-violin.ly|mid,barlines beams creators directions key notes rests ties time title
 ../fxdemo/src/test/resources/lilypond/stockhausen-klavierstueckII.ly|abc,beams clefs notes rests ties tuplets
 ../fxdemo/src/test/resources/lilypond/stockhausen-klavierstueckII.ly|ly,tuplets
 ../fxdemo/src/test/resources/lilypond/stockhausen-klavierstueckII.ly|mid,barlines beams clefs directions measureCount notes rests ties time tuplets
 ../fxdemo/src/test/resources/lilypond/tab-example.ly|abc,articulations beams clefs graceNotes notes partGroups slurs ties
 ../fxdemo/src/test/resources/lilypond/tab-example.ly|ly,articulations measureCount notes partGroups ties
-../fxdemo/src/test/resources/lilypond/tab-example.ly|mid,articulations barlines beams clefs graceNotes key notes partGroups rests slurs ties
+../fxdemo/src/test/resources/lilypond/tab-example.ly|mid,articulations barlines beams clefs graceNotes key notes partGroups rests slurs ties time
 ../fxdemo/src/test/resources/lilypond/theory.ly|abc,clefs notes
 ../fxdemo/src/test/resources/lilypond/theory.ly|mid,barlines clefs rests
 ../fxdemo/src/test/resources/melodymatrix/do-re-mi.mid|abc,partNames title
@@ -166,7 +163,7 @@
 ../fxdemo/src/test/resources/regression/rendertest-abc-fermata.abc|mid,articulations title
 ../fxdemo/src/test/resources/regression/rendertest-guitarpro-repeats.gp|ly,endings
 ../fxdemo/src/test/resources/regression/rendertest-guitarpro-repeats.gp|mid,barlines endings title
-../fxdemo/src/test/resources/regression/rendertest-lilypond-fermata.ly|mid,articulations title
+../fxdemo/src/test/resources/regression/rendertest-lilypond-fermata.ly|mid,articulations time title
 ../fxdemo/src/test/resources/regression/rendertest-two-bars-per-line.musicxml|ly,beams
 ../fxdemo/src/test/resources/regression/rendertest-two-bars-per-line.musicxml|mid,barlines systemBreaks
 ../fxdemo/src/test/resources/xmlsamples/ActorPreludeSample.musicxml|abc,beams clefs directions notes partGroups partNames rests ties
@@ -179,10 +176,10 @@
 ../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|ly,lyrics partGroups time
 ../fxdemo/src/test/resources/xmlsamples/Binchois.musicxml|mid,articulations barlines beams clefs creators directions key lyrics measureCount notes partGroups partNames rests slurs systemBreaks ties time title
 ../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|abc,beams clefs creators directions lyrics measureCount notes partNames rests slurs systemBreaks ties
-../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|ly,beams creators directions lyrics time
+../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|ly,beams creators directions lyrics
 ../fxdemo/src/test/resources/xmlsamples/BrahWiMeSample.musicxml|mid,barlines beams clefs creators directions key lyrics notes partNames rests slurs systemBreaks ties time title
 ../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|abc,beams chordSymbols clefs directions lyrics notes partNames
-../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|ly,beams chordSymbols clefs lyrics time
+../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|ly,beams chordSymbols clefs lyrics
 ../fxdemo/src/test/resources/xmlsamples/BrookeWestSample.musicxml|mid,barlines beams chordSymbols clefs creators directions key lyrics notes partNames rests systemBreaks ties time title
 ../fxdemo/src/test/resources/xmlsamples/Chant.musicxml|abc,directions lyrics partNames time
 ../fxdemo/src/test/resources/xmlsamples/Chant.musicxml|ly,lyrics time
@@ -203,7 +200,7 @@
 ../fxdemo/src/test/resources/xmlsamples/MahlFaGe4Sample.musicxml|ly,beams creators directions lyrics tuplets
 ../fxdemo/src/test/resources/xmlsamples/MahlFaGe4Sample.musicxml|mid,articulations barlines beams clefs creators directions key lyrics notes partNames rests slurs systemBreaks ties time title tuplets
 ../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|abc,beams clefs creators directions lyrics notes partNames rests slurs ties
-../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|ly,articulations creators directions lyrics time tuplets
+../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|ly,articulations creators directions lyrics tuplets
 ../fxdemo/src/test/resources/xmlsamples/MozaChloSample.musicxml|mid,articulations barlines beams clefs creators directions key lyrics notes partNames rests slurs systemBreaks ties time title tuplets
 ../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|abc,beams clefs creators directions graceNotes lyrics notes partNames rests slurs
 ../fxdemo/src/test/resources/xmlsamples/MozaVeilSample.musicxml|ly,creators directions lyrics
@@ -217,21 +214,21 @@
 ../fxdemo/src/test/resources/xmlsamples/Saltarello.musicxml|ly,endings
 ../fxdemo/src/test/resources/xmlsamples/Saltarello.musicxml|mid,articulations barlines beams clefs creators directions endings measureCount notes partNames rests slurs systemBreaks ties time title
 ../fxdemo/src/test/resources/xmlsamples/SchbAvMaSample.musicxml|abc,articulations beams clefs creators directions lyrics notes partNames rests tuplets
-../fxdemo/src/test/resources/xmlsamples/SchbAvMaSample.musicxml|ly,beams creators directions lyrics time tuplets
+../fxdemo/src/test/resources/xmlsamples/SchbAvMaSample.musicxml|ly,beams creators directions lyrics tuplets
 ../fxdemo/src/test/resources/xmlsamples/SchbAvMaSample.musicxml|mid,articulations barlines beams clefs creators directions graceNotes key lyrics notes partNames rests slurs systemBreaks ties time title tuplets
 ../fxdemo/src/test/resources/xmlsamples/Telemann.musicxml|abc,beams clefs directions lyrics measureCount notes partNames rests slurs systemBreaks
 ../fxdemo/src/test/resources/xmlsamples/Telemann.musicxml|ly,beams directions lyrics measureCount notes rests slurs systemBreaks ties
 ../fxdemo/src/test/resources/xmlsamples/Telemann.musicxml|mid,barlines beams clefs creators directions key lyrics measureCount notes partNames rests slurs systemBreaks ties time title
 src/test/resources/abc/c-major-scale.abc|mid,barlines creators title
-src/test/resources/abc/examples/accents.abc|ly,articulations beams time
+src/test/resources/abc/examples/accents.abc|ly,articulations beams
 src/test/resources/abc/examples/accents.abc|mid,articulations beams time title
-src/test/resources/abc/examples/accidentals.abc|ly,beams time
+src/test/resources/abc/examples/accidentals.abc|ly,beams
 src/test/resources/abc/examples/accidentals.abc|mid,beams notes rests time title
 src/test/resources/abc/examples/bach.abc|mid,barlines beams creators key measureCount notes systemBreaks time title
-src/test/resources/abc/examples/bar-lines.abc|ly,barlines endings time
+src/test/resources/abc/examples/bar-lines.abc|ly,barlines endings
 src/test/resources/abc/examples/bar-lines.abc|mid,barlines endings systemBreaks time title
 src/test/resources/abc/examples/bar-lines.abc|musicxml,barlines
-src/test/resources/abc/examples/beams.abc|ly,beams time
+src/test/resources/abc/examples/beams.abc|ly,beams
 src/test/resources/abc/examples/beams.abc|mid,beams time title
 src/test/resources/abc/examples/beethoven.abc|mid,barlines creators directions key systemBreaks title
 src/test/resources/abc/examples/belfast-hornpipe.abc|abc,beams notes
@@ -241,7 +238,7 @@ src/test/resources/abc/examples/broken-rhythm-markers.abc|mid,barlines beams mea
 src/test/resources/abc/examples/canzonetta.abc|mid,barlines beams creators key measureCount notes systemBreaks ties time title
 src/test/resources/abc/examples/chopin.abc|ly,beams
 src/test/resources/abc/examples/chopin.abc|mid,barlines beams creators key measureCount notes slurs time title
-src/test/resources/abc/examples/chord-symbols.abc|ly,beams chordSymbols time
+src/test/resources/abc/examples/chord-symbols.abc|ly,beams chordSymbols
 src/test/resources/abc/examples/chord-symbols.abc|mid,beams chordSymbols rests time title
 src/test/resources/abc/examples/chords.abc|abc,beams
 src/test/resources/abc/examples/chords.abc|mid,barlines beams measureCount notes rests time title
@@ -250,20 +247,18 @@ src/test/resources/abc/examples/dusty-miller-commented.abc|mid,barlines beams cr
 src/test/resources/abc/examples/english.abc|ly,beams
 src/test/resources/abc/examples/english.abc|mid,barlines beams key measureCount notes systemBreaks ties time title
 src/test/resources/abc/examples/grace-notes.abc|mid,beams graceNotes notes rests ties time title
-src/test/resources/abc/examples/jericho-chord-symbols.abc|ly,beams chordSymbols time
+src/test/resources/abc/examples/jericho-chord-symbols.abc|ly,beams chordSymbols
 src/test/resources/abc/examples/jericho-chord-symbols.abc|mid,barlines beams chordSymbols creators key measureCount notes systemBreaks ties time title
-src/test/resources/abc/examples/jericho-tenor-sax.abc|ly,beams chordSymbols time
+src/test/resources/abc/examples/jericho-tenor-sax.abc|ly,beams chordSymbols
 src/test/resources/abc/examples/jericho-tenor-sax.abc|mid,barlines beams chordSymbols creators key measureCount notes systemBreaks ties time title
 src/test/resources/abc/examples/keys-and-modes.abc|abc,systemBreaks
 src/test/resources/abc/examples/keys-and-modes.abc|ly,systemBreaks
 src/test/resources/abc/examples/keys-and-modes.abc|mid,barlines beams key notes systemBreaks title
-src/test/resources/abc/examples/kitchen-girl-reel.abc|ly,time
 src/test/resources/abc/examples/kitchen-girl-reel.abc|mid,barlines beams creators key systemBreaks time title
 src/test/resources/abc/examples/lyrics.abc|abc,lyrics
 src/test/resources/abc/examples/lyrics.abc|ly,lyrics
 src/test/resources/abc/examples/lyrics.abc|mid,barlines lyrics systemBreaks title
 src/test/resources/abc/examples/note-lengths.abc|mid,barlines beams measureCount notes rests ties title
-src/test/resources/abc/examples/notes-pitches.abc|ly,time
 src/test/resources/abc/examples/notes-pitches.abc|mid,time title
 src/test/resources/abc/examples/old-sir-simon-the-king-commented.abc|ly,endings
 src/test/resources/abc/examples/old-sir-simon-the-king-commented.abc|mid,barlines beams creators directions endings key notes rests systemBreaks ties time title
@@ -279,28 +274,27 @@ src/test/resources/abc/examples/speed-the-plough.abc|mid,barlines beams creators
 src/test/resources/abc/examples/strathspey.abc|mid,barlines beams key measureCount notes systemBreaks title
 src/test/resources/abc/examples/three-blind-mice.abc|mid,barlines lyrics title
 src/test/resources/abc/examples/ties-and-slurs.abc|abc,slurs
-src/test/resources/abc/examples/ties-and-slurs.abc|ly,time
 src/test/resources/abc/examples/ties-and-slurs.abc|mid,beams notes rests slurs ties time title
 src/test/resources/abc/examples/tuplets.abc|abc,beams notes
-src/test/resources/abc/examples/tuplets.abc|ly,beams notes time tuplets
+src/test/resources/abc/examples/tuplets.abc|ly,beams notes tuplets
 src/test/resources/abc/examples/tuplets.abc|mid,barlines beams measureCount notes rests ties time title tuplets
 src/test/resources/abc/examples/unit-note-length.abc|mid,barlines beams measureCount notes rests systemBreaks ties title
 src/test/resources/c-major-scale.musicxml|abc,partNames
 src/test/resources/c-major-scale.musicxml|mid,barlines partNames title
 src/test/resources/do-re-mi.mxl|abc,partNames
 src/test/resources/do-re-mi.mxl|mid,creators directions partNames systemBreaks title
-src/test/resources/lilypond/c-major-scale.ly|mid,barlines creators title
-src/test/resources/lilypond/examples/ancient-notation.ly|mid,barlines clefs key notes
+src/test/resources/lilypond/c-major-scale.ly|mid,barlines creators time title
+src/test/resources/lilypond/examples/ancient-notation.ly|mid,barlines clefs key notes time
 src/test/resources/lilypond/examples/chord-names.ly|ly,chordSymbols
-src/test/resources/lilypond/examples/chord-names.ly|mid,barlines chordSymbols
+src/test/resources/lilypond/examples/chord-names.ly|mid,barlines chordSymbols time
 src/test/resources/lilypond/examples/complex-notation-cadenza.ly|abc,beams notes tuplets
-src/test/resources/lilypond/examples/complex-notation-cadenza.ly|mid,barlines beams rests ties tuplets
+src/test/resources/lilypond/examples/complex-notation-cadenza.ly|mid,barlines beams rests ties time tuplets
 src/test/resources/lilypond/examples/musical-notation-piano.ly|mid,barlines beams key measureCount notes rests ties time
-src/test/resources/lilypond/examples/musical-notation-simple.ly|mid,barlines
-src/test/resources/lilypond/examples/orchestral-score.ly|mid,barlines beams creators directions key notes title
-src/test/resources/lilypond/examples/real-music-bach.ly|mid,barlines beams creators title
-src/test/resources/lilypond/examples/real-music-mozart.ly|mid,barlines creators directions title
+src/test/resources/lilypond/examples/musical-notation-simple.ly|mid,barlines time
+src/test/resources/lilypond/examples/orchestral-score.ly|mid,barlines beams creators directions key notes time title
+src/test/resources/lilypond/examples/real-music-bach.ly|mid,barlines beams creators time title
+src/test/resources/lilypond/examples/real-music-mozart.ly|mid,barlines creators directions time title
 src/test/resources/lilypond/examples/vocal-music-choral.ly|abc,lyrics
-src/test/resources/lilypond/examples/vocal-music-choral.ly|mid,barlines key lyrics title
+src/test/resources/lilypond/examples/vocal-music-choral.ly|mid,barlines key lyrics time title
 src/test/resources/lilypond/examples/vocal-music-lied.ly|abc,lyrics
-src/test/resources/lilypond/examples/vocal-music-lied.ly|mid,barlines creators key lyrics notes title
+src/test/resources/lilypond/examples/vocal-music-lied.ly|mid,barlines creators key lyrics notes time title

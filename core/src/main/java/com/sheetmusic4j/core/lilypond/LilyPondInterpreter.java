@@ -194,6 +194,7 @@ final class LilyPondInterpreter {
     /** Timeline facts that apply to the whole score. */
     static final class Global {
         final TreeMap<Fraction, TimeSignature> times = new TreeMap<>();
+        boolean numericTime;
         final TreeMap<Fraction, Fraction> partials = new TreeMap<>();
         final TreeMap<Fraction, Boolean> cadenza = new TreeMap<>();
         final TreeMap<Fraction, String> bars = new TreeMap<>();
@@ -867,6 +868,7 @@ final class LilyPondInterpreter {
 
     private void command(LyMusic music, Fraction t, Frame f) {
         switch (music) {
+            case LyMusic.NumericTime ignored -> global.numericTime = true;
             case LyMusic.TimeSig ts -> {
                 if (ts.beats() > 0 && ts.beatType() > 0) {
                     global.times.put(t, new TimeSignature(ts.beats(), ts.beatType()));

@@ -188,6 +188,10 @@ sealed interface LyMusic {
     record Melisma(boolean start) implements LyMusic {
     }
 
+    /** {@code \numericTimeSignature}: time signatures are printed as figures, not as C or cut C. */
+    record NumericTime() implements LyMusic {
+    }
+
     /** Something with no musical effect. */
     record Empty() implements LyMusic {
     }

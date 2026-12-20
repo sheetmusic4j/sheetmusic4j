@@ -36,3 +36,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `29-guitarpro-layout` | Guitar Pro | The bars per system stored in the file are kept. |
 | `30-guitarpro-octave` | Guitar Pro | Guitar and bass tracks are written an octave above where they sound, as in Guitar Pro. |
 | `31-guitarpro-marks` | Guitar Pro | Tempo marks and section names are shown. |
+| `32-lilypond-common-time` | LilyPond | 4/4 is printed as C and 2/2 as cut C, as LilyPond does |

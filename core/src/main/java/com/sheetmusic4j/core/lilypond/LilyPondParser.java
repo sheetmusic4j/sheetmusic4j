@@ -1741,6 +1741,9 @@ final class LilyPondParser {
             case "break", "pageBreak" -> {
                 return new LyMusic.Break();
             }
+            case "numericTimeSignature" -> {
+                return new LyMusic.NumericTime();
+            }
             case "autoBeamOff" -> {
                 return new LyMusic.AutoBeam(false);
             }
