@@ -505,6 +505,14 @@ public final class StaffRowEngraver {
                 articulationY = Math.min(aboveStaff, aboveNote);
             } else {
                 articulationY = stemUp ? y + offset : y - offset;
+                if (articulation == Articulation.ACCENT) {
+                    // An accent never sits between the staff lines, where it is lost among them (and in the
+                    // notehead's own line): it goes just outside the staff, as MuseScore draws it.
+                    double clear = gap * (1.0 + articulationIndex * 0.6);
+                    articulationY = stemUp
+                            ? Math.max(articulationY, staffY + options.staffHeight() + clear)
+                            : Math.min(articulationY, staffY - clear);
+                }
                 if (stemUp && articulationGlyph == Glyph.ARTICULATION_STACCATISSIMO) {
                     articulationGlyph = Glyph.ARTICULATION_STACCATISSIMO_BELOW;
                 }
