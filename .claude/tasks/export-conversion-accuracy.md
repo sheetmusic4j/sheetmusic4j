@@ -1,0 +1,26 @@
+# Task: exports and conversions keep all the information
+
+Requested 2026-12-20. Start after the real-music comparison work (`RealMusicComparisonTest`).
+
+Goal: saving a score, or converting it from one format to another, loses nothing the target format can
+express. Writers: MusicXML, MIDI, ABC, LilyPond (Guitar Pro is import only).
+
+## Plan
+
+1. **Inventory** what each writer emits against the model (notes, voices, staves, ties, slurs, beams, tuplets,
+   articulations, dynamics, wedges, lyrics, chord symbols, bar lines, repeats, endings, key/time/clef changes,
+   tempo, titles, creators, part names and groups). Write it down as a table of what the format can express and
+   what the writer does today.
+2. **Round-trip tests**, per writer: load, save, load again, compare a canonical description of both scores.
+   Use the `rendertest-*` fixtures and the real music files. Record known losses per file, so that a new loss
+   fails the build and a fixed one is removed from the list.
+3. **Conversion tests**: every reader to every writer, same comparison, ignoring only what the target format
+   cannot express (listed in step 1).
+4. **External validation**: MusicXML against the official XSD; open the MusicXML and MIDI exports in MuseScore.
+   ABC and LilyPond have no validator installed.
+5. Fix the losses, one commit each.
+
+## Known failures to start from
+
+MuseScore 4.7.8 rejects the MusicXML that Sheetmusic4J writes for
+`fxdemo/src/test/resources/lilypond/cary.ly` and `stockhausen-klavierstueckII.ly`.

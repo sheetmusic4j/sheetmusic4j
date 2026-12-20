@@ -50,21 +50,27 @@ final class InkSimilarity {
     private static Point staffOrigin(boolean[][] m) {
         for (int y = 0; y + 4 * STAFF_SPACE_PX + 1 < m.length; y++) {
             int x = longRunStart(m[y]);
-            if (x >= 0 && linesBelow(m, y)) {
+            if (x >= 0 && linesBelow(m, y, x)) {
                 return new Point(x, y);
             }
         }
         return new Point(0, 0);
     }
 
-    private static boolean linesBelow(boolean[][] m, int y) {
+    /** Whether four more lines follow, starting at the same x; a beam near a staff does not. */
+    private static boolean linesBelow(boolean[][] m, int y, int x) {
         for (int line = 1; line < 5; line++) {
             int at = y + line * STAFF_SPACE_PX;
-            if (longRunStart(m[at - 1]) < 0 && longRunStart(m[at]) < 0 && longRunStart(m[at + 1]) < 0) {
+            if (!startsAt(m[at - 1], x) && !startsAt(m[at], x) && !startsAt(m[at + 1], x)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean startsAt(boolean[] row, int x) {
+        int start = longRunStart(row);
+        return start >= 0 && Math.abs(start - x) <= TOLERANCE_PX;
     }
 
     private static int longRunStart(boolean[] row) {
