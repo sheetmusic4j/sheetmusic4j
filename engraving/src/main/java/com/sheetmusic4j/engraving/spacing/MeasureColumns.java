@@ -49,9 +49,16 @@ public final class MeasureColumns {
      * Sub-linear exponent applied to a column's duration (in quarters) when
      * computing its horizontal width weight. Values between 0.5 and 0.7 give
      * the traditional engraving "square-root-ish" spacing curve; the default
-     * of 0.6 is close to what OSMD uses.
+     * of 0.6 is close to what OSMD uses. It sets how wide a measure wants to be, and so where
+     * rows break.
      */
     private static final double NOTE_WIDTH_ALPHA = 0.6;
+
+    /**
+     * The exponent for sharing a row's width among its notes: slightly lower than
+     * {@link #NOTE_WIDTH_ALPHA}, which matches MuseScore's placement without wrapping earlier.
+     */
+    private static final double SPACING_ALPHA = 0.53;
 
     /**
      * Extra weight added to a column when one of its notes carries a
@@ -140,9 +147,12 @@ public final class MeasureColumns {
     private final List<Constraint> constraints;
     private final double columnGap;
     private final Fraction end;
+    private final double breakWeight;
 
     private MeasureColumns(Fraction[] onsets, double[] weights, double[] leftShifts,
-                           List<Constraint> constraints, double columnGap, Fraction end) {
+                           List<Constraint> constraints, double columnGap, Fraction end,
+                           double breakWeight) {
+        this.breakWeight = breakWeight;
         this.onsets = onsets;
         this.weights = weights;
         this.leftShifts = leftShifts;
@@ -212,20 +222,21 @@ public final class MeasureColumns {
         Fraction[] onsets = byOnset.keySet().toArray(new Fraction[0]);
         Fraction measureEnd = n > 0 ? Fraction.max(end, onsets[n - 1]) : end;
         double[] weights = new double[n];
+        double[] breakWeights = new double[n];
         double[] leftShifts = new double[n];
         int i = 0;
         for (Column column : byOnset.values()) {
             Fraction next = i + 1 < n ? onsets[i + 1] : measureEnd;
             double delta = next.minus(onsets[i]).toDouble();
             double shortest = shortestSounding(sounding, onsets[i], delta);
-            // StrictMath: Math.pow may differ in the last ulp between CPU
-            // architectures, which makes layouts (and snapshots) platform-dependent.
-            double weight = (delta > 0 ? delta * StrictMath.pow(shortest, NOTE_WIDTH_ALPHA - 1) : 0.0) + column.extraWeight;
-            weights[i] = weight > 0 ? weight : 1.0;
+            weights[i] = weight(delta, shortest, SPACING_ALPHA, column.extraWeight);
+            breakWeights[i] = weight(delta, shortest, NOTE_WIDTH_ALPHA, column.extraWeight);
             leftShifts[i] = column.leftShift;
             i++;
         }
         capWeightRatio(weights);
+        capWeightRatio(breakWeights);
+        double breakWeight = Arrays.stream(breakWeights).sum();
         if (n > 0) {
             // A syllable under the measure's first note is centered on it and
             // reaches left towards the barline, where the previous measure's
@@ -262,7 +273,14 @@ public final class MeasureColumns {
         }
         constraints.sort(Comparator.comparingInt(Constraint::to));
         return new MeasureColumns(onsets, weights, leftShifts, List.copyOf(constraints),
-                MIN_COLUMN_GAP_GAPS * gap, measureEnd);
+                MIN_COLUMN_GAP_GAPS * gap, measureEnd, breakWeight > 0 ? breakWeight : 1.0);
+    }
+
+    private static double weight(double delta, double shortest, double alpha, double extra) {
+        // StrictMath: Math.pow may differ in the last ulp between CPU
+        // architectures, which makes layouts (and snapshots) platform-dependent.
+        double weight = (delta > 0 ? delta * StrictMath.pow(shortest, alpha - 1) : 0.0) + extra;
+        return weight > 0 ? weight : 1.0;
     }
 
     /**
@@ -317,7 +335,7 @@ public final class MeasureColumns {
      */
     public double naturalWidth(LayoutOptions options) {
         double gap = options.staffLineGap();
-        double natural = isEmpty() ? 0.0 : 2 * gap + weight() * NATURAL_GAPS_PER_WEIGHT * gap;
+        double natural = isEmpty() ? 0.0 : 2 * gap + breakWeight * NATURAL_GAPS_PER_WEIGHT * gap;
         return Math.max(minWidth(options), natural);
     }
 
