@@ -15,9 +15,12 @@ import com.sheetmusic4j.core.model.Placement;
 import com.sheetmusic4j.engraving.glyph.Glyph;
 import com.sheetmusic4j.engraving.glyph.MarkingCategory;
 import com.sheetmusic4j.engraving.layout.LayoutOptions;
+import com.sheetmusic4j.engraving.placement.BeamPlacement;
 import com.sheetmusic4j.engraving.placement.GlyphPlacement;
 import com.sheetmusic4j.engraving.placement.HairpinPlacement;
+import com.sheetmusic4j.engraving.placement.StemPlacement;
 import com.sheetmusic4j.engraving.placement.TextPlacement;
+import com.sheetmusic4j.engraving.placement.TupletPlacement;
 import com.sheetmusic4j.engraving.analysis.ScoreAnalysis;
 import com.sheetmusic4j.engraving.glyph.GlyphMapper;
 import com.sheetmusic4j.engraving.text.LyricText;
@@ -81,6 +84,8 @@ public final class AnnotationLayout {
     private final List<GlyphPlacement> glyphs;
     private final List<HairpinPlacement> hairpins = new ArrayList<>();
     private final Map<Integer, WedgeStart> wedgeCandidates = new HashMap<>();
+    /** Indices in {@link #texts} of the texts above the staff that {@link #avoidCollisions} may lift. */
+    private final List<Integer> liftable = new ArrayList<>();
 
     /**
      * @param options layout options
@@ -135,16 +140,17 @@ public final class AnnotationLayout {
             if (side != Placement.BELOW && chordSymbols) {
                 y = Math.min(y, staffY - gap * (HARMONY_OFFSET_GAPS + HARMONY_FONT_SIZE_GAPS + 0.3));
             }
-            texts.add(new TextPlacement(words.text(), x, y, fontSize,
-                    endsMeasure ? TextPlacement.Align.RIGHT : TextPlacement.Align.LEFT, MarkingCategory.DIRECTION));
+            addText(new TextPlacement(words.text(), x, y, fontSize,
+                    endsMeasure ? TextPlacement.Align.RIGHT : TextPlacement.Align.LEFT, MarkingCategory.DIRECTION),
+                    side != Placement.BELOW);
         } else if (type instanceof DirectionType.Metronome metronome) {
             double fontSize = gap * DIRECTION_FONT_SIZE_GAPS;
             double y = side == Placement.BELOW
                     ? staffY + options.staffHeight() + gap * DIRECTION_OFFSET_GAPS + fontSize
                     : Math.min(staffY - gap * DIRECTION_OFFSET_GAPS, aboveFloor);
             String text = metronomeText(metronome);
-            texts.add(new TextPlacement(text, x, y, fontSize,
-                    TextPlacement.Align.LEFT, MarkingCategory.TEMPO));
+            addText(new TextPlacement(text, x, y, fontSize,
+                    TextPlacement.Align.LEFT, MarkingCategory.TEMPO), side != Placement.BELOW);
         } else if (type instanceof DirectionType.Dynamic dynamic) {
             Glyph glyph = GlyphMapper.dynamicGlyph(dynamic.mark());
             double y = side == Placement.ABOVE
@@ -162,8 +168,8 @@ public final class AnnotationLayout {
             double y = side == Placement.BELOW
                     ? staffY + options.staffHeight() + gap * DIRECTION_OFFSET_GAPS + fontSize
                     : Math.min(staffY - gap * DIRECTION_OFFSET_GAPS, aboveFloor) - fontSize;
-            texts.add(new TextPlacement(rehearsal.label(), x, y, fontSize,
-                    TextPlacement.Align.LEFT, MarkingCategory.REHEARSAL, true));
+            addText(new TextPlacement(rehearsal.label(), x, y, fontSize,
+                    TextPlacement.Align.LEFT, MarkingCategory.REHEARSAL, true), side != Placement.BELOW);
         } else if (type instanceof DirectionType.Wedge wedge) {
             double y = side == Placement.BELOW
                     ? staffY + options.staffHeight() + gap * DIRECTION_OFFSET_GAPS + gap
@@ -194,8 +200,97 @@ public final class AnnotationLayout {
         double gap = options.staffLineGap();
         double fontSize = gap * HARMONY_FONT_SIZE_GAPS;
         double y = staffY - gap * HARMONY_OFFSET_GAPS;
-        texts.add(new TextPlacement(harmony.displayLabel(), x, y, fontSize,
-                TextPlacement.Align.LEFT, MarkingCategory.CHORD_SYMBOL, false));
+        addText(new TextPlacement(harmony.displayLabel(), x, y, fontSize,
+                TextPlacement.Align.LEFT, MarkingCategory.CHORD_SYMBOL, false), true);
+    }
+
+    private void addText(TextPlacement text, boolean aboveStaff) {
+        if (aboveStaff) {
+            liftable.add(texts.size());
+        }
+        texts.add(text);
+    }
+
+    /** An axis-aligned area of the row that text above the staff must stay clear of. */
+    private record Box(double left, double top, double right, double bottom) {
+        boolean overlaps(Box other, double margin) {
+            return left < other.right + margin && right > other.left - margin
+                    && top < other.bottom && bottom > other.top;
+        }
+    }
+
+    /**
+     * Lifts the chord symbols, tempo marks, words and rehearsal marks above the staff clear of what else the staff
+     * draws there (high notes, stems, beams, accents, tuplet numbers) and of each other, so for instance a tempo
+     * mark and a style text on the same beat stack instead of printing over each other. Call once the staff is
+     * complete.
+     */
+    public void avoidCollisions(List<StemPlacement> stems, List<BeamPlacement> beams,
+                                List<TupletPlacement> tuplets) {
+        if (liftable.isEmpty()) {
+            return;
+        }
+        double gap = options.staffLineGap();
+        List<Box> obstacles = new ArrayList<>();
+        for (GlyphPlacement g : glyphs) {
+            if (g.y() < staffY + gap) {
+                obstacles.add(new Box(g.x() - 0.1 * gap, g.y() - 0.75 * gap, g.x() + 1.3 * gap, g.y() + 0.5 * gap));
+            }
+        }
+        for (StemPlacement stem : stems) {
+            obstacles.add(new Box(stem.x() - 0.1 * gap, Math.min(stem.y1(), stem.y2()), stem.x() + 0.1 * gap,
+                    Math.max(stem.y1(), stem.y2())));
+        }
+        for (BeamPlacement beam : beams) {
+            double length = beam.x2() - beam.x1();
+            int pieces = Math.max(1, (int) Math.ceil(length / gap));
+            for (int i = 0; i < pieces; i++) {
+                double t0 = (double) i / pieces;
+                double t1 = (double) (i + 1) / pieces;
+                double y0 = beam.y1() + (beam.y2() - beam.y1()) * t0;
+                double y1 = beam.y1() + (beam.y2() - beam.y1()) * t1;
+                obstacles.add(new Box(beam.x1() + length * t0, Math.min(y0, y1) - 0.3 * gap,
+                        beam.x1() + length * t1, Math.max(y0, y1) + 0.3 * gap));
+            }
+        }
+        for (TupletPlacement tuplet : tuplets) {
+            if (tuplet.above()) {
+                double mid = (tuplet.x1() + tuplet.x2()) / 2.0;
+                obstacles.add(tuplet.bracket()
+                        ? new Box(tuplet.x1(), tuplet.y() - 1.3 * gap, tuplet.x2(), tuplet.y() + 0.5 * gap)
+                        : new Box(mid - 1.0 * gap, tuplet.y() - 1.3 * gap, mid + 1.0 * gap, tuplet.y() + 0.5 * gap));
+            }
+        }
+        for (int index : liftable) {
+            TextPlacement text = texts.get(index);
+            // The estimate runs short for symbols such as the flat sign, so leave some room.
+            double width = options.textMetrics().width(text.text(), text.fontSize()) * 1.2;
+            double left = switch (text.align()) {
+                case LEFT -> text.x();
+                case CENTER -> text.x() - width / 2.0;
+                case RIGHT -> text.x() - width;
+            };
+            double y = text.y();
+            for (int attempt = 0; attempt < 12; attempt++) {
+                Box box = new Box(left, y - 0.85 * text.fontSize(), left + width, y + 0.25 * text.fontSize());
+                Box hit = null;
+                for (Box obstacle : obstacles) {
+                    if (box.overlaps(obstacle, 0.1 * gap) && (hit == null || obstacle.top() < hit.top())) {
+                        hit = obstacle;
+                    }
+                }
+                if (hit == null) {
+                    break;
+                }
+                y = hit.top() - 0.25 * text.fontSize() - 0.1 * gap;
+            }
+            if (y != text.y()) {
+                text = new TextPlacement(text.text(), text.x(), y, text.fontSize(), text.align(), text.category(),
+                        text.boxed());
+                texts.set(index, text);
+            }
+            obstacles.add(new Box(left, y - 0.85 * text.fontSize(), left + width, y + 0.25 * text.fontSize()));
+        }
     }
 
     /**

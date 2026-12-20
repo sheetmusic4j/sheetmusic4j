@@ -127,6 +127,7 @@ public final class StaffRowEngraver {
             firstMeasureInRow = false;
         }
 
+        annotations.avoidCollisions(stems, spans.beams(), spans.tuplets());
         return new StaffLayout(x, staffY, cursorX - x, options.staffLineGap(),
                 measureLayouts, glyphs, spans.beams(), spans.ties(), spans.slurs(), spans.tuplets(),
                 annotations.hairpins(), stems, graceNotePlacements);
