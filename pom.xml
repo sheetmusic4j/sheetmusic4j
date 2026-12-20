@@ -241,6 +241,28 @@
 
     <profiles>
         <profile>
+            <!-- JavaFX 26 can run without a display, so the JavaFX tests also run in CI. Needs JDK 24+.
+                 Only for testing: the published library keeps its own JavaFX version and Java 21.
+                 Usage: mvn verify -Pheadless-tests -->
+            <id>headless-tests</id>
+            <properties>
+                <javafx.version>26</javafx.version>
+            </properties>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-surefire-plugin</artifactId>
+                            <configuration>
+                                <argLine>-Dglass.platform=headless --enable-native-access=ALL-UNNAMED,javafx.graphics</argLine>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
+            </build>
+        </profile>
+        <profile>
             <id>release</id>
             <build>
                 <plugins>
