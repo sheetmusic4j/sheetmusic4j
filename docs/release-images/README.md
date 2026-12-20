@@ -20,3 +20,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `13-abc-dynamics` | ABC | Dynamics (`!p!`, `!f!`, ...) and hairpins are now read and drawn. |
 | `14-abc-chord-lengths` | ABC | A length written after a chord, such as `[CEG]4`, is now applied to its notes. |
 | `15-abc-clef` | ABC | The clef named on the `K:` line (bass, alto, tenor) is now used. |
+| `16-abc-voices` | ABC | Several `V:` voices now play together, on a grand staff or shared staff as `%%score` says, instead of following each other. |

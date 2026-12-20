@@ -99,7 +99,11 @@ public final class AbcReader implements ScoreReader {
         Score.Builder score = Score.builder();
         int index = 1;
         for (List<String> tuneLines : tunes) {
-            parseTune(score, tuneLines, index);
+            if (AbcVoices.isMultiVoice(tuneLines)) {
+                AbcVoices.read(score, tuneLines, (voice, voiceLines) -> parseTune(voice, voiceLines, 1));
+            } else {
+                parseTune(score, tuneLines.stream().filter(l -> !AbcVoices.isLayoutDirective(l)).toList(), index);
+            }
             index++;
             // MVP: keep parsing subsequent tunes as additional parts so
             // multi-tune files are still readable. If the user only wants the
@@ -139,7 +143,12 @@ public final class AbcReader implements ScoreReader {
         List<List<String>> out = new ArrayList<>();
         List<String> current = null;
         for (String raw : lines) {
-            if (raw.stripLeading().startsWith("%")) {
+            String directive = raw.stripLeading();
+            if (current != null && AbcVoices.isLayoutDirective(directive)) {
+                current.add(directive);
+                continue;
+            }
+            if (directive.startsWith("%")) {
                 // Pure comment line (full-line %/%% directive): ignored, and
                 // must NOT be treated as a blank separator line below, since
                 // stripping its content would otherwise make it look blank
@@ -1961,7 +1970,7 @@ public final class AbcReader implements ScoreReader {
      * Rebuild a {@link Note} with a mutation applied to a fresh builder,
      * copying all state from the original. Used to "modify" immutable notes.
      */
-    private static Note rebuildNote(Note original, java.util.function.Consumer<Note.Builder> mutate) {
+    static Note rebuildNote(Note original, java.util.function.Consumer<Note.Builder> mutate) {
         Note.Builder b = Note.builder()
                 .pitch(original.pitch())
                 .duration(original.duration())
