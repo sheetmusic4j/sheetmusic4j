@@ -283,7 +283,8 @@ public final class GuitarProImporter implements ScoreReader {
                             .timeSignature(currentTime)
                             .staves(numberOfStaves);
                     for (int s = 0; s < numberOfStaves; s++) {
-                        attributes.addClef(clefFrom(barAt(bars, barIds, barOffset[t] + s)));
+                        attributes.addClef(clefFrom(barAt(bars, barIds, barOffset[t] + s),
+                                transposeOctave(track)));
                     }
                     measure.attributes(attributes.build());
                 }
@@ -641,7 +642,17 @@ public final class GuitarProImporter implements ScoreReader {
         return KeySignature.cMajor();
     }
 
-    private Clef clefFrom(Element bar) {
+    /**
+     * The octaves between written and sounding pitch of a track ({@code -1} for guitar and bass). The model keeps
+     * sounding pitches, so the clef carries this and the notes are written where the player reads them.
+     */
+    private int transposeOctave(Element track) {
+        Element transpose = firstChild(track, "Transpose");
+        Integer octave = transpose == null ? null : parseIntOrNull(textOf(firstChild(transpose, "Octave")));
+        return octave == null ? 0 : octave;
+    }
+
+    private Clef clefFrom(Element bar, int octaveChange) {
         if (bar == null) {
             return Clef.treble();
         }
@@ -650,10 +661,11 @@ public final class GuitarProImporter implements ScoreReader {
             return Clef.treble();
         }
         return switch (clef) {
-            case "F4" -> Clef.bass();
-            case "C3" -> new Clef(ClefSign.C, 3);
-            case "C4" -> new Clef(ClefSign.C, 4);
-            default -> Clef.treble();
+            case "F4" -> new Clef(ClefSign.F, 4, octaveChange);
+            case "C3" -> new Clef(ClefSign.C, 3, octaveChange);
+            case "C4" -> new Clef(ClefSign.C, 4, octaveChange);
+            case "Neutral" -> Clef.treble();
+            default -> new Clef(ClefSign.G, 2, octaveChange);
         };
     }
 
