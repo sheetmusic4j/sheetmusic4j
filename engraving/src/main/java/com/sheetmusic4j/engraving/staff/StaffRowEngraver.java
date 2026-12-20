@@ -256,7 +256,12 @@ public final class StaffRowEngraver {
             glyphs.add(new GlyphPlacement(cursorX + start.clefOffset(), clefY, clefGlyph(currentClef), 4));
         }
         if (!Double.isNaN(start.keyOffset())) {
-            placeKeySignature(partInfo.keyAt(idx), currentClef, cursorX + start.keyOffset());
+            KeySignature key = partInfo.keyAt(idx);
+            if (key.fifths() == 0 && idx > 0) {
+                placeNaturals(partInfo.keyAt(idx - 1), currentClef, cursorX + start.keyOffset());
+            } else {
+                placeKeySignature(key, currentClef, cursorX + start.keyOffset());
+            }
         }
         if (!Double.isNaN(start.timeOffset())) {
             placeTimeSignature(partInfo.timeAt(idx), cursorX + start.timeOffset());
@@ -274,6 +279,16 @@ public final class StaffRowEngraver {
             double gy = staffY + step * (options.staffLineGap() / 2.0);
             glyphs.add(new GlyphPlacement(gx, gy, glyph, step));
             gx += advance;
+        }
+    }
+
+    /** Naturals that cancel {@code previous}, printed where the music changes to a key without accidentals. */
+    private void placeNaturals(KeySignature previous, Clef clef, double startX) {
+        double gx = startX;
+        for (int step : KeySignatureLayout.positions(clef, previous)) {
+            double gy = staffY + step * (options.staffLineGap() / 2.0);
+            glyphs.add(new GlyphPlacement(gx, gy, Glyph.ACCIDENTAL_NATURAL, step));
+            gx += MeasureStart.keySignatureAdvance(options);
         }
     }
 

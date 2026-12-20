@@ -32,3 +32,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `25-abc-line-breaks` | ABC | Each line of the tune is a line of the score, as ABC intends; MusicXML export keeps these breaks. |
 | `26-abc-endings` | ABC | A first or second ending stops at its bar line instead of running to the end of the tune. |
 | `27-common-time` | ABC, MusicXML | Common and cut time are printed as the C symbols instead of 4/4 and 2/2. |
+| `28-mid-row-changes` | All formats | A key or time change in the middle of a system is printed there; before it was invisible, or forced a new system in ABC. |

@@ -1,5 +1,7 @@
 package com.sheetmusic4j.engraving.spacing;
 
+import java.util.List;
+
 import com.sheetmusic4j.core.model.Barline;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.KeySignature;
@@ -95,14 +97,32 @@ public record MeasureStart(double clefOffset, double keyOffset, double timeOffse
                 content = timeOffset + timeSignatureWidth(time, options) + gap * 2.3;
             }
         }
+        // A key or time change inside a row is printed after the barline.
+        double changeEnd = 0.0;
+        if (!firstMeasureInRow && measureIdx > 0) {
+            double next = gap;
+            if (options.showKeySignature() && part.keyChangedAt(measureIdx)) {
+                keyOffset = next;
+                next += keyChangeAccidentals(part, staffIdx, measureIdx) * keySignatureAdvance(options) + gap * 0.5;
+                changeEnd = next;
+            }
+            TimeSignature time = part.timeAt(measureIdx);
+            if (options.showTimeSignature() && time != null && part.timeChangedAt(measureIdx)) {
+                timeOffset = next;
+                changeEnd = next + timeSignatureWidth(time, options) + gap * 0.5;
+            }
+            if (changeEnd > 0) {
+                content = changeEnd + gap * 1.4;
+            }
+        }
         double leadingBarlineOffset = Double.NaN;
         Barline leading = openingBarline(part, measureIdx, firstMeasureInRow);
         if (leading != null) {
             // On a row's first measure the opening barline follows the
             // header (as in printed music); mid-row it sits on the boundary.
-            leadingBarlineOffset = firstMeasureInRow ? content : 0.0;
+            leadingBarlineOffset = firstMeasureInRow ? content : changeEnd;
             content = leadingBarlineOffset + gap * (BarlineGeometry.extentAfter(leading, true) + NOTE_CLEARANCE_GAPS);
-        } else if (!firstMeasureInRow && measureIdx > 0) {
+        } else if (!firstMeasureInRow && measureIdx > 0 && changeEnd == 0) {
             // Repeat dots of the previous measure's "::" (or a stray forward
             // repeat closing it) reach past the boundary into this measure.
             Barline previous = part.measures().get(measureIdx - 1).barline().orElse(null);
@@ -119,6 +139,29 @@ public record MeasureStart(double clefOffset, double keyOffset, double timeOffse
         double trailing = Math.max(gap,
                 gap * (BarlineGeometry.extentBefore(closing) + DOT_CLEARANCE_GAPS - LAST_NOTE_TAIL_GAPS));
         return new MeasureStart(clefOffset, keyOffset, timeOffset, leadingBarlineOffset, content, trailing);
+    }
+
+    /**
+     * Extra width the key and time changes printed at measure {@code measureIdx} need when it is not the first
+     * of its row; the widest part counts.
+     */
+    public static double changeWidth(List<PartInfo> parts, int measureIdx, LayoutOptions options) {
+        double width = 0.0;
+        for (PartInfo part : parts) {
+            if (measureIdx > 0 && measureIdx < part.measures().size()
+                    && (part.keyChangedAt(measureIdx) || part.timeChangedAt(measureIdx))) {
+                MeasureStart start = of(part, 0, measureIdx, false, false, false, options);
+                width = Math.max(width, start.contentOffset() - options.staffLineGap() * BARLINE_NOTE_GAPS);
+            }
+        }
+        return width;
+    }
+
+    /** How many signs a key change prints: the new accidentals, or naturals when the new key has none. */
+    private static int keyChangeAccidentals(PartInfo part, int staffIdx, int measureIdx) {
+        KeySignature key = part.keyAt(measureIdx);
+        KeySignature shown = key.fifths() != 0 ? key : part.keyAt(measureIdx - 1);
+        return KeySignatureLayout.positions(part.clefAt(measureIdx, staffIdx), shown).length;
     }
 
     /**

@@ -124,6 +124,11 @@ public final class PartInfo {
         return timePerMeasure[Math.min(measureIdx, timePerMeasure.length - 1)];
     }
 
+    /** Whether the key at {@code measureIdx} differs from the one of the previous measure. */
+    public boolean keyChangedAt(int measureIdx) {
+        return measureIdx > 0 && keyAt(measureIdx).fifths() != keyAt(measureIdx - 1).fifths();
+    }
+
     /**
      * Whether the time signature effective at {@code measureIdx} differs
      * from the one effective at the previous measure. Used to decide

@@ -60,12 +60,12 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
         double systemWidth = options.systemWidth();
         double staffWidth = options.systemWidth() - contentLeft - options.rightMargin();
         List<Double> baseWidths = new ArrayList<>(measureCount);
-        for (MeasureColumns measure : columns) {
-            baseWidths.add(measure.naturalWidth(options));
+        for (int m = 0; m < columns.size(); m++) {
+            baseWidths.add(columns.get(m).naturalWidth(options) + MeasureStart.changeWidth(parts, m, options));
         }
         List<Double> squeezedWidths = new ArrayList<>(measureCount);
         for (int m = 0; m < columns.size(); m++) {
-            squeezedWidths.add(Math.max(columns.get(m).minWidth(options),
+            squeezedWidths.add(Math.max(columns.get(m).minWidth(options) + MeasureStart.changeWidth(parts, m, options),
                     baseWidths.get(m) * MAX_BREAK_COMPRESSION));
         }
         List<int[]> rows = computeRowRanges(baseWidths, squeezedWidths, staffWidth, firstSystemHeader, parts,

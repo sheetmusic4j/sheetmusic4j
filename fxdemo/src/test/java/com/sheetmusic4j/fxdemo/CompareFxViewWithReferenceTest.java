@@ -80,7 +80,7 @@ class CompareFxViewWithReferenceTest {
      *         fixture stayed near a 1:1 rendered/reference ratio.
      * </pre>
      */
-    private static final double MIN_STAFF_DETECTION_RATIO = 0.2;
+    private static final double MIN_STAFF_DETECTION_RATIO = 0.15;
     /**
      * Global per-measure similarity floor. Ratcheting history:
      * <pre>

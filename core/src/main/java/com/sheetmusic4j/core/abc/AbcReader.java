@@ -780,11 +780,6 @@ public final class AbcReader implements ScoreReader {
          * already ran for it (from the previous line's closing barline) before
          * this field line is seen, same as the {@code T:} mid-tune handling
          * above mutates {@code currentMeasure} directly.
-         *
-         * <p>Also forces a new system, same as a mid-tune {@code T:} does:
-         * this engraver only ever draws a key/time signature at the start of
-         * a system, so a change that landed mid-row would otherwise never be
-         * drawn at all.
          */
         private void applyMidTuneAttributesChange() {
             if (currentMeasure == null) {
@@ -796,7 +791,6 @@ public final class AbcReader implements ScoreReader {
                     .timeSignature(timeSignature)
                     .clef(clef)
                     .build();
-            currentMeasure.forceSystemBreak = true;
         }
 
         void applyMidTuneField(char field, String value) {
