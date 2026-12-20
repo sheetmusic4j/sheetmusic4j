@@ -48,7 +48,7 @@ class LayoutSnapshotTest {
             "../fxdemo/src/test/resources",
             "../core/src/test/resources");
     private static final List<String> EXTENSIONS = List.of(
-            ".musicxml", ".xml", ".mxl", ".mid", ".midi", ".abc", ".ly");
+            ".musicxml", ".xml", ".mxl", ".mid", ".midi", ".abc", ".ly", ".gp");
 
     private static final Pattern IDENTITY = Pattern.compile("@[0-9a-f]{1,8}\\b");
 
