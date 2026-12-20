@@ -1009,7 +1009,9 @@ public final class AbcReader implements ScoreReader {
                         // A '[' beyond the very first character could be an
                         // inline field abutting the barline with no space
                         // (e.g. "|[K:D]") - stop before swallowing it.
-                        if (j > i && work.charAt(j) == '[' && isInlineField(work, j)) {
+                        // Nor the '[' of an ending, as in ":|[2".
+                        if (j > i && work.charAt(j) == '[' && (isInlineField(work, j)
+                                || j + 1 < n && Character.isDigit(work.charAt(j + 1)))) {
                             break;
                         }
                         j++;

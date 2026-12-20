@@ -1,5 +1,6 @@
 package com.sheetmusic4j.core.abc;
 
+import com.sheetmusic4j.core.model.Barline;
 import com.sheetmusic4j.core.model.Score;
 import org.junit.jupiter.api.Test;
 
@@ -19,5 +20,15 @@ class AbcEndingTest {
 
         assertEquals(Arrays.asList(null, "1", "2", null, "1", "1", "2", null, null),
                 score.parts().get(0).measures().stream().map(m -> m.ending().orElse(null)).toList());
+    }
+
+    @Test
+    void bracketedEndingKeepsTheRepeatBeforeIt() {
+        String tune = "X:1\nK:C\nCDEF|[1 GABc:|[2 cBAG|]\n";
+        Score score = new AbcReader().read(new ByteArrayInputStream(tune.getBytes(StandardCharsets.UTF_8)));
+
+        var measures = score.parts().get(0).measures();
+        assertEquals(Barline.Repeat.BACKWARD, measures.get(1).barline().orElseThrow().repeat());
+        assertEquals("2", measures.get(2).ending().orElseThrow());
     }
 }

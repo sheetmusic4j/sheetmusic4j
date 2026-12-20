@@ -37,4 +37,7 @@ Seen while working on the drawing:
   lost aspects per file in `core/src/test/resources/roundtrip/losses.csv`.
 - MusicXML fixed: bar lines, repeats, endings, octave clefs (export and import), tuplet ratios, unnumbered clef
   changes, empty part names. Left: a `::` repeat comes back as two bar lines.
+- ABC fixed: bar lines, repeats, endings, system breaks, beaming, directions, chord symbols, lyrics, articulations,
+  grace notes, clefs, common/cut time (losses 703 to about 325 across all samples). Also a reader bug: `:|[2` lost the
+  repeat. Left: free text, several voices per tune, partial slurs, ties in chords.
 

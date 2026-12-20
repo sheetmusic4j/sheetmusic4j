@@ -1,5 +1,17 @@
 package com.sheetmusic4j.core.abc;
 
+import com.sheetmusic4j.core.model.Lyric;
+import com.sheetmusic4j.core.model.Syllabic;
+import com.sheetmusic4j.core.model.Harmony;
+import com.sheetmusic4j.core.model.DirectionType;
+import com.sheetmusic4j.core.model.Direction;
+import com.sheetmusic4j.core.model.Clef;
+import com.sheetmusic4j.core.model.Beam;
+import com.sheetmusic4j.core.model.Barline;
+import com.sheetmusic4j.core.model.Articulation;
+import java.util.Objects;
+import java.util.Locale;
+import java.util.ArrayList;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -75,7 +87,7 @@ public final class AbcWriter implements ScoreWriter {
     private void writeScore(Writer w, Score score) throws IOException {
         List<Part> parts = score.parts();
         String composer = firstCreator(score, "composer");
-        String title = score.workTitle().orElse(null);
+        String title = score.workTitle().or(score::movementTitle).orElse(null);
         int tuneIndex = 1;
         for (Part part : parts) {
             writeTune(w, tuneIndex, part, title, composer);
@@ -105,11 +117,14 @@ public final class AbcWriter implements ScoreWriter {
 
     private void writeTune(Writer w, int index, Part part, String scoreTitle, String composer) throws IOException {
         w.write("X:" + index + "\n");
-        String title = scoreTitle;
+        // Later tunes of a file are told apart by their titles, which the reader takes as part names.
+        String title = index > 1 && part.name() != null ? part.name() : scoreTitle;
         if (title == null || title.isEmpty()) {
-            title = part.name() != null ? part.name() : "Untitled";
+            title = part.name();
         }
-        w.write("T:" + sanitize(title) + "\n");
+        if (title != null && !title.isEmpty()) {
+            w.write("T:" + sanitize(title) + "\n");
+        }
         if (composer != null && !composer.isEmpty()) {
             w.write("C:" + sanitize(composer) + "\n");
         }
@@ -138,11 +153,16 @@ public final class AbcWriter implements ScoreWriter {
             key = KeySignature.cMajor();
         }
 
-        w.write("M:" + meter.beats() + "/" + meter.beatType() + "\n");
+        w.write("M:" + meterString(meter) + "\n");
         w.write("L:" + UNIT_NUM + "/" + UNIT_DEN + "\n");
-        w.write("K:" + keyString(key) + "\n");
+        Clef clef = part.measures().stream()
+                .flatMap(m -> m.attributes().stream())
+                .flatMap(a -> a.clefs().stream())
+                .findFirst()
+                .orElse(Clef.treble());
+        w.write("K:" + keyString(key) + clefString(clef) + "\n");
 
-        writeBody(w, part, key);
+        writeBody(w, part, key, meter);
     }
 
     private static String sanitize(String s) {
@@ -151,47 +171,72 @@ public final class AbcWriter implements ScoreWriter {
         return s.replace('\n', ' ').replace('\r', ' ').replace("%", "");
     }
 
-    private void writeBody(Writer w, Part part, KeySignature key) throws IOException {
-        StringBuilder line = new StringBuilder();
-        int emittedMeasuresOnLine = 0;
-        KeySignature currentKey = key;
-        Map<String, Integer> measureAccidentals = new HashMap<>();
+    private void writeBody(Writer w, Part part, KeySignature key, TimeSignature meter) throws IOException {
+        List<Measure> measures = part.measures();
         MeasureTiming.VoiceKey primaryVoice = primaryVoice(part);
-        for (Measure measure : part.measures()) {
-            // Detect key change mid-body and emit an inline K: field.
-            Optional<Attributes> attrs = measure.attributes();
-            if (attrs.isPresent()) {
-                KeySignature k = attrs.get().keySignature().orElse(null);
-                if (k != null && (currentKey == null || k.fifths() != currentKey.fifths())) {
-                    if (line.length() > 0 && line.charAt(line.length() - 1) != ' ') {
-                        line.append(' ');
-                    }
-                    line.append("[K:").append(keyString(k)).append(']');
-                    currentKey = k;
+        // Without system breaks of its own the tune is wrapped with continuations, which break nothing.
+        boolean hasBreaks = measures.stream().anyMatch(AbcWriter::startsSystem);
+        KeySignature currentKey = key;
+        TimeSignature currentMeter = meter;
+        Map<String, Integer> measureAccidentals = new HashMap<>();
+        StringBuilder line = new StringBuilder();
+        List<Note> sung = new ArrayList<>();
+        int measuresOnLine = 0;
+        for (int i = 0; i < measures.size(); i++) {
+            Measure measure = measures.get(i);
+            if (i == 0) {
+                line.append(measure.leadingBarline().map(AbcWriter::openingBar).orElse(""));
+            }
+            String ending = measure.ending().orElse(null);
+            if (ending != null && (i == 0 || !ending.equals(measures.get(i - 1).ending().orElse(null)))) {
+                line.append('[').append(ending).append(' ');
+            }
+            Optional<Attributes> attributes = measure.attributes();
+            if (i > 0 && attributes.isPresent()) {
+                KeySignature newKey = attributes.get().keySignature().orElse(currentKey);
+                if (newKey.fifths() != currentKey.fifths()) {
+                    line.append("[K:").append(keyString(newKey)).append(']');
+                    currentKey = newKey;
                 }
-                TimeSignature ts = attrs.get().timeSignature().orElse(null);
-                if (ts != null && measure.number() > 1) {
-                    line.append("[M:").append(ts.beats()).append('/').append(ts.beatType()).append(']');
+                TimeSignature newMeter = attributes.get().timeSignature().orElse(currentMeter);
+                if (!newMeter.equals(currentMeter)) {
+                    line.append("[M:").append(meterString(newMeter)).append(']');
+                    currentMeter = newMeter;
                 }
             }
             measureAccidentals.clear();
             for (MusicElement element : measure.elements()) {
-                if (!MeasureTiming.isTimed(element) || MeasureTiming.voiceKey(element).equals(primaryVoice)) {
+                if (element instanceof Direction direction) {
+                    writeDirection(line, direction);
+                } else if (element instanceof Harmony harmony) {
+                    line.append('"').append(harmony.displayLabel()
+                            .replace("\u266f", "#").replace("\u266d", "b")).append('"');
+                } else if (MeasureTiming.isTimed(element)
+                        && MeasureTiming.voiceKey(element).equals(primaryVoice)) {
                     writeElement(line, element, currentKey, measureAccidentals);
+                    sung.add(element instanceof Note note ? note
+                            : element instanceof Chord chord ? chord.notes().get(0) : null);
+                    // Notes written without a space between them are beamed together.
+                    if (!beamedToNext(element)) {
+                        line.append(' ');
+                    }
                 }
             }
-            line.append('|');
-            emittedMeasuresOnLine++;
-            if (emittedMeasuresOnLine >= 4) {
+            Measure next = i + 1 < measures.size() ? measures.get(i + 1) : null;
+            trimSpace(line);
+            line.append(barToken(measure, next));
+            measuresOnLine++;
+            boolean systemEnds = next != null && startsSystem(next);
+            boolean wrap = !hasBreaks && measuresOnLine >= 4;
+            if (next == null || systemEnds || wrap) {
                 w.write(line.toString());
-                w.write("\n");
+                w.write(next != null && wrap ? "\\\n" : "\n");
+                // Lyrics follow the line they belong to; a continued line collects them until its end.
+                writeLyrics(w, sung);
+                sung.clear();
                 line.setLength(0);
-                emittedMeasuresOnLine = 0;
+                measuresOnLine = 0;
             }
-        }
-        if (line.length() > 0) {
-            w.write(line.toString());
-            w.write("\n");
         }
         // Emit any ABC "words after tune" verses collected on the part.
         for (String text : part.postTuneText()) {
@@ -199,7 +244,111 @@ public final class AbcWriter implements ScoreWriter {
             w.write(sanitize(text));
             w.write("\n");
         }
+    }
+
+    private static boolean startsSystem(Measure measure) {
+        return measure.preferSystemBreak() || measure.forceSystemBreak();
+    }
+
+    private static void trimSpace(StringBuilder line) {
+        while (line.length() > 0 && line.charAt(line.length() - 1) == ' ') {
+            line.setLength(line.length() - 1);
         }
+    }
+
+    private static boolean beamedToNext(MusicElement element) {
+        Note note = element instanceof Note n ? n : element instanceof Chord c ? c.notes().get(0) : null;
+        return note != null && note.beams().stream().anyMatch(beam -> beam.number() == 1
+                && (beam.state() == Beam.State.BEGIN || beam.state() == Beam.State.CONTINUE));
+    }
+
+    private static String openingBar(Barline barline) {
+        return barline.repeat() == Barline.Repeat.FORWARD ? "|:" : "[|";
+    }
+
+    /** The bar line between a measure and the next one: its closing line and the next one's opening line. */
+    private static String barToken(Measure measure, Measure next) {
+        Barline closing = measure.barline().orElse(null);
+        Barline opening = next == null ? null : next.leadingBarline().orElse(null);
+        String token = "|";
+        if (closing != null) {
+            token = switch (closing.repeat()) {
+                case BACKWARD -> ":|";
+                case BOTH -> "::";
+                default -> switch (closing.style()) {
+                    case DOUBLE -> "||";
+                    case FINAL -> "|]";
+                    case HEAVY_LIGHT -> "[|";
+                    case REGULAR -> "|";
+                };
+            };
+        }
+        if (opening == null) {
+            return token;
+        }
+        return "|".equals(token) ? openingBar(opening) : token + " " + openingBar(opening);
+    }
+
+    private static void writeDirection(StringBuilder line, Direction direction) {
+        switch (direction.type()) {
+            case DirectionType.Dynamic dynamic ->
+                    line.append('!').append(dynamic.mark().name().toLowerCase(Locale.ROOT)).append('!');
+            case DirectionType.Metronome tempo -> line.append("[Q:1/4=").append(tempo.perMinute()).append(']');
+            case DirectionType.Wedge wedge -> line.append(switch (wedge.type()) {
+                case CRESCENDO -> "!<(!";
+                case DIMINUENDO -> "!>(!";
+                default -> "!<)!";
+            });
+            default -> {
+                // Words and rehearsal marks are not written: the reader has no place for them.
+            }
+        }
+    }
+
+    /** One {@code w:} line per verse, with {@code *} under every note or rest without a syllable. */
+    private static void writeLyrics(Writer w, List<Note> notes) throws IOException {
+        List<Integer> verses = notes.stream()
+                .filter(Objects::nonNull)
+                .flatMap(note -> note.lyrics().stream())
+                .map(Lyric::verse)
+                .distinct()
+                .sorted()
+                .toList();
+        for (int verse : verses) {
+            StringBuilder words = new StringBuilder("w:");
+            for (Note note : notes) {
+                Lyric lyric = note == null ? null : note.lyrics().stream()
+                        .filter(l -> l.verse() == verse)
+                        .findFirst()
+                        .orElse(null);
+                if (lyric == null) {
+                    words.append(" *");
+                    continue;
+                }
+                boolean continues = lyric.syllabic() == Syllabic.BEGIN
+                        || lyric.syllabic() == Syllabic.MIDDLE;
+                words.append(' ').append(sanitize(lyric.text()).replace("-", "\\-").replace(' ', '~'))
+                        .append(continues ? "-" : "");
+            }
+            w.write(words + "\n");
+        }
+    }
+
+    private static String meterString(TimeSignature meter) {
+        return switch (meter.symbol()) {
+            case COMMON -> "C";
+            case CUT -> "C|";
+            case NUMBERS -> meter.beats() + "/" + meter.beatType();
+        };
+    }
+
+    private static String clefString(Clef clef) {
+        return switch (clef.sign()) {
+            case F -> " clef=bass";
+            case C -> clef.line() == 4 ? " clef=tenor" : " clef=alto";
+            default -> "";
+        };
+    }
 
     /**
      * The (staff, voice) of the part's first note or rest.
@@ -233,6 +382,7 @@ public final class AbcWriter implements ScoreWriter {
         // Track tuplet & slur decorations off the first note only.
         Note first = notes.get(0);
         emitTupletAndSlurStarts(line, first);
+        appendMarks(line, first);
         line.append('[');
         for (Note n : notes) {
             writeNoteish(line, n, key, measureAccidentals, true);
@@ -262,6 +412,7 @@ public final class AbcWriter implements ScoreWriter {
 
         if (!insideChord) {
             emitTupletAndSlurStarts(line, note);
+            appendMarks(line, note);
         }
         if (writeAccidental) {
             line.append(alterString(pitch.alter()));
@@ -296,6 +447,31 @@ public final class AbcWriter implements ScoreWriter {
             if (s.type() == Slur.Type.START) {
                 line.append('(');
             }
+        }
+    }
+
+    /** Grace notes and decorations, which precede the note or chord they belong to. */
+    private static void appendMarks(StringBuilder line, Note note) {
+        if (!note.graceNotes().isEmpty()) {
+            line.append('{');
+            for (Pitch grace : note.graceNotes()) {
+                line.append(grace.alter() == 0 ? "" : alterString(grace.alter()))
+                        .append(pitchLetter(grace)).append(octaveMarks(grace));
+            }
+            line.append('}');
+        }
+        for (Articulation articulation : note.articulations()) {
+            line.append(switch (articulation) {
+                case STACCATO -> ".";
+                case ROLL -> "~";
+                case DOWN_BOW -> "v";
+                case UP_BOW -> "u";
+                case FERMATA -> "!fermata!";
+                case TENUTO -> "!tenuto!";
+                case ACCENT -> "!accent!";
+                case STACCATISSIMO -> "!wedge!";
+                case MARCATO -> "!marcato!";
+            });
         }
     }
 

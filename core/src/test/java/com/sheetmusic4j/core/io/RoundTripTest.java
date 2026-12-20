@@ -147,10 +147,11 @@ class RoundTripTest {
             add(facts, "partNames", part.name());
             int m = 0;
             Map<Integer, Clef> clefs = new TreeMap<>();
+            Map<String, Object> signatures = new TreeMap<>();
             for (Measure measure : part.measures()) {
                 String at = p + ":" + m++ + " ";
                 add(facts, "measureCount", at);
-                measure.attributes().ifPresent(a -> describe(facts, at, a, clefs));
+                measure.attributes().ifPresent(a -> describe(facts, at, a, clefs, signatures));
                 measure.barline().ifPresent(b -> add(facts, "barlines", at + b));
                 measure.leadingBarline().ifPresent(b -> add(facts, "barlines", at + "start " + b));
                 measure.ending().ifPresent(e -> add(facts, "endings", at + e));
@@ -167,11 +168,19 @@ class RoundTripTest {
         return facts;
     }
 
-    /** Clefs count where they change: a reader may or may not repeat an unchanged one. */
+    /** Clefs and signatures count where they change: a reader may or may not repeat an unchanged one. */
     private static void describe(Map<String, List<String>> facts, String at, Attributes attributes,
-                                 Map<Integer, Clef> clefs) {
-        attributes.keySignature().ifPresent(k -> add(facts, "key", at + k.fifths()));
-        attributes.timeSignature().ifPresent(t -> add(facts, "time", at + t));
+                                 Map<Integer, Clef> clefs, Map<String, Object> signatures) {
+        attributes.keySignature().ifPresent(k -> {
+            if (!Integer.valueOf(k.fifths()).equals(signatures.put("key", k.fifths()))) {
+                add(facts, "key", at + k.fifths());
+            }
+        });
+        attributes.timeSignature().ifPresent(t -> {
+            if (!t.equals(signatures.put("time", t))) {
+                add(facts, "time", at + t);
+            }
+        });
         for (int staff = 0; staff < attributes.clefs().size(); staff++) {
             Clef clef = attributes.clefs().get(staff);
             if (!clef.equals(clefs.put(staff, clef))) {
