@@ -56,6 +56,11 @@ public final class FxRenderSurface implements RenderSurface {
     }
 
     @Override
+    public void fillQuad(double[] x, double[] y) {
+        gc.fillPolygon(x, y, x.length);
+    }
+
+    @Override
     public void strokeLine(double x1, double y1, double x2, double y2) {
         gc.strokeLine(x1, y1, x2, y2);
     }

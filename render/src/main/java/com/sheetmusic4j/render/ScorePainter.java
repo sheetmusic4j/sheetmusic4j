@@ -1028,22 +1028,25 @@ public final class ScorePainter {
     }
 
     /**
-     * Draw a beam segment as a thick rectangle (axis-aligned MVP; a full
-     * implementation would use a rotated polygon). Multi-level beams are
-     * stacked below (for stem-up groups) / above (stem-down groups) the
-     * primary beam.
+     * Draw a beam segment as a thick bar from one stem tip to the other. Higher levels stack toward
+     * the noteheads.
      */
     private void drawBeam(RenderSurface surface, StaffLayout staff, BeamPlacement beam) {
         double gap = staff.lineGap();
         double thickness = gap * 0.5;
-        // Level 1 is the primary beam, aligned exactly at the stem tips.
-        // Higher levels stack toward the notehead.
         double offset = (beam.level() - 1) * gap * 0.75;
-        double dy = beam.stemUp() ? offset : -offset;
-        double y = ((beam.y1() + beam.y2()) / 2.0) + dy;
-        double x1 = Math.min(beam.x1(), beam.x2());
-        double x2 = Math.max(beam.x1(), beam.x2());
-        surface.fillRect(x1, y - thickness / 2, x2 - x1, thickness);
+        double dy = (beam.stemUp() ? offset : -offset) - thickness / 2;
+        boolean forward = beam.x1() <= beam.x2();
+        double x1 = forward ? beam.x1() : beam.x2();
+        double x2 = forward ? beam.x2() : beam.x1();
+        double y1 = (forward ? beam.y1() : beam.y2()) + dy;
+        double y2 = (forward ? beam.y2() : beam.y1()) + dy;
+        if (Math.abs(y1 - y2) < 0.5) {
+            surface.fillRect(x1, (y1 + y2) / 2, x2 - x1, thickness);
+        } else {
+            surface.fillQuad(new double[]{x1, x2, x2, x1},
+                    new double[]{y1, y2, y2 + thickness, y1 + thickness});
+        }
     }
 
     /**

@@ -38,6 +38,18 @@ public interface RenderSurface {
     /** Fills an axis-aligned rectangle. */
     void fillRect(double x, double y, double width, double height);
 
+    /**
+     * Fills the quadrilateral with the given corners, in order; used for slanted beams. The default
+     * fills a rectangle of the same width and thickness at the average height.
+     *
+     * @param x four x coordinates: top left, top right, bottom right, bottom left
+     * @param y the matching y coordinates
+     */
+    default void fillQuad(double[] x, double[] y) {
+        double top = (y[0] + y[1]) / 2.0;
+        fillRect(x[0], top, x[1] - x[0], (y[2] + y[3]) / 2.0 - top);
+    }
+
     /** Draws a straight line segment. */
     void strokeLine(double x1, double y1, double x2, double y2);
 

@@ -182,7 +182,11 @@ public final class StaffRowEngraver {
             }
         }
         boolean polyphonic = voices.size() > 1;
-        StemPlan stemPlan = StemPlan.compute(placed, currentClef, staffY, options, polyphonic);
+        double[] placedX = elements.stream()
+                .filter(timed -> MeasureColumns.isPlaced(timed.element()))
+                .mapToDouble(timed -> columns.xAt(columnX, timed.onset(), contentStart))
+                .toArray();
+        StemPlan stemPlan = StemPlan.compute(placed, currentClef, staffY, options, polyphonic, placedX);
         double measureTopY = stemPlan.topY(staffY);
 
         int placedIdx = 0;

@@ -25,3 +25,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `18-midi-key-time` | MIDI | Key and time signatures, tempo, title and track names are read from the file. |
 | `19-guitarpro-ties` | Guitar Pro | Tied notes are now read and drawn. |
 | `20-note-spacing` | All formats | Notes within a bar are spaced more like MuseScore. |
+| `21-beam-slant` | All formats | Beams follow the line of their notes, as in engraved music, instead of always being flat. |

@@ -120,6 +120,15 @@ public final class NodeRenderSurface implements RenderSurface {
     }
 
     @Override
+    public void fillQuad(double[] x, double[] y) {
+        javafx.scene.shape.Polygon polygon = new javafx.scene.shape.Polygon();
+        for (int i = 0; i < x.length; i++) {
+            polygon.getPoints().addAll(x[i], y[i]);
+        }
+        filled(polygon);
+    }
+
+    @Override
     public void strokeRect(double x, double y, double width, double height) {
         stroked(new Rectangle(x, y, width, height));
     }

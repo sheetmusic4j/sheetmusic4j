@@ -1,5 +1,6 @@
 package com.sheetmusic4j.engraving.staff;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,15 +24,20 @@ import static com.sheetmusic4j.engraving.staff.StaffGeometry.staffStep;
  * <p>Elements are first given their own {@link #naturalStem} independently
  * - in a measure where several voices share the staff, odd voices stem up
  * and even voices stem down unless the source says otherwise - then every
- * level-1 beam run (start..end, tracked per voice) is flattened to share one
- * direction and one tip - the extreme across every note the whole run
- * spans, not just each note's own pitch - so every stem in the run reaches
- * the identical beam height instead of each independently falling short of
- * or overshooting it.
+ * level-1 beam run (start..end, tracked per voice) shares one direction, and
+ * its tips lie on one straight beam. The beam slants from the first note
+ * towards the last by part of their distance, at most one staff space; it is
+ * flat when an inner note reaches further than both ends. A beamed stem may be
+ * half a staff space shorter than it would be on its own.
  */
 public final class StemPlan {
 
     private static final double STEM_LENGTH_GAPS = 3.5;
+    /** Share of the height difference between a run's end notes that its beam follows. */
+    private static final double BEAM_SLANT_RATIO = 0.5;
+    private static final double MAX_BEAM_SLANT_GAPS = 1.0;
+    /** How much shorter than a lone stem a beamed stem may be. */
+    private static final double BEAMED_STEM_ALLOWANCE_GAPS = 0.5;
 
     private final double[] tipY;
     private final boolean[] stemUp;
@@ -82,14 +88,15 @@ public final class StemPlan {
      * @param elements    the staff's placed elements in this measure, in
      *                    document order
      * @param polyphonic  whether more than one voice shares the staff here
+     * @param x           horizontal position of each element, parallel to {@code elements}
      */
     public static StemPlan compute(List<MusicElement> elements, Clef clef, double staffY, LayoutOptions options,
-                                   boolean polyphonic) {
+                                   boolean polyphonic, double[] x) {
         double[] outTipY = new double[elements.size()];
         boolean[] outStemUp = new boolean[elements.size()];
         boolean[] outHasStem = new boolean[elements.size()];
         for (int i = 0; i < elements.size(); i++) {
-            NaturalStem ns = naturalStem(elements.get(i), staffY, clef, options, polyphonic);
+            NaturalStem ns = naturalStem(elements.get(i), staffY, clef, options, polyphonic, null);
             outHasStem[i] = ns != null;
             if (ns != null) {
                 outStemUp[i] = ns.stemUp();
@@ -109,23 +116,52 @@ public final class StemPlan {
             } else if (state == Beam.State.END && open != null) {
                 int runStart = open;
                 boolean up = outStemUp[runStart];
-                double extreme = outTipY[runStart];
-                for (int j = runStart; j <= i; j++) {
-                    if (!outHasStem[j] || !MeasureTiming.voiceKey(elements.get(j)).equals(voice)) {
-                        continue;
-                    }
-                    extreme = up ? Math.min(extreme, outTipY[j]) : Math.max(extreme, outTipY[j]);
-                }
+                List<Integer> run = new ArrayList<>();
                 for (int j = runStart; j <= i; j++) {
                     if (MeasureTiming.voiceKey(elements.get(j)).equals(voice)) {
-                        outTipY[j] = extreme;
+                        run.add(j);
                         outStemUp[j] = up;
+                        // The tip of a note whose own stem points the other way lies on the wrong side.
+                        NaturalStem forced = naturalStem(elements.get(j), staffY, clef, options, polyphonic, up);
+                        if (forced != null) {
+                            outTipY[j] = forced.tipY();
+                        }
                     }
                 }
+                beam(run, up, x, outTipY, outHasStem, options.staffLineGap());
                 runStarts.remove(voice);
             }
         }
         return new StemPlan(outTipY, outStemUp, outHasStem);
+    }
+
+    /** Moves the tips of a beamed run onto one line, lengthening stems where needed. */
+    private static void beam(List<Integer> run, boolean up, double[] x, double[] tipY, boolean[] hasStem,
+                             double gap) {
+        List<Integer> stems = run.stream().filter(j -> hasStem[j]).toList();
+        if (stems.isEmpty()) {
+            return;
+        }
+        int first = stems.get(0);
+        int last = stems.get(stems.size() - 1);
+        // Positive "reach" means further in the stem direction.
+        double sign = up ? -1 : 1;
+        double ends = Math.max(sign * tipY[first], sign * tipY[last]);
+        boolean concave = stems.stream().anyMatch(j -> j != first && j != last && sign * tipY[j] > ends);
+        double slope = 0;
+        if (!concave && x[last] > x[first]) {
+            double difference = tipY[last] - tipY[first];
+            double slant = Math.signum(difference)
+                    * Math.min(Math.abs(difference) * BEAM_SLANT_RATIO, MAX_BEAM_SLANT_GAPS * gap);
+            slope = slant / (x[last] - x[first]);
+        }
+        double start = -Double.MAX_VALUE;
+        for (int j : stems) {
+            start = Math.max(start, sign * (tipY[j] - slope * (x[j] - x[first])));
+        }
+        for (int j : run) {
+            tipY[j] = sign * (start - BEAMED_STEM_ALLOWANCE_GAPS * gap) + slope * (x[j] - x[first]);
+        }
     }
 
     /**
@@ -149,7 +185,7 @@ public final class StemPlan {
      * through.
      */
     private static NaturalStem naturalStem(MusicElement element, double staffY, Clef clef, LayoutOptions options,
-                                           boolean polyphonic) {
+                                           boolean polyphonic, Boolean beamUp) {
         double gap = options.staffLineGap();
         if (element instanceof Note note) {
             if (!hasStemForType(note.type())) {
@@ -157,7 +193,7 @@ public final class StemPlan {
             }
             int step = staffStep(note.pitch(), clef);
             double y = staffY + step * (gap / 2.0);
-            boolean stemUp = note.stemUp().orElse(polyphonic
+            boolean stemUp = beamUp != null ? beamUp : note.stemUp().orElse(polyphonic
                     ? note.voice() % 2 == 1
                     : step >= MIDDLE_LINE_STAFF_STEP);
             double tipY = stemUp ? y - gap * STEM_LENGTH_GAPS : y + gap * STEM_LENGTH_GAPS;
@@ -187,7 +223,9 @@ public final class StemPlan {
                     explicitStemUp = note.stemUp().get();
                 }
             }
-            boolean stemUp = explicitStemUp != null
+            boolean stemUp = beamUp != null
+                    ? beamUp
+                    : explicitStemUp != null
                     ? explicitStemUp
                     : polyphonic
                         ? chord.voice() % 2 == 1

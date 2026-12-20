@@ -10,6 +10,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.geom.Path2D;
 import java.io.InputStream;
 
 
@@ -59,6 +60,18 @@ public final class AwtRenderSurface implements RenderSurface {
         g.setColor(fill);
         g.fillRect((int) Math.round(x), (int) Math.round(y),
                 (int) Math.round(width), (int) Math.round(height));
+    }
+
+    @Override
+    public void fillQuad(double[] x, double[] y) {
+        Path2D.Double path = new Path2D.Double();
+        path.moveTo(x[0], y[0]);
+        for (int i = 1; i < x.length; i++) {
+            path.lineTo(x[i], y[i]);
+        }
+        path.closePath();
+        g.setColor(fill);
+        g.fill(path);
     }
 
     @Override
