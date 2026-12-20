@@ -66,7 +66,7 @@ class RoundTripTest {
         List<String> samples = new ArrayList<>();
         for (Path root : ROOTS) {
             try (Stream<Path> files = Files.walk(root)) {
-                files.filter(f -> f.toString().matches(".*\\.(musicxml|mxl|abc|ly|mid|gp)"))
+                files.filter(f -> f.toString().matches(".*\\.(musicxml|mxl|abc|ly|mid|gp|mscz)"))
                         .filter(f -> !f.toString().matches(".*/(formats|realmusic|unsupported)/.*"))
                         .map(f -> f.toString().replace('\\', '/'))
                         .filter(f -> !(f.endsWith(".mxl") && Files.exists(Path.of(f.replace(".mxl", ".musicxml")))))

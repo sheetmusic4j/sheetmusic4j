@@ -91,52 +91,212 @@
 ../fxdemo/src/test/resources/lilypond/tab-example.ly|mid,articulations barlines beams clefs graceNotes notes partGroups rests slurs ties time
 ../fxdemo/src/test/resources/lilypond/theory.ly|mid,barlines clefs partNames rests
 ../fxdemo/src/test/resources/melodymatrix/do-re-mi.mid|abc,partNames title
+../fxdemo/src/test/resources/melodymatrix/do-re-mi.mscz|abc,partNames
+../fxdemo/src/test/resources/melodymatrix/do-re-mi.mscz|mid,creators
 ../fxdemo/src/test/resources/melodymatrix/do-re-mi.mxl|abc,partNames
 ../fxdemo/src/test/resources/melodymatrix/do-re-mi.mxl|mid,creators systemBreaks
+../fxdemo/src/test/resources/musescore/rendertest-101-one-whole-note.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-101-one-whole-note.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-101-one-whole-note.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-101-one-whole-note.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-102-four-quarters.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-102-four-quarters.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-102-four-quarters.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-102-four-quarters.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-103-half-notes.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-103-half-notes.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-103-half-notes.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-103-half-notes.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-104-beamed-eighths.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-104-beamed-eighths.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-104-beamed-eighths.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-104-beamed-eighths.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-104-beamed-eighths.musicxml|ly,beams
+../fxdemo/src/test/resources/musescore/rendertest-105-sixteenths.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-105-sixteenths.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-105-sixteenths.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-105-sixteenths.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-106-rests.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-106-rests.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-106-rests.mscz|mid,partNames rests
+../fxdemo/src/test/resources/musescore/rendertest-106-rests.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-106-rests.musicxml|mid,rests
+../fxdemo/src/test/resources/musescore/rendertest-107-accidentals.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-107-accidentals.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-107-accidentals.mscz|mid,notes partNames
+../fxdemo/src/test/resources/musescore/rendertest-107-accidentals.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-107-accidentals.musicxml|mid,notes
+../fxdemo/src/test/resources/musescore/rendertest-108-ledger-lines.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-108-ledger-lines.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-108-ledger-lines.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-108-ledger-lines.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-109-chords.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-109-chords.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-109-chords.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-109-chords.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-110-dotted.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-110-dotted.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-110-dotted.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-110-dotted.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-111-bass-clef.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-111-bass-clef.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-111-bass-clef.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-111-bass-clef.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-112-alto-clef.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-112-alto-clef.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-112-alto-clef.mscz|mid,clefs partNames
+../fxdemo/src/test/resources/musescore/rendertest-112-alto-clef.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-112-alto-clef.musicxml|mid,clefs
+../fxdemo/src/test/resources/musescore/rendertest-113-d-major-3-4.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-113-d-major-3-4.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-113-d-major-3-4.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-113-d-major-3-4.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-114-eb-major-6-8.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-114-eb-major-6-8.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-114-eb-major-6-8.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-114-eb-major-6-8.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-115-seconds-in-chords.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-115-seconds-in-chords.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-115-seconds-in-chords.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-115-seconds-in-chords.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-116-flags.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-116-flags.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-116-flags.mscz|mid,partNames rests
+../fxdemo/src/test/resources/musescore/rendertest-116-flags.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-116-flags.musicxml|mid,rests
+../fxdemo/src/test/resources/musescore/rendertest-201-scale-line.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-201-scale-line.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-201-scale-line.mscz|mid,partNames
+../fxdemo/src/test/resources/musescore/rendertest-201-scale-line.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-202-mixed-rhythm-line.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-202-mixed-rhythm-line.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-202-mixed-rhythm-line.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-202-mixed-rhythm-line.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-202-mixed-rhythm-line.musicxml|ly,beams
+../fxdemo/src/test/resources/musescore/rendertest-203-sixteenth-line.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-203-sixteenth-line.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-203-sixteenth-line.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-203-sixteenth-line.mscz|musicxml,partNames
+../fxdemo/src/test/resources/musescore/rendertest-204-accidentals-line.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-204-accidentals-line.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-204-accidentals-line.mscz|mid,notes partNames
+../fxdemo/src/test/resources/musescore/rendertest-204-accidentals-line.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-204-accidentals-line.musicxml|mid,notes
+../fxdemo/src/test/resources/musescore/rendertest-205-key-signature-line.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-205-key-signature-line.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-205-key-signature-line.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-205-key-signature-line.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-205-key-signature-line.musicxml|ly,beams
+../fxdemo/src/test/resources/musescore/rendertest-206-ties-and-slurs.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-206-ties-and-slurs.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-206-ties-and-slurs.mscz|mid,notes partNames ties
+../fxdemo/src/test/resources/musescore/rendertest-206-ties-and-slurs.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-206-ties-and-slurs.musicxml|mid,notes slurs ties
+../fxdemo/src/test/resources/musescore/rendertest-207-articulations.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-207-articulations.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-207-articulations.mscz|mid,articulations beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-207-articulations.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-207-articulations.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-207-articulations.musicxml|mid,articulations
+../fxdemo/src/test/resources/musescore/rendertest-208-dynamics-hairpins.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-208-dynamics-hairpins.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-208-dynamics-hairpins.mscz|mid,directions partNames
+../fxdemo/src/test/resources/musescore/rendertest-208-dynamics-hairpins.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-208-dynamics-hairpins.musicxml|ly,directions
 ../fxdemo/src/test/resources/musescore/rendertest-208-dynamics-hairpins.musicxml|mid,directions
+../fxdemo/src/test/resources/musescore/rendertest-209-triplets.mscz|abc,beams notes partNames tuplets
+../fxdemo/src/test/resources/musescore/rendertest-209-triplets.mscz|ly,partNames tuplets
+../fxdemo/src/test/resources/musescore/rendertest-209-triplets.mscz|mid,partNames tuplets
+../fxdemo/src/test/resources/musescore/rendertest-209-triplets.mscz|musicxml,partNames tuplets
 ../fxdemo/src/test/resources/musescore/rendertest-209-triplets.musicxml|abc,beams notes
 ../fxdemo/src/test/resources/musescore/rendertest-209-triplets.musicxml|ly,tuplets
+../fxdemo/src/test/resources/musescore/rendertest-210-chord-line.mscz|abc,beams notes partNames
+../fxdemo/src/test/resources/musescore/rendertest-210-chord-line.mscz|ly,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-210-chord-line.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-210-chord-line.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-210-chord-line.musicxml|abc,beams notes
+../fxdemo/src/test/resources/musescore/rendertest-211-two-voices.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-211-two-voices.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-211-two-voices.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-211-two-voices.musicxml|ly,beams
+../fxdemo/src/test/resources/musescore/rendertest-212-lyrics.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-212-lyrics.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-212-lyrics.mscz|mid,lyrics partNames
+../fxdemo/src/test/resources/musescore/rendertest-212-lyrics.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-212-lyrics.musicxml|mid,lyrics
+../fxdemo/src/test/resources/musescore/rendertest-213-pickup-3-4.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-213-pickup-3-4.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-213-pickup-3-4.mscz|mid,notes partNames rests ties
+../fxdemo/src/test/resources/musescore/rendertest-213-pickup-3-4.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-213-pickup-3-4.musicxml|mid,notes rests ties
+../fxdemo/src/test/resources/musescore/rendertest-214-grace-notes.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-214-grace-notes.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-214-grace-notes.mscz|mid,graceNotes partNames
+../fxdemo/src/test/resources/musescore/rendertest-214-grace-notes.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-214-grace-notes.musicxml|mid,graceNotes
+../fxdemo/src/test/resources/musescore/rendertest-215-bass-line.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-215-bass-line.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-215-bass-line.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-215-bass-line.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-215-bass-line.musicxml|ly,beams
+../fxdemo/src/test/resources/musescore/rendertest-216-whole-rests.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-216-whole-rests.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-216-whole-rests.mscz|mid,barlines directions measureCount partNames rests
+../fxdemo/src/test/resources/musescore/rendertest-216-whole-rests.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-216-whole-rests.musicxml|mid,barlines directions measureCount rests
+../fxdemo/src/test/resources/musescore/rendertest-301-two-lines.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-301-two-lines.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-301-two-lines.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-301-two-lines.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-301-two-lines.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-301-two-lines.musicxml|mid,systemBreaks
+../fxdemo/src/test/resources/musescore/rendertest-302-four-lines.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-302-four-lines.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-302-four-lines.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-302-four-lines.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-302-four-lines.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-302-four-lines.musicxml|mid,systemBreaks
+../fxdemo/src/test/resources/musescore/rendertest-303-four-lines-g-major.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-303-four-lines-g-major.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-303-four-lines-g-major.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-303-four-lines-g-major.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-303-four-lines-g-major.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-303-four-lines-g-major.musicxml|mid,systemBreaks
+../fxdemo/src/test/resources/musescore/rendertest-304-auto-line-breaks.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-304-auto-line-breaks.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-304-auto-line-breaks.mscz|mid,beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-304-auto-line-breaks.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-304-auto-line-breaks.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-304-auto-line-breaks.musicxml|mid,systemBreaks
+../fxdemo/src/test/resources/musescore/rendertest-402-piano-line.mscz|abc,beams notes
+../fxdemo/src/test/resources/musescore/rendertest-402-piano-line.mscz|mid,beams
 ../fxdemo/src/test/resources/musescore/rendertest-402-piano-line.musicxml|abc,beams notes
 ../fxdemo/src/test/resources/musescore/rendertest-402-piano-line.musicxml|ly,beams
+../fxdemo/src/test/resources/musescore/rendertest-403-duet-line.mscz|mid,beams
 ../fxdemo/src/test/resources/musescore/rendertest-403-duet-line.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-403-duet-line.musicxml|mid,partGroups
 ../fxdemo/src/test/resources/musescore/rendertest-404-satb.musicxml|mid,partGroups
+../fxdemo/src/test/resources/musescore/rendertest-405-piano-three-lines.mscz|mid,beams
 ../fxdemo/src/test/resources/musescore/rendertest-405-piano-three-lines.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-405-piano-three-lines.musicxml|mid,systemBreaks
+../fxdemo/src/test/resources/musescore/rendertest-501-piano-voices-and-expression.mscz|abc,beams notes
+../fxdemo/src/test/resources/musescore/rendertest-501-piano-voices-and-expression.mscz|mid,beams directions notes rests ties
 ../fxdemo/src/test/resources/musescore/rendertest-501-piano-voices-and-expression.musicxml|abc,beams notes
 ../fxdemo/src/test/resources/musescore/rendertest-501-piano-voices-and-expression.musicxml|ly,beams directions
 ../fxdemo/src/test/resources/musescore/rendertest-501-piano-voices-and-expression.musicxml|mid,directions notes rests slurs ties
+../fxdemo/src/test/resources/musescore/rendertest-502-piano-titled.mscz|mid,beams creators
 ../fxdemo/src/test/resources/musescore/rendertest-502-piano-titled.musicxml|ly,beams
 ../fxdemo/src/test/resources/musescore/rendertest-502-piano-titled.musicxml|mid,creators systemBreaks
+../fxdemo/src/test/resources/musescore/rendertest-503-repeats-and-voltas.mscz|abc,partNames
+../fxdemo/src/test/resources/musescore/rendertest-503-repeats-and-voltas.mscz|ly,partNames
+../fxdemo/src/test/resources/musescore/rendertest-503-repeats-and-voltas.mscz|mid,barlines beams partNames
+../fxdemo/src/test/resources/musescore/rendertest-503-repeats-and-voltas.mscz|musicxml,partNames
 ../fxdemo/src/test/resources/musescore/rendertest-503-repeats-and-voltas.musicxml|ly,beams endings
 ../fxdemo/src/test/resources/musescore/rendertest-503-repeats-and-voltas.musicxml|mid,barlines endings
+../fxdemo/src/test/resources/musescore/rendertest-504-piano-dense.mscz|abc,beams notes tuplets
+../fxdemo/src/test/resources/musescore/rendertest-504-piano-dense.mscz|ly,tuplets
+../fxdemo/src/test/resources/musescore/rendertest-504-piano-dense.mscz|mid,articulations beams creators directions graceNotes notes tuplets
+../fxdemo/src/test/resources/musescore/rendertest-504-piano-dense.mscz|musicxml,tuplets
 ../fxdemo/src/test/resources/musescore/rendertest-504-piano-dense.musicxml|abc,beams notes
 ../fxdemo/src/test/resources/musescore/rendertest-504-piano-dense.musicxml|ly,beams directions tuplets
 ../fxdemo/src/test/resources/musescore/rendertest-504-piano-dense.musicxml|mid,articulations beams creators directions graceNotes notes slurs systemBreaks
@@ -147,6 +307,15 @@
 ../fxdemo/src/test/resources/regression/rendertest-lilypond-fermata.ly|mid,articulations time
 ../fxdemo/src/test/resources/regression/rendertest-two-bars-per-line.musicxml|ly,beams
 ../fxdemo/src/test/resources/regression/rendertest-two-bars-per-line.musicxml|mid,barlines systemBreaks
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mid|abc,beams notes rests ties tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mid|ly,tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mscz|abc,beams chordSymbols graceNotes notes partNames tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mscz|ly,beams chordSymbols tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mscz|mid,articulations barlines beams chordSymbols creators directions graceNotes measureCount notes rests tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mscz|musicxml,tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mxl|abc,beams chordSymbols directions graceNotes notes partNames tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mxl|ly,chordSymbols tuplets
+../fxdemo/src/test/resources/vik/blues-etude-01-vik.mxl|mid,articulations barlines beams chordSymbols creators directions graceNotes measureCount notes rests systemBreaks tuplets
 ../fxdemo/src/test/resources/xmlsamples/ActorPreludeSample.musicxml|abc,beams clefs directions notes partGroups ties
 ../fxdemo/src/test/resources/xmlsamples/ActorPreludeSample.musicxml|ly,articulations beams clefs directions measureCount notes partGroups rests slurs systemBreaks ties time
 ../fxdemo/src/test/resources/xmlsamples/ActorPreludeSample.musicxml|mid,articulations barlines beams clefs creators directions notes partGroups rests slurs systemBreaks ties

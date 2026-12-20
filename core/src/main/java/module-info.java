@@ -13,6 +13,7 @@ module com.sheetmusic4j.core {
     exports com.sheetmusic4j.core.abc;
     exports com.sheetmusic4j.core.lilypond;
     exports com.sheetmusic4j.core.guitarpro;
+    exports com.sheetmusic4j.core.musescore;
 
     uses com.sheetmusic4j.core.io.ScoreFormat;
     provides com.sheetmusic4j.core.io.ScoreFormat with
@@ -20,5 +21,6 @@ module com.sheetmusic4j.core {
             com.sheetmusic4j.core.midi.MidiFormat,
             com.sheetmusic4j.core.abc.AbcFormat,
             com.sheetmusic4j.core.guitarpro.GuitarProFormat,
-            com.sheetmusic4j.core.lilypond.LilyPondFormat;
+            com.sheetmusic4j.core.lilypond.LilyPondFormat,
+            com.sheetmusic4j.core.musescore.MuseScoreFormat;
 }

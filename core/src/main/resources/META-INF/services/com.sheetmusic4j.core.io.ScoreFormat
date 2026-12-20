@@ -3,3 +3,4 @@ com.sheetmusic4j.core.midi.MidiFormat
 com.sheetmusic4j.core.abc.AbcFormat
 com.sheetmusic4j.core.guitarpro.GuitarProFormat
 com.sheetmusic4j.core.lilypond.LilyPondFormat
+com.sheetmusic4j.core.musescore.MuseScoreFormat
