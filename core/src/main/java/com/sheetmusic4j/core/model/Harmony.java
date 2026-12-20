@@ -1,5 +1,6 @@
 package com.sheetmusic4j.core.model;
 
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -34,12 +35,8 @@ public record Harmony(Root root, HarmonyKind kind, Optional<Bass> bass, Optional
         if (kind == null) {
             kind = HarmonyKind.OTHER;
         }
-        if (bass == null) {
-            bass = Optional.empty();
-        }
-        if (textOverride == null) {
-            textOverride = Optional.empty();
-        }
+        bass = Objects.requireNonNullElse(bass, Optional.empty());
+        textOverride = Objects.requireNonNullElse(textOverride, Optional.empty());
     }
 
     @Override

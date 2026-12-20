@@ -695,7 +695,7 @@ public final class LilyPondWriter implements ScoreWriter {
     /** The clef as a {@code \\clef} argument, quoted when it carries an octave. */
     private static String clefToken(Clef clef) {
         String name = clefName(clef);
-        return switch (clef.octaveChange()) {
+        return switch (clef == null ? 0 : clef.octaveChange()) {
             case -1 -> "\"" + name + "_8\"";
             case 1 -> "\"" + name + "^8\"";
             default -> name;

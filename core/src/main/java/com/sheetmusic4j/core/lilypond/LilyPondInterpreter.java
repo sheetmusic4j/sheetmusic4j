@@ -798,11 +798,7 @@ final class LilyPondInterpreter {
         }
         if (!out.isEmpty()) {
             lastPitches = List.of(out.get(0));
-            if (out.size() > 1) {
-                lastChord = List.copyOf(out);
-            } else {
-                lastChord = List.copyOf(out);
-            }
+            lastChord = List.copyOf(out);
         }
         return out;
     }

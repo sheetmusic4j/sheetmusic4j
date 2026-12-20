@@ -1,6 +1,8 @@
 package com.sheetmusic4j.engraving.staff;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import com.sheetmusic4j.engraving.analysis.MeasureTimeline;
 import com.sheetmusic4j.engraving.layout.LayoutOptions;
@@ -29,6 +31,32 @@ public record RowContext(LayoutOptions options, boolean firstRow, int start, int
                          List<Double> rowWidths, double rowHeader, MeasureTimeline timeline,
                          double pixelsPerQuarter, List<MeasureColumns> columns, double[] contentOffsets,
                          double[] trailingOffsets) {
+
+    // The arrays are compared by content, as the record's other components are.
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof RowContext that
+                && firstRow == that.firstRow && start == that.start && endExclusive == that.endExclusive
+                && Double.compare(rowHeader, that.rowHeader) == 0
+                && Double.compare(pixelsPerQuarter, that.pixelsPerQuarter) == 0
+                && Objects.equals(options, that.options) && Objects.equals(rowWidths, that.rowWidths)
+                && Objects.equals(timeline, that.timeline) && Objects.equals(columns, that.columns)
+                && Arrays.equals(contentOffsets, that.contentOffsets)
+                && Arrays.equals(trailingOffsets, that.trailingOffsets);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * Objects.hash(options, firstRow, start, endExclusive, rowWidths, rowHeader, timeline,
+                pixelsPerQuarter, columns) + 31 * Arrays.hashCode(contentOffsets) + Arrays.hashCode(trailingOffsets);
+    }
+
+    @Override
+    public String toString() {
+        return "RowContext[start=" + start + ", endExclusive=" + endExclusive + ", firstRow=" + firstRow
+                + ", contentOffsets=" + Arrays.toString(contentOffsets)
+                + ", trailingOffsets=" + Arrays.toString(trailingOffsets) + "]";
+    }
 
     /**
      * Onset columns of measure {@code measureIdx}.

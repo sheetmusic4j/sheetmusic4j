@@ -270,8 +270,9 @@ public final class StaffRowEngraver {
                 placeKeySignature(key, currentClef, cursorX + start.keyOffset());
             }
         }
-        if (!Double.isNaN(start.timeOffset())) {
-            placeTimeSignature(partInfo.timeAt(idx), cursorX + start.timeOffset());
+        TimeSignature time = partInfo.timeAt(idx);
+        if (!Double.isNaN(start.timeOffset()) && time != null) {
+            placeTimeSignature(time, cursorX + start.timeOffset());
         }
     }
 

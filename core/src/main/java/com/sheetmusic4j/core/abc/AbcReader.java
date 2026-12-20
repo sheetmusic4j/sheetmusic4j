@@ -1290,7 +1290,7 @@ public final class AbcReader implements ScoreReader {
                     }
                     int count = Math.min(j - i, 20);
                     if (lastWasNote) {
-                        int pow = 1 << count;
+                        long pow = 1L << count;
                         Fraction longer = Fraction.of(2 * pow - 1, pow);
                         Fraction shorter = Fraction.of(1, pow);
                         if (marker == '>') {

@@ -15,9 +15,11 @@ import com.sheetmusic4j.core.model.Direction;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -137,7 +139,11 @@ public final class GuitarProImporter implements ScoreReader {
         Path temp = null;
         try {
             // ZipFile needs a seekable file, so spool the stream to a temp file.
-            temp = Files.createTempFile("sheetmusic4j-guitarpro-", ".gp");
+            // Readable and writable by the owner only, whatever the platform's default for the temp directory.
+            temp = FileSystems.getDefault().supportedFileAttributeViews().contains("posix")
+                    ? Files.createTempFile("sheetmusic4j-guitarpro-", ".gp",
+                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                    : Files.createTempFile("sheetmusic4j-guitarpro-", ".gp");
             Files.copy(in, temp, StandardCopyOption.REPLACE_EXISTING);
             return fromGpif(parseXml(extractGpif(temp)));
         } catch (IOException e) {

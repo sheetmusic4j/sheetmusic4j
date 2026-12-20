@@ -14,6 +14,7 @@ import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -119,12 +120,11 @@ public final class ScorePainter {
      * constant when the layout carries no staves (e.g. an empty score).
      */
     private static double referenceLineGap(LayoutResult layout) {
-        for (SystemLayout system : layout.systems()) {
-            for (StaffLayout staff : system.staves()) {
-                return staff.lineGap();
-            }
-        }
-        return 10.0;
+        return layout.systems().stream()
+                .flatMap(system -> system.staves().stream())
+                .map(StaffLayout::lineGap)
+                .findFirst()
+                .orElse(10.0);
     }
 
     /**
@@ -381,7 +381,7 @@ public final class ScorePainter {
             return null;
         }
         Optional<RenderColor> c = noteColorProvider.apply(element);
-        return c == null ? null : c.orElse(null);
+        return Objects.requireNonNullElse(c, Optional.<RenderColor>empty()).orElse(null);
     }
 
     /**
@@ -393,7 +393,7 @@ public final class ScorePainter {
             return null;
         }
         Optional<RenderColor> c = noteBackgroundProvider.apply(element);
-        return c == null ? null : c.orElse(null);
+        return Objects.requireNonNullElse(c, Optional.<RenderColor>empty()).orElse(null);
     }
 
     /**
@@ -405,7 +405,7 @@ public final class ScorePainter {
             return null;
         }
         Optional<Accidental> a = noteAccidentalProvider.apply(element);
-        return a == null ? null : a.orElse(null);
+        return Objects.requireNonNullElse(a, Optional.<Accidental>empty()).orElse(null);
     }
 
     /**
