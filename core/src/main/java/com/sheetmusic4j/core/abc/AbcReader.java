@@ -606,6 +606,7 @@ public final class AbcReader implements ScoreReader {
 
         // Whether the last music line ended with a continuation backslash.
         private boolean lineContinued;
+        private boolean lineBreakPending;
 
         // Post-tune W: text lines collected while parsing the body.
         private final List<String> postTuneText = new ArrayList<>();
@@ -687,6 +688,8 @@ public final class AbcReader implements ScoreReader {
             boolean leadingDecorative = currentMeasure.elements.isEmpty()
                     && lineMeasures.isEmpty() && !firstMeasureFlushed;
             if (!leadingDecorative && (!currentMeasure.elements.isEmpty() || currentMeasure.attributes != null)) {
+                currentMeasure.preferSystemBreak |= lineBreakPending;
+                lineBreakPending = false;
                 lineMeasures.add(currentMeasure);
                 measureNumber++;
             }
@@ -972,8 +975,9 @@ public final class AbcReader implements ScoreReader {
             // consumed via applyLyrics.
             commitLine();
             // A line of music is a line of the score, unless the previous one ended in a backslash.
+            // The flag waits for the first measure with content: a line may open with a bar line.
             if (firstMeasureFlushed && !lineContinued && currentMeasure != null && currentMeasure.elements.isEmpty()) {
-                currentMeasure.preferSystemBreak = true;
+                lineBreakPending = true;
             }
             // Drop a trailing line-continuation backslash if present.
             String work = line;

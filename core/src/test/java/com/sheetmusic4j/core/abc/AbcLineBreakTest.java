@@ -26,6 +26,13 @@ class AbcLineBreakTest {
     }
 
     @Test
+    void aLineOpeningWithABarLineStillStartsASystem() {
+        String tune = "X:1\nK:C\nCDEF | GABc :|\n|: cBAG | FEDC :|\n";
+        assertEquals(List.of(3), breaks(new AbcReader().read(
+                new ByteArrayInputStream(tune.getBytes(StandardCharsets.UTF_8)))));
+    }
+
+    @Test
     void lineBreaksAreKeptAndSurviveMusicXml() {
         Score score = new AbcReader().read(new ByteArrayInputStream(TUNE.getBytes(StandardCharsets.UTF_8)));
         assertEquals(List.of(3, 5), breaks(score));

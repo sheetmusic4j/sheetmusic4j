@@ -3,8 +3,8 @@ abcsamples/accents.abc|awt,0.472,0.664
 abcsamples/accents.abc|javafx,0.477,0.669
 abcsamples/accidentals.abc|awt,0.472,0.754
 abcsamples/accidentals.abc|javafx,0.481,0.760
-abcsamples/bar-lines.abc|awt,0.421,0.839
-abcsamples/bar-lines.abc|javafx,0.398,0.831
+abcsamples/bar-lines.abc|awt,0.572,0.875
+abcsamples/bar-lines.abc|javafx,0.545,0.866
 abcsamples/beams.abc|awt,0.481,0.672
 abcsamples/beams.abc|javafx,0.487,0.676
 abcsamples/broken-rhythm-markers.abc|awt,0.324,0.631
@@ -37,8 +37,8 @@ abcsamples/old-sir-simon-the-king-commented.abc|awt,0.263,0.558
 abcsamples/old-sir-simon-the-king-commented.abc|javafx,0.267,0.561
 abcsamples/paddy-oraffertys-jig.abc|awt,0.543,0.839
 abcsamples/paddy-oraffertys-jig.abc|javafx,0.535,0.837
-abcsamples/speed-the-plough.abc|awt,0.305,0.666
-abcsamples/speed-the-plough.abc|javafx,0.306,0.666
+abcsamples/speed-the-plough.abc|awt,0.421,0.797
+abcsamples/speed-the-plough.abc|javafx,0.409,0.792
 abcsamples/ties-and-slurs.abc|awt,0.370,0.700
 abcsamples/ties-and-slurs.abc|javafx,0.371,0.711
 abcsamples/tuplets.abc|awt,0.335,0.698
