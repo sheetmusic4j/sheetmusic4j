@@ -604,6 +604,9 @@ public final class AbcReader implements ScoreReader {
         // Within-measure explicit accidentals; keyed by pitch-letter+octave.
         private final Map<String, Integer> measureAccidentals = new HashMap<>();
 
+        // Whether the last music line ended with a continuation backslash.
+        private boolean lineContinued;
+
         // Post-tune W: text lines collected while parsing the body.
         private final List<String> postTuneText = new ArrayList<>();
 
@@ -711,6 +714,7 @@ public final class AbcReader implements ScoreReader {
                     b.sectionTitle(pm.sectionTitle);
                 }
                 b.forceSystemBreak(pm.forceSystemBreak);
+                b.preferSystemBreak(pm.preferSystemBreak);
                 part.addMeasure(b.build());
                 firstMeasureFlushed = true;
             }
@@ -757,6 +761,7 @@ public final class AbcReader implements ScoreReader {
             String ending;
             String sectionTitle;
             boolean forceSystemBreak;
+            boolean preferSystemBreak;
 
             PendingMeasure(int number) {
                 this.number = number;
@@ -966,9 +971,14 @@ public final class AbcReader implements ScoreReader {
             // clearing anchors) means any pending w: line has already been
             // consumed via applyLyrics.
             commitLine();
+            // A line of music is a line of the score, unless the previous one ended in a backslash.
+            if (firstMeasureFlushed && !lineContinued && currentMeasure != null && currentMeasure.elements.isEmpty()) {
+                currentMeasure.preferSystemBreak = true;
+            }
             // Drop a trailing line-continuation backslash if present.
             String work = line;
-            if (work.endsWith("\\")) {
+            lineContinued = work.endsWith("\\");
+            if (lineContinued) {
                 work = work.substring(0, work.length() - 1);
             }
             // Reset the lyric anchor list at the start of each music line so

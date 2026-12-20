@@ -215,6 +215,10 @@ public final class MusicXmlWriter implements ScoreWriter {
      */
     private void writeMeasure(IndentingWriter w, Measure measure, int divisions) throws XMLStreamException {
         w.start("measure", "number", Integer.toString(measure.number()));
+        if (measure.forceSystemBreak() || measure.preferSystemBreak()) {
+            w.start("print", "new-system", "yes");
+            w.end("print");
+        }
         measure.attributes().ifPresent(a -> writeAttributes(w, a));
         MeasureTiming timing = MeasureTiming.of(measure);
         Fraction position = Fraction.ZERO;

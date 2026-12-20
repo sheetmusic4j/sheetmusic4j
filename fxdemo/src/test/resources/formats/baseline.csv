@@ -43,7 +43,7 @@ abc/rendertest-405-piano-three-lines.abc,0.324,0.771,true
 abc/rendertest-501-piano-voices-and-expression.abc,0.284,0.533,true
 abc/rendertest-502-piano-titled.abc,0.279,0.667,true
 abc/rendertest-503-repeats-and-voltas.abc,0.380,0.584,true
-abc/rendertest-504-piano-dense.abc,0.130,0.294,true
+abc/rendertest-504-piano-dense.abc,0.201,0.382,true
 guitarpro/rendertest-101-one-whole-note.gp,0.985,0.998,true
 guitarpro/rendertest-102-four-quarters.gp,0.903,0.987,true
 guitarpro/rendertest-103-half-notes.gp,0.948,0.993,true

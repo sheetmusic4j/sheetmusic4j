@@ -29,3 +29,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `22-wedge-articulations` | MusicXML, ABC, LilyPond | Staccatissimo and marcato marks are drawn as their own wedges instead of being lost or shown as staccato and accent. |
 | `23-hidden-part-names` | MusicXML | Part names that the file marks as not printed are no longer drawn. |
 | `24-document-breaks` | MusicXML, LilyPond | The systems laid out in the file are kept when their measures fit with a little squeezing, instead of being dropped as soon as one row is too wide. |
+| `25-abc-line-breaks` | ABC | Each line of the tune is a line of the score, as ABC intends; MusicXML export keeps these breaks. |
