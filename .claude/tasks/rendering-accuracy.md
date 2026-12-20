@@ -36,14 +36,14 @@ A floor may be lowered only when a correct fix moves a score down; say why in th
 ## Next steps (in this order)
 
 Done: system breaks, bar lines/repeats/voltas, measure start spacing, fermata/tenuto, hairpin length,
-staff and system spacing. See `status-report.md` for commits and scores.
+staff and system spacing, note spacing (partly), beam slant. See `status-report.md` for commits and scores.
 
 - [ ] **1. Extra height per system.** Dynamics and hairpins reserve room that MuseScore does not, which
       pushes later systems down (501, 504, the weakest fixtures). Reserve only what the content needs.
 - [ ] **2. Note spacing within a measure** (201-216, 301-304).
 - [ ] **3. Row breaking.** Our natural measure width is larger than MuseScore's, so we wrap earlier and then
       ignore the file's breaks on dense pages (503, 504). Follows from step 2.
-- [ ] **4. Beams** are horizontal where MuseScore slants them; stem lengths follow (104, 105, 204).
+- [x] **4. Beams** slant with their notes; beamed stems may be shorter.
 - [ ] **5. Line widths and fonts.** Staff lines, stems, bar lines: take the values from MuseScore's
       `<line-width>` defaults in any fixture `.musicxml`. Titles, part names and lyrics use a sans font;
       MuseScore uses a serif (Edwin).

@@ -2,59 +2,59 @@
 
 ## Summary
 
-- The 95% target is **not reached overall**. 4 of 45 test scores are at or above 95% on both measures.
-- Mean similarity to MuseScore went from 43% to 68% on notes and signs, and from 75% to 88% including
-  staff lines. ("Before" is the untouched renderer on the same fixtures.)
-- `mvn -o verify` passed at `51b2e93` on macOS. See the CI note under Pending.
+- The 95% target is **not reached overall**. MusicXML notes and signs went from 43% (before any work) to
+  69%, and the full image from 75% to 88%.
+- Every other format now has its own test files, compared with MuseScore on both the AWT and JavaFX
+  renderers (`FormatComparisonTest`; the JavaFX half is skipped where no toolkit starts, as on CI).
 
-| Group | Scores | Notes and signs (mean) | Full image (mean) |
-|---|---|---|---|
-| 1xx one measure | 16 | 88% | 96% |
-| 2xx one line | 16 | 67% | 90% |
-| 3xx several lines | 4 | 52% | 87% |
-| 4xx several staves | 5 | 55% | 85% |
-| 5xx complex pages | 4 | 27% | 52% |
+| Format | Files | Same notes as MusicXML | Notes and signs (mean) | Full image (mean) | At 95% on both |
+|---|---|---|---|---|---|
+| MusicXML | 45 | reference | 69% | 88% | 4 |
+| ABC | 45 | 45 | 70% | 89% | 1 |
+| LilyPond | 45 | 45 | 69% | 89% | 1 |
+| MIDI | 42 | 41 | 70% | 91% | 1 |
+| Guitar Pro | 42 | 42 | 71% | 90% | 1 |
 
-## Done
+## Done in the second session
 
-| Commit | Change | Formats | Images |
-|---|---|---|---|
-| `1456c73` | MuseScore comparison test and 45 `rendertest-*` fixtures | test only | - |
-| `46806d1` | Bar lines, repeats, volta endings read | MusicXML | 01 |
-| `039019c` | File's system breaks followed when they fit | MusicXML | 02 |
-| `cfd7805` | No bar line left of a single staff | all | 03 |
-| `863c8f0` | Repeats, endings, double and final bar lines | Guitar Pro | 04 |
-| `aab69cd` | Final bar line | MIDI | 05 |
-| `b930f74` | Fermata and tenuto | MusicXML, ABC, LilyPond | 06-08 |
-| `1c361c9` | Hairpins ending at a bar line, hairpin height | all with hairpins | 09 |
-| `6c638b3` | Volta brackets no longer overlap the title | all with endings | 10 |
-| `0f01e5d` | Spacing of clef, key, time signature and first note | all | 11 |
-| `f63f723` | Staff and system spacing | all | 12 |
-| `2c32cf7` | Dynamics and hairpins | ABC | 13 |
+| Commit subject | Formats | Images |
+|---|---|---|
+| Compare ABC, LilyPond, MIDI and Guitar Pro files with MuseScore | test only | - |
+| Apply the length written after an ABC chord | ABC | 14 |
+| Use the clef named in an ABC key field | ABC | 15 |
+| Read ABC tunes with several voices | ABC | 16 |
+| Write proper notation when importing MIDI | MIDI | 17, 18 |
+| Import Guitar Pro ties | Guitar Pro | 19 |
+| Space notes within a measure more like MuseScore | all | 20 |
+| Slant beams like MuseScore | all | 21 |
 
-The images and their release-note sentences are in `docs/release-images/`; each has its own commit.
+The first session's changes are images 01-13. Release-note sentences are in `docs/release-images/README.md`.
 
 ## Behaviour changes to check
 
-- Default `staffSpacing` is 65 (was 60) and systems stand a further two staff spaces apart, so default
-  pages are a little taller.
-- A single staff no longer has a left bar line (`SystemBarlineTest` updated).
-- MusicXML line breaks are now followed, but only when every line fits the width.
-- `Articulation` gained `TENUTO` and `FERMATA`: code with an exhaustive `switch` over it must handle them.
-- Some comparison floors went down after a change; the commit message says which and why.
+- MIDI import is largely new: chords, voices, ties, beams, grand staves, key/time/tempo and names. Parts are
+  no longer named "Part 1" when a track has no name.
+- ABC: `V:` voices now play together instead of one after another.
+- `RenderSurface` has a new default method `fillQuad`; custom surfaces draw flat beams until they override it.
+- Note spacing and beams change the layout of nearly every score.
+- From the first session: default `staffSpacing` 65, no left bar line on a single staff, MusicXML line breaks
+  followed when they fit, `Articulation` gained `TENUTO` and `FERMATA`.
 
 ## Pending
 
-- **Push**: this session did not push. The other session (sheetmusic-d9) pushes and watches CI;
-  `origin/main` was at `3b473fa` when this was written, so later commits still need pushing.
-- **CI**: the comparison floors were recorded on macOS. Linux text fonts differ, so titled or lyric fixtures
-  may fail there.
+- Part names: MuseScore shows the name on the first line only and does not indent later lines; we repeat and
+  indent every line. This is a large part of the difference on multi-staff scores.
+- MIDI cannot state a pickup bar (the one remaining note difference).
+- Guitar Pro files here are generated; dynamics, slurs and fermatas are still not imported, and real Guitar
+  Pro exports were not compared.
+- ABC and LilyPond are compared with MuseScore's picture of the same music; no ABC or LilyPond renderer was
+  used.
 
 ## Next steps
 
-See `rendering-accuracy.md`. First: the extra height reserved per system, then note spacing, then beams.
+Part names per line, then `rendering-accuracy.md`: extra height per system, then line widths and fonts.
 
 ## Spend
 
-Estimated, not measured (this session cannot read its cost): under $60 of the $200 budget, a deliberately
-high figure. No subagents were used.
+Neither session can read its cost. The first estimated under $60; the second is estimated at well under $100
+more. Check the account's usage page against the $200 budget.
