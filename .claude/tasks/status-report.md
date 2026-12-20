@@ -3,13 +3,13 @@
 ## Summary
 
 - The 95% target is **not reached overall**. MusicXML notes and signs went from 43% (before any work) to
-  69%, and the full image from 75% to 88%.
+  71%, and the full image from 75% to 89%.
 - Every other format now has its own test files, compared with MuseScore on both the AWT and JavaFX
   renderers (`FormatComparisonTest`; the JavaFX half is skipped where no toolkit starts, as on CI).
 
 | Format | Files | Same notes as MusicXML | Notes and signs (mean) | Full image (mean) | At 95% on both |
 |---|---|---|---|---|---|
-| MusicXML | 45 | reference | 69% | 88% | 4 |
+| MusicXML | 45 | reference | 71% | 89% | 5 |
 | ABC | 45 | 45 | 70% | 89% | 1 |
 | LilyPond | 45 | 45 | 69% | 89% | 1 |
 | MIDI | 42 | 41 | 70% | 91% | 1 |
