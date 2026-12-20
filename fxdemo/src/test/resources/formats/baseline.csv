@@ -9,8 +9,8 @@ abc/rendertest-107-accidentals.abc,0.720,0.952,true
 abc/rendertest-108-ledger-lines.abc,0.946,0.992,true
 abc/rendertest-109-chords.abc,0.894,0.980,true
 abc/rendertest-110-dotted.abc,0.840,0.973,true
-abc/rendertest-111-bass-clef.abc,0.438,0.890,true
-abc/rendertest-112-alto-clef.abc,0.692,0.942,true
+abc/rendertest-111-bass-clef.abc,0.932,0.992,true
+abc/rendertest-112-alto-clef.abc,0.923,0.989,true
 abc/rendertest-113-d-major-3-4.abc,0.846,0.973,true
 abc/rendertest-114-eb-major-6-8.abc,0.777,0.824,true
 abc/rendertest-115-seconds-in-chords.abc,0.809,0.967,true
@@ -29,7 +29,7 @@ abc/rendertest-211-two-voices.abc,0.273,0.585,false
 abc/rendertest-212-lyrics.abc,0.634,0.840,true
 abc/rendertest-213-pickup-3-4.abc,0.608,0.922,true
 abc/rendertest-214-grace-notes.abc,0.773,0.943,true
-abc/rendertest-215-bass-line.abc,0.254,0.779,true
+abc/rendertest-215-bass-line.abc,0.571,0.895,true
 abc/rendertest-216-whole-rests.abc,0.677,0.917,true
 abc/rendertest-301-two-lines.abc,0.553,0.882,true
 abc/rendertest-302-four-lines.abc,0.505,0.873,true

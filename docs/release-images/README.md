@@ -19,3 +19,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `12-system-spacing` | All formats | Lines of music are spaced like standard engraving, with more air between systems. |
 | `13-abc-dynamics` | ABC | Dynamics (`!p!`, `!f!`, ...) and hairpins are now read and drawn. |
 | `14-abc-chord-lengths` | ABC | A length written after a chord, such as `[CEG]4`, is now applied to its notes. |
+| `15-abc-clef` | ABC | The clef named on the `K:` line (bass, alto, tenor) is now used. |

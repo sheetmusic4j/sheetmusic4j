@@ -309,7 +309,10 @@ public final class AbcReader implements ScoreReader {
             case 'M' -> header.timeSignature = parseMeter(value);
             case 'L' -> header.unitLength = parseUnitLength(value);
             case 'Q' -> header.tempo = parseTempo(value);
-            case 'K' -> header.key = AbcKey.parse(value);
+            case 'K' -> {
+                header.key = AbcKey.parse(value);
+                header.clef = AbcClef.parse(value).orElse(header.clef);
+            }
             default -> {
                 // Ignore other headers (P, N, R, O, A, Z, S, B, D, F, G, H,
                 // I, U, V, ...) for MVP.
@@ -500,6 +503,7 @@ public final class AbcReader implements ScoreReader {
         Fraction unitLength;
         DirectionType.Metronome tempo;
         KeySignature key;
+        Clef clef = Clef.treble();
     }
 
     /**
@@ -527,6 +531,7 @@ public final class AbcReader implements ScoreReader {
         private final Part.Builder part;
         private Fraction unitLength;
         private KeySignature key;
+        private final Clef clef;
         private TimeSignature timeSignature;
         private DirectionType.Metronome pendingTempo;
         private boolean firstMeasureFlushed;
@@ -609,6 +614,7 @@ public final class AbcReader implements ScoreReader {
                     ? header.timeSignature
                     : new TimeSignature(4, 4);
             this.pendingTempo = header.tempo;
+            this.clef = header.clef;
             startMeasure();
         }
 
@@ -645,7 +651,7 @@ public final class AbcReader implements ScoreReader {
                         .divisions(DIVISIONS)
                         .keySignature(key)
                         .timeSignature(timeSignature)
-                        .clef(Clef.treble())
+                        .clef(clef)
                         .build();
                 if (pendingTempo != null) {
                     currentMeasure.elements.add(new Direction(pendingTempo,
@@ -771,7 +777,7 @@ public final class AbcReader implements ScoreReader {
                     .divisions(DIVISIONS)
                     .keySignature(key)
                     .timeSignature(timeSignature)
-                    .clef(Clef.treble())
+                    .clef(clef)
                     .build();
             currentMeasure.forceSystemBreak = true;
         }
