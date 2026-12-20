@@ -9,9 +9,11 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -361,13 +363,25 @@ public final class GuitarProImporter implements ScoreReader {
         int beamLevels = beamLevels(rhythm);
 
         List<Pitch> pitches = new ArrayList<>();
+        Set<Pitch> tieStarts = new HashSet<>();
+        Set<Pitch> tieStops = new HashSet<>();
         for (int noteId : intList(textOf(firstChild(beat, "Notes")))) {
-            Integer midi = midiOf(notesById.get(noteId), staff);
+            Element note = notesById.get(noteId);
+            Integer midi = midiOf(note, staff);
             if (midi != null) {
-                pitches.add(Pitch.fromMidiNumber(clampMidi(midi), key));
+                Pitch pitch = Pitch.fromMidiNumber(clampMidi(midi), key);
+                pitches.add(pitch);
+                // <Tie origin="true" destination="false"/>: origin starts a tie, destination ends one.
+                Element tie = firstChild(note, "Tie");
+                if (tie != null && "true".equals(tie.getAttribute("origin"))) {
+                    tieStarts.add(pitch);
+                }
+                if (tie != null && "true".equals(tie.getAttribute("destination"))) {
+                    tieStops.add(pitch);
+                }
             }
         }
-        return new BeatItem(pitches, duration, staffNumber, beamLevels);
+        return new BeatItem(pitches, duration, staffNumber, beamLevels, tieStarts, tieStops);
     }
 
     /** Build the model element for a resolved beat, attaching any beams. */
@@ -390,7 +404,9 @@ public final class GuitarProImporter implements ScoreReader {
                 .pitch(pitch)
                 .duration(item.duration)
                 .staff(item.staffNumber)
-                .voice(voice);
+                .voice(voice)
+                .tieStart(item.tieStarts.contains(pitch))
+                .tieStop(item.tieStops.contains(pitch));
         for (Beam beam : item.beams) {
             note.addBeam(beam);
         }
@@ -833,7 +849,13 @@ public final class GuitarProImporter implements ScoreReader {
         private final int beamLevels;
         private final List<Beam> beams = new ArrayList<>();
 
-        BeatItem(List<Pitch> pitches, Duration duration, int staffNumber, int beamLevels) {
+        private final Set<Pitch> tieStarts;
+        private final Set<Pitch> tieStops;
+
+        BeatItem(List<Pitch> pitches, Duration duration, int staffNumber, int beamLevels,
+                 Set<Pitch> tieStarts, Set<Pitch> tieStops) {
+            this.tieStarts = tieStarts;
+            this.tieStops = tieStops;
             this.pitches = pitches;
             this.duration = duration;
             this.staffNumber = staffNumber;

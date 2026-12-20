@@ -65,7 +65,7 @@ guitarpro/rendertest-202-mixed-rhythm-line.gp,0.681,0.923,true
 guitarpro/rendertest-203-sixteenth-line.gp,0.608,0.868,true
 guitarpro/rendertest-204-accidentals-line.gp,0.746,0.943,true
 guitarpro/rendertest-205-key-signature-line.gp,0.655,0.901,true
-guitarpro/rendertest-206-ties-and-slurs.gp,0.653,0.890,false
+guitarpro/rendertest-206-ties-and-slurs.gp,0.671,0.900,true
 guitarpro/rendertest-207-articulations.gp,0.696,0.902,true
 guitarpro/rendertest-208-dynamics-hairpins.gp,0.582,0.832,true
 guitarpro/rendertest-209-triplets.gp,0.604,0.870,true
@@ -83,7 +83,7 @@ guitarpro/rendertest-402-piano-line.gp,0.586,0.863,true
 guitarpro/rendertest-403-duet-line.gp,0.539,0.852,true
 guitarpro/rendertest-404-satb.gp,0.525,0.842,true
 guitarpro/rendertest-405-piano-three-lines.gp,0.323,0.769,true
-guitarpro/rendertest-501-piano-voices-and-expression.gp,0.285,0.533,false
+guitarpro/rendertest-501-piano-voices-and-expression.gp,0.281,0.525,true
 guitarpro/rendertest-502-piano-titled.gp,0.281,0.666,true
 guitarpro/rendertest-503-repeats-and-voltas.gp,0.384,0.584,true
 lilypond/rendertest-101-one-whole-note.ly,0.985,0.998,true

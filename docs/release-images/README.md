@@ -23,3 +23,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `16-abc-voices` | ABC | Several `V:` voices now play together, on a grand staff or shared staff as `%%score` says, instead of following each other. |
 | `17-midi-notation` | MIDI | Chords, voices, ties, beams and triplets are now written; tracks of one instrument form a grand staff with a bass clef. |
 | `18-midi-key-time` | MIDI | Key and time signatures, tempo, title and track names are read from the file. |
+| `19-guitarpro-ties` | Guitar Pro | Tied notes are now read and drawn. |
