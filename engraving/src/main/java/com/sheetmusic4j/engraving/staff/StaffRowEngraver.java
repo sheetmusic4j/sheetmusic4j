@@ -198,12 +198,17 @@ public final class StaffRowEngraver {
                 if (staffIdx == 0) {
                     // A hairpin that stops after the last note runs to the
                     // end of the measure, not back to that note.
-                    boolean closesAtMeasureEnd = direction.type() instanceof DirectionType.Wedge wedge
+                    // So do words that follow the last note, such as "Fine".
+                    boolean atEnd = measureDurQ > 0 && timed.onset().toDouble() >= measureDurQ - 1e-9;
+                    boolean closesAtMeasureEnd = atEnd && (direction.type() instanceof DirectionType.Wedge wedge
                             && wedge.type() == DirectionType.WedgeType.STOP
-                            && timed.onset().toDouble() >= measureDurQ - 1e-9;
+                            || direction.type() instanceof DirectionType.Words);
                     annotations.placeDirection(direction,
                             closesAtMeasureEnd ? cursorX + measureWidth - row.trailingOffset(idx) : elementX,
-                            measureTopY);
+                            measureTopY, closesAtMeasureEnd,
+                            // Words at the end of the bar are clear of the chord symbols at its notes.
+                            !closesAtMeasureEnd && options.isVisible(MarkingCategory.CHORD_SYMBOL)
+                                    && elements.stream().anyMatch(t -> t.element() instanceof Harmony));
                 }
             } else if (element instanceof Harmony harmony) {
                 if (staffIdx == 0) {

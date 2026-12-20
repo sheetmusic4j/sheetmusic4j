@@ -37,6 +37,7 @@ import com.sheetmusic4j.core.model.Note;
 import com.sheetmusic4j.core.model.NoteType;
 import com.sheetmusic4j.core.model.Part;
 import com.sheetmusic4j.core.model.Pitch;
+import com.sheetmusic4j.core.model.Placement;
 import com.sheetmusic4j.core.model.Rest;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.core.model.Slur;
@@ -1207,13 +1208,17 @@ public final class AbcReader implements ScoreReader {
                 }
                 if (c == '"') {
                     // Guitar chord symbol (e.g. "Gm7") or a positioned
-                    // annotation string (e.g. "^fine", free text) - only the
-                    // former renders; annotations are otherwise dropped.
+                    // annotation string (e.g. "^fine", free text).
                     int close = work.indexOf('"', i + 1);
                     String content = close < 0 ? work.substring(i + 1) : work.substring(i + 1, close);
                     Harmony harmony = parseChordSymbol(content);
                     if (harmony != null) {
                         pendingElements.add(harmony);
+                    } else if (content.length() > 1 && "^_<>@".indexOf(content.charAt(0)) >= 0) {
+                        // '_' places the words below the staff; we have no left or right of a note.
+                        pendingElements.add(new Direction(
+                                new DirectionType.Words(content.substring(1), false, false),
+                                content.charAt(0) == '_' ? Placement.BELOW : Placement.ABOVE));
                     }
                     i = close < 0 ? n : close + 1;
                     continue;

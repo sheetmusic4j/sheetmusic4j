@@ -109,7 +109,8 @@ public final class AnnotationLayout {
      * @param measureTopY highest point any stem/beam reaches in this measure
      *                    (see {@link StemPlan#topY})
      */
-    public void placeDirection(Direction direction, double x, double measureTopY) {
+    public void placeDirection(Direction direction, double x, double measureTopY, boolean endsMeasure,
+                               boolean chordSymbols) {
         if (!options.isVisible(ScoreAnalysis.categoryOf(direction.type()))) {
             return;
         }
@@ -130,8 +131,12 @@ public final class AnnotationLayout {
             double y = side == Placement.BELOW
                     ? staffY + options.staffHeight() + gap * DIRECTION_OFFSET_GAPS + fontSize
                     : Math.min(staffY - gap * DIRECTION_OFFSET_GAPS, aboveFloor);
+            // Words go over the chord symbols of their bar, which take the row next to the staff.
+            if (side != Placement.BELOW && chordSymbols) {
+                y = Math.min(y, staffY - gap * (HARMONY_OFFSET_GAPS + HARMONY_FONT_SIZE_GAPS + 0.3));
+            }
             texts.add(new TextPlacement(words.text(), x, y, fontSize,
-                    TextPlacement.Align.LEFT, MarkingCategory.DIRECTION));
+                    endsMeasure ? TextPlacement.Align.RIGHT : TextPlacement.Align.LEFT, MarkingCategory.DIRECTION));
         } else if (type instanceof DirectionType.Metronome metronome) {
             double fontSize = gap * DIRECTION_FONT_SIZE_GAPS;
             double y = side == Placement.BELOW

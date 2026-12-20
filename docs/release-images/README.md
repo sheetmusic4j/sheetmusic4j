@@ -41,3 +41,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `34-grace-notes` | All | Grace-note runs have a nearly level double beam, single ones a flag, and the slur runs below |
 | `35-guitarpro-chords` | Guitar Pro | Chord names are imported and printed above the staff |
 | `36-guitarpro-tablature` | Guitar Pro | Guitars and basses get a tablature staff with the fret of every note |
+| `37-abc-annotations` | ABC | Text annotations such as Fine are shown, above any chord symbol |

@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 import com.sheetmusic4j.core.model.Attributes;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Direction;
+import com.sheetmusic4j.core.model.DirectionType;
 import com.sheetmusic4j.core.model.Harmony;
 import com.sheetmusic4j.core.model.KeySignature;
 import com.sheetmusic4j.core.model.Lyric;
@@ -225,7 +226,9 @@ public final class PartInfo {
                         && visible.test(ScoreAnalysis.categoryOf(direction.type()))) {
                     Placement resolved = ScoreAnalysis.resolvedPlacement(direction);
                     if (resolved == Placement.ABOVE) {
-                        aboveMask[idx] = true;
+                        // Words ending a bar with chord symbols share their row and need no room of their own.
+                        aboveMask[idx] |= !(closesBarWithChords(measure, element, visible)
+                                && direction.type() instanceof DirectionType.Words);
                     } else if (resolved == Placement.BELOW) {
                         belowAny = true;
                     }
@@ -238,6 +241,16 @@ public final class PartInfo {
                 visible.test(MarkingCategory.TABLATURE) ? part.tabStrings() : 0, clefs, keys, times,
                 visible.test(MarkingCategory.LYRIC) ? countLyricVerses(part) : 0,
                 aboveMask, belowAny, harmonyMask, timings);
+    }
+
+    /** Whether the element follows the last note of a bar that has chord symbols. */
+    private static boolean closesBarWithChords(Measure measure, MusicElement element,
+                                               Predicate<MarkingCategory> visible) {
+        List<MusicElement> elements = measure.elements();
+        boolean followsAll = elements.subList(elements.indexOf(element) + 1, elements.size()).stream()
+                .noneMatch(MeasureTiming::isTimed);
+        return followsAll && visible.test(MarkingCategory.CHORD_SYMBOL)
+                && elements.stream().anyMatch(Harmony.class::isInstance);
     }
 
     /** The highest verse number with non-empty text on any note, or {@code 0} without lyrics. */

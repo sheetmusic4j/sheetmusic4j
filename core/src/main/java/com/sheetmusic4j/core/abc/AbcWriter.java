@@ -1,5 +1,11 @@
 package com.sheetmusic4j.core.abc;
 
+import com.sheetmusic4j.core.model.Placement;
+import com.sheetmusic4j.core.model.PartGroup;
+import com.sheetmusic4j.core.model.GroupSymbol;
+import java.util.TreeSet;
+import java.util.TreeMap;
+import java.util.Comparator;
 import com.sheetmusic4j.core.model.Lyric;
 import com.sheetmusic4j.core.model.Syllabic;
 import com.sheetmusic4j.core.model.Harmony;
@@ -49,11 +55,8 @@ import com.sheetmusic4j.core.model.Tuplet;
  * subset understood by {@link AbcReader} so that a read/write/read
  * round-trip is structurally stable.
  *
- * <p>One tune ({@code X:N}) is emitted per {@link Part}. ABC voices
- * ({@code V:}) are not written: each tune carries only the part's primary
- * voice - the staff and voice of its first note or rest - so a multi-voice
- * or grand-staff part keeps correct rhythm instead of having its voices
- * strung one after another. The unit note length
+ * <p>A score is one tune. Several parts, staves or voices become ABC voices
+ * ({@code V:}) arranged by {@code %%score}. The unit note length
  * is fixed at {@code L:1/8}, which is the ABC convention for most tune types
  * and is compatible with all common note values through {@code Duration}
  * arithmetic.
@@ -87,22 +90,36 @@ public final class AbcWriter implements ScoreWriter {
         List<Part> parts = score.parts();
         String composer = firstCreator(score, "composer");
         String title = score.workTitle().or(score::movementTitle).orElse(null);
-        int tuneIndex = 1;
-        for (Part part : parts) {
-            writeTune(w, tuneIndex, part, title, composer);
-            if (tuneIndex < parts.size()) {
-                w.write("\n");
-            }
-            tuneIndex++;
-        }
-        if (parts.isEmpty()) {
+        if (parts.size() > 1 || parts.size() == 1 && voices(parts.get(0)).size() > 1) {
+            writeVoicedTune(w, score, title, composer);
+        } else if (parts.size() == 1) {
+            writeTune(w, parts.get(0), title, composer);
+        } else {
             // Emit an empty stub tune so the file is still valid ABC.
             w.write("X:1\n");
             if (title != null) {
-                w.write("T:" + title + "\n");
+                w.write("T:" + sanitize(title) + "\n");
             }
             w.write("M:4/4\nL:1/8\nK:C\n");
         }
+    }
+
+    /** The (staff, voice) timelines of a part in order; at least one for every staff it uses. */
+    private static List<MeasureTiming.VoiceKey> voices(Part part) {
+        TreeSet<MeasureTiming.VoiceKey> keys = new TreeSet<>(
+                Comparator.comparingInt(MeasureTiming.VoiceKey::staff)
+                        .thenComparingInt(MeasureTiming.VoiceKey::voice));
+        for (Measure measure : part.measures()) {
+            for (MusicElement element : measure.elements()) {
+                if (MeasureTiming.isTimed(element)) {
+                    keys.add(MeasureTiming.voiceKey(element));
+                }
+            }
+        }
+        if (keys.isEmpty()) {
+            keys.add(new MeasureTiming.VoiceKey(1, 1));
+        }
+        return List.copyOf(keys);
     }
 
     private static String firstCreator(Score score, String role) {
@@ -114,54 +131,106 @@ public final class AbcWriter implements ScoreWriter {
         return null;
     }
 
-    private void writeTune(Writer w, int index, Part part, String scoreTitle, String composer) throws IOException {
-        w.write("X:" + index + "\n");
-        // Later tunes of a file are told apart by their titles, which the reader takes as part names.
-        String title = index > 1 && part.name() != null ? part.name() : scoreTitle;
-        if (title == null || title.isEmpty()) {
-            title = part.name();
+    private void writeTune(Writer w, Part part, String scoreTitle, String composer) throws IOException {
+        KeySignature key = firstKey(part);
+        TimeSignature meter = firstMeter(part);
+        writeHeader(w, scoreTitle != null && !scoreTitle.isEmpty() ? scoreTitle : part.name(), composer, meter);
+        w.write("K:" + keyString(key) + clefString(firstClef(part, 1)) + "\n");
+        writeBody(w, part, voices(part).get(0), true, true, key, meter);
+    }
+
+    /**
+     * Several parts or voices are one tune with a {@code V:} voice each, laid out by {@code %%score}:
+     * braces join the staves of a part, parentheses the voices of a staff and brackets a part group.
+     */
+    private void writeVoicedTune(Writer w, Score score, String title, String composer) throws IOException {
+        List<Part> parts = score.parts();
+        PartGroup group = score.partGroups().stream()
+                .filter(g -> g.symbol() != GroupSymbol.NONE && g.endPartIndex() > g.startPartIndex())
+                .findFirst()
+                .orElse(null);
+        StringBuilder layout = new StringBuilder("%%score");
+        StringBuilder declarations = new StringBuilder();
+        List<List<String>> ids = new ArrayList<>();
+        int nextId = 1;
+        for (int i = 0; i < parts.size(); i++) {
+            Part part = parts.get(i);
+            Map<Integer, List<String>> staves = new TreeMap<>();
+            List<String> partIds = new ArrayList<>();
+            for (MeasureTiming.VoiceKey voice : voices(part)) {
+                String id = Integer.toString(nextId++);
+                partIds.add(id);
+                staves.computeIfAbsent(voice.staff(), staff -> new ArrayList<>()).add(id);
+                declarations.append("V:").append(id).append(' ').append(clefName(firstClef(part, voice.staff())));
+                if (part.name() != null && partIds.size() == 1) {
+                    declarations.append(" name=\"").append(sanitize(part.name()).replace("\"", "'")).append('"');
+                }
+                declarations.append('\n');
+            }
+            ids.add(partIds);
+            List<String> staffTexts = staves.values().stream()
+                    .map(v -> v.size() > 1 ? "(" + String.join(" ", v) + ")" : v.get(0))
+                    .toList();
+            layout.append(' ');
+            if (group != null && group.startPartIndex() == i) {
+                layout.append('[');
+            }
+            layout.append(staffTexts.size() > 1 ? "{" + String.join(" ", staffTexts) + "}" : staffTexts.get(0));
+            if (group != null && group.endPartIndex() == i) {
+                layout.append(']');
+            }
         }
+
+        KeySignature key = firstKey(parts.get(0));
+        TimeSignature meter = firstMeter(parts.get(0));
+        writeHeader(w, title, composer, meter);
+        w.write(layout + "\n");
+        w.write(declarations.toString());
+        w.write("K:" + keyString(key) + "\n");
+        for (int i = 0; i < parts.size(); i++) {
+            List<MeasureTiming.VoiceKey> voices = voices(parts.get(i));
+            for (int v = 0; v < voices.size(); v++) {
+                w.write("V:" + ids.get(i).get(v) + "\n");
+                writeBody(w, parts.get(i), voices.get(v), v == 0, i == 0 && v == 0, key, meter);
+            }
+        }
+    }
+
+    private static void writeHeader(Writer w, String title, String composer, TimeSignature meter) throws IOException {
+        w.write("X:1\n");
         if (title != null && !title.isEmpty()) {
             w.write("T:" + sanitize(title) + "\n");
         }
         if (composer != null && !composer.isEmpty()) {
             w.write("C:" + sanitize(composer) + "\n");
         }
-
-        // Discover meter and key from the first measure with attributes.
-        TimeSignature meter = null;
-        KeySignature key = null;
-        for (Measure m : part.measures()) {
-            Optional<Attributes> a = m.attributes();
-            if (a.isPresent()) {
-                if (meter == null) {
-                    meter = a.get().timeSignature().orElse(null);
-                }
-                if (key == null) {
-                    key = a.get().keySignature().orElse(null);
-                }
-            }
-            if (meter != null && key != null) {
-                break;
-            }
-        }
-        if (meter == null) {
-            meter = new TimeSignature(4, 4);
-        }
-        if (key == null) {
-            key = KeySignature.cMajor();
-        }
-
         w.write("M:" + meterString(meter) + "\n");
         w.write("L:" + UNIT_NUM + "/" + UNIT_DEN + "\n");
-        Clef clef = part.measures().stream()
+    }
+
+    private static KeySignature firstKey(Part part) {
+        return part.measures().stream()
                 .flatMap(m -> m.attributes().stream())
-                .flatMap(a -> a.clefs().stream())
+                .flatMap(a -> a.keySignature().stream())
+                .findFirst()
+                .orElse(KeySignature.cMajor());
+    }
+
+    private static TimeSignature firstMeter(Part part) {
+        return part.measures().stream()
+                .flatMap(m -> m.attributes().stream())
+                .flatMap(a -> a.timeSignature().stream())
+                .findFirst()
+                .orElse(new TimeSignature(4, 4));
+    }
+
+    private static Clef firstClef(Part part, int staff) {
+        return part.measures().stream()
+                .flatMap(m -> m.attributes().stream())
+                .filter(a -> a.clefs().size() >= staff)
+                .map(a -> a.clefs().get(staff - 1))
                 .findFirst()
                 .orElse(Clef.treble());
-        w.write("K:" + keyString(key) + clefString(clef) + "\n");
-
-        writeBody(w, part, key, meter);
     }
 
     private static String sanitize(String s) {
@@ -170,9 +239,12 @@ public final class AbcWriter implements ScoreWriter {
         return s.replace('\n', ' ').replace('\r', ' ').replace("%", "");
     }
 
-    private void writeBody(Writer w, Part part, KeySignature key, TimeSignature meter) throws IOException {
+    /**
+     * Write one voice of a part. The part's leading voice carries its directions and chord symbols.
+     */
+    private void writeBody(Writer w, Part part, MeasureTiming.VoiceKey voice, boolean leading, boolean withVerses,
+                           KeySignature key, TimeSignature meter) throws IOException {
         List<Measure> measures = part.measures();
-        MeasureTiming.VoiceKey primaryVoice = primaryVoice(part);
         // Without system breaks of its own the tune is wrapped with continuations, which break nothing.
         boolean hasBreaks = measures.stream().anyMatch(AbcWriter::startsSystem);
         KeySignature currentKey = key;
@@ -191,7 +263,7 @@ public final class AbcWriter implements ScoreWriter {
                 line.append('[').append(ending).append(' ');
             }
             Optional<Attributes> attributes = measure.attributes();
-            if (i > 0 && attributes.isPresent()) {
+            if (attributes.isPresent()) {
                 KeySignature newKey = attributes.get().keySignature().orElse(currentKey);
                 if (newKey.fifths() != currentKey.fifths()) {
                     line.append("[K:").append(keyString(newKey)).append(']');
@@ -204,14 +276,19 @@ public final class AbcWriter implements ScoreWriter {
                 }
             }
             measureAccidentals.clear();
+            boolean silent = true;
             for (MusicElement element : measure.elements()) {
+                if (!leading && !MeasureTiming.isTimed(element)) {
+                    continue;
+                }
                 if (element instanceof Direction direction) {
                     writeDirection(line, direction);
                 } else if (element instanceof Harmony harmony) {
                     line.append('"').append(harmony.displayLabel()
                             .replace("\u266f", "#").replace("\u266d", "b")).append('"');
                 } else if (MeasureTiming.isTimed(element)
-                        && MeasureTiming.voiceKey(element).equals(primaryVoice)) {
+                        && MeasureTiming.voiceKey(element).equals(voice)) {
+                    silent = false;
                     writeElement(line, element, currentKey, measureAccidentals);
                     // Rests take no syllable.
                     if (element instanceof Note note) {
@@ -224,6 +301,15 @@ public final class AbcWriter implements ScoreWriter {
                         line.append(' ');
                     }
                 }
+            }
+            if (silent) {
+                // The voice rests unseen through a bar it has nothing in, to stay in step with the others.
+                Fraction length = MeasureTiming.of(measure).duration();
+                if (!length.isPositive()) {
+                    length = Fraction.of(4L * currentMeter.beats(), currentMeter.beatType());
+                }
+                line.append('x');
+                appendLengthSuffix(line, new Duration((int) length.numerator(), (int) length.denominator()));
             }
             Measure next = i + 1 < measures.size() ? measures.get(i + 1) : null;
             trimSpace(line);
@@ -242,7 +328,7 @@ public final class AbcWriter implements ScoreWriter {
             }
         }
         // Emit any ABC "words after tune" verses collected on the part.
-        for (String text : part.postTuneText()) {
+        for (String text : withVerses ? part.postTuneText() : List.<String>of()) {
             w.write("W:");
             w.write(sanitize(text));
             w.write("\n");
@@ -302,8 +388,12 @@ public final class AbcWriter implements ScoreWriter {
                 case DIMINUENDO -> "!>(!";
                 default -> "!<)!";
             });
+            case DirectionType.Words words -> line.append('"')
+                    .append(direction.placement() == Placement.BELOW ? '_' : '^')
+                    .append(sanitize(words.text()).replace('"', '\''))
+                    .append('"');
             default -> {
-                // Words and rehearsal marks are not written: the reader has no place for them.
+                // Rehearsal marks are not written: the reader has no place for them.
             }
         }
     }
@@ -344,26 +434,20 @@ public final class AbcWriter implements ScoreWriter {
         };
     }
 
+    private static String clefName(Clef clef) {
+        return "clef=" + switch (clef.sign()) {
+            case F -> "bass";
+            case C -> clef.line() == 4 ? "tenor" : "alto";
+            default -> "treble";
+        };
+    }
+
     private static String clefString(Clef clef) {
         return switch (clef.sign()) {
             case F -> " clef=bass";
             case C -> clef.line() == 4 ? " clef=tenor" : " clef=alto";
             default -> "";
         };
-    }
-
-    /**
-     * The (staff, voice) of the part's first note or rest.
-     */
-    private static MeasureTiming.VoiceKey primaryVoice(Part part) {
-        for (Measure measure : part.measures()) {
-            for (MusicElement element : measure.elements()) {
-                if (MeasureTiming.isTimed(element)) {
-                    return MeasureTiming.voiceKey(element);
-                }
-            }
-        }
-        return new MeasureTiming.VoiceKey(1, 1);
     }
 
     private void writeElement(StringBuilder line, MusicElement element, KeySignature key,
