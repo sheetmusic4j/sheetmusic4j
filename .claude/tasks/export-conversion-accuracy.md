@@ -44,3 +44,7 @@ Seen while working on the drawing:
 - LilyPond fixed: one score for all parts with staves, voices and names; clefs, keys, pickups, long bars, repeats,
   system breaks, beaming, grace notes, articulations, dynamics, lyrics per verse (losses 689 to about 265). No
   `lilypond` binary is installed here, so the output is only checked with our own reader.
+- Known limit: MuseScore calls the MusicXML of `cary.ly` and `stockhausen-klavierstueckII.ly` corrupt (it opens them
+  with `-f`): tuplets cross bar lines and a first voice starts 3/10 into its bar.
+- MIDI fixed: title, time and key signatures, tempo, a named track per staff, tied notes held (losses 1029 to about
+  700; the rest is mostly what MIDI cannot hold).
