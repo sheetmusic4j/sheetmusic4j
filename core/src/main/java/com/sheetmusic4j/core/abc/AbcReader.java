@@ -1030,6 +1030,10 @@ public final class AbcReader implements ScoreReader {
                     // A bar in the middle of a body closes the current
                     // measure and starts a new one.
                     closeMeasure();
+                    // Any bar line but a plain one closes a first or second ending.
+                    if (!"|".equals(token)) {
+                        currentEndingLabel = null;
+                    }
                     if (endingLabel != null) {
                         currentEndingLabel = endingLabel;
                     }
