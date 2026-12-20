@@ -389,6 +389,17 @@ public final class MusicXmlReader implements ScoreReader {
                 break;
             }
         }
+        // What the credits print on the page is what the author sees, and it is what notation programs keep
+        // current: work-title is often left at the program's placeholder ("Untitled score"). Creators are
+        // different: <identification> deliberately wins over a credit for the same role.
+        if (creditType != null && creditWords != null) {
+            switch (creditType) {
+                case "title" -> score.workTitle(creditWords.trim());
+                case "subtitle" -> score.movementTitle(creditWords.trim());
+                default -> {
+                }
+            }
+        }
         if (creditType != null && creditWords != null
                 && KNOWN_CREATOR_ROLES.contains(creditType)
                 && !score.hasCreatorRole(creditType)) {
@@ -502,6 +513,8 @@ public final class MusicXmlReader implements ScoreReader {
         // <grace/> notes take no time of their own; they are attached to the
         // next real note as its grace-note run.
         List<Pitch> pendingGrace = new ArrayList<>();
+        // Chord symbols with a positive <offset> belong later in the bar than where they are written.
+        List<OffsetHarmony> delayed = new ArrayList<>();
 
         while (reader.hasNext()) {
             int event = reader.next();
@@ -543,8 +556,9 @@ public final class MusicXmlReader implements ScoreReader {
                             if (voiceEnd.compareTo(position) < 0) {
                                 measure.addElement(spacerRest(position.minus(voiceEnd), key));
                             }
+                            releaseHarmonies(measure, delayed, position);
                             if (parsed.rest) {
-                                measure.addElement(parsed.restElement);
+                                addRest(measure, parsed.restElement, position, delayed, divisions[0]);
                             } else {
                                 pendingChord.add(parsed.note);
                             }
@@ -564,10 +578,16 @@ public final class MusicXmlReader implements ScoreReader {
                         }
                     }
                     case "harmony" -> {
-                        Harmony harmony = readHarmony(reader);
+                        int[] offset = {0};
+                        Harmony harmony = readHarmony(reader, offset);
                         if (harmony != null) {
                             flushChord(measure, pendingChord);
-                            measure.addElement(harmony);
+                            if (offset[0] > 0) {
+                                delayed.add(new OffsetHarmony(harmony,
+                                        position.plus(Fraction.of(offset[0], divisions[0]))));
+                            } else {
+                                measure.addElement(harmony);
+                            }
                         }
                     }
                     default -> { /* other children ignored */ }
@@ -577,7 +597,81 @@ public final class MusicXmlReader implements ScoreReader {
             }
         }
         flushChord(measure, pendingChord);
+        delayed.forEach(d -> measure.addElement(d.harmony()));
         return measure.build();
+    }
+
+    /** A chord symbol waiting for the point in the bar its {@code <offset>} puts it at (in quarters). */
+    private record OffsetHarmony(Harmony harmony, Fraction at) {
+    }
+
+    /** Adds the delayed chord symbols whose time has come, just before an element starting at {@code position}. */
+    private static void releaseHarmonies(Measure.Builder measure, List<OffsetHarmony> delayed, Fraction position) {
+        delayed.removeIf(d -> {
+            if (d.at().compareTo(position) <= 0) {
+                measure.addElement(d.harmony());
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Adds a rest; when a delayed chord symbol falls inside it the rest is cut in two there, so the symbol
+     * lands on its beat instead of after the rest.
+     */
+    private static void addRest(Measure.Builder measure, Rest rest, Fraction start, List<OffsetHarmony> delayed,
+                                int divisions) {
+        Fraction end = start.plus(rest.duration().quarters());
+        Fraction cut = null;
+        for (OffsetHarmony d : delayed) {
+            if (d.at().compareTo(start) > 0 && d.at().compareTo(end) < 0
+                    && (cut == null || d.at().compareTo(cut) < 0)) {
+                cut = d.at();
+            }
+        }
+        if (cut == null || !rest.tuplets().isEmpty() || rest.timeModification().isPresent()) {
+            measure.addElement(rest);
+            return;
+        }
+        Fraction at = start;
+        for (Fraction until : new Fraction[] {cut, end}) {
+            for (Rest piece : restPieces(rest, until.minus(at), divisions)) {
+                measure.addElement(piece);
+            }
+            at = until;
+            releaseHarmonies(measure, delayed, at);
+        }
+    }
+
+    /** Rests of plain note values (largest first) filling {@code length} quarters, like {@code template}. */
+    private static List<Rest> restPieces(Rest template, Fraction length, int divisions) {
+        List<Rest> pieces = new ArrayList<>();
+        Fraction left = length;
+        NoteType[] types = {NoteType.WHOLE, NoteType.HALF, NoteType.QUARTER, NoteType.EIGHTH,
+                NoteType.SIXTEENTH, NoteType.THIRTY_SECOND};
+        Fraction[] sizes = {Fraction.of(4), Fraction.of(2), Fraction.of(1), Fraction.of(1, 2), Fraction.of(1, 4),
+                Fraction.of(1, 8)};
+        while (left.isPositive()) {
+            int chosen = -1;
+            for (int i = 0; i < types.length && chosen < 0; i++) {
+                if (sizes[i].compareTo(left) <= 0) {
+                    chosen = i;
+                }
+            }
+            if (chosen < 0) {
+                break;
+            }
+            pieces.add(Rest.builder()
+                    .duration(new Duration((int) sizes[chosen].times(divisions).round(), divisions))
+                    .type(types[chosen])
+                    .staff(template.staff())
+                    .voice(template.voice())
+                    .visible(template.visible())
+                    .build());
+            left = left.minus(sizes[chosen]);
+        }
+        return pieces;
     }
 
     /**
@@ -998,7 +1092,7 @@ public final class MusicXmlReader implements ScoreReader {
      * (missing root and kind). Unsupported children ({@code <degree>},
      * {@code <function>}, {@code <frame>}) are skipped for MVP.
      */
-    private Harmony readHarmony(XMLStreamReader reader) throws XMLStreamException {
+    private Harmony readHarmony(XMLStreamReader reader, int[] offset) throws XMLStreamException {
         Harmony.Root root = null;
         HarmonyKind kind = null;
         String textOverride = null;
@@ -1017,6 +1111,7 @@ public final class MusicXmlReader implements ScoreReader {
                         }
                     }
                     case "bass" -> bass = readBass(reader);
+                    case "offset" -> offset[0] = parseIntOr(readText(reader), 0);
                     default -> skipElement(reader);
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT && "harmony".equals(reader.getLocalName())) {

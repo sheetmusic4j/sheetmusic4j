@@ -247,6 +247,35 @@ class MusicXmlReaderTest {
     }
 
     @Test
+    void chordSymbolOffsetInsideAWholeRestSplitsTheRest() {
+        String xml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <score-partwise version="4.0">
+                  <work><work-title>Untitled score</work-title></work>
+                  <credit page="1"><credit-type>title</credit-type><credit-words>Printed Title</credit-words></credit>
+                  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+                  <part id="P1"><measure number="1">
+                    <attributes><divisions>12</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+                    <harmony><root><root-step>G</root-step></root><kind text="m7">minor-seventh</kind></harmony>
+                    <harmony><root><root-step>C</root-step></root><kind text="7">dominant</kind><offset>24</offset></harmony>
+                    <note><rest/><duration>48</duration><voice>1</voice><type>whole</type></note>
+                  </measure></part>
+                </score-partwise>
+                """;
+        Score score = new MusicXmlReader().read(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        assertEquals("Printed Title", score.workTitle().orElseThrow());
+        var measure = score.parts().get(0).measures().get(0);
+        var timing = com.sheetmusic4j.core.model.MeasureTiming.of(measure);
+        for (var timed : timing.elements()) {
+            if (timed.element() instanceof com.sheetmusic4j.core.model.Harmony h
+                    && h.root().step() == com.sheetmusic4j.core.model.Step.C) {
+                assertEquals(2, timed.onset().round());
+            }
+        }
+        assertEquals(4, timing.duration().round());
+    }
+
+    @Test
     void ignoresUnknownCreditTypes() {
         String xml = """
                 <?xml version=\"1.0\" encoding=\"UTF-8\"?>

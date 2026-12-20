@@ -115,17 +115,19 @@ public final class StemPlan {
                 runStarts.put(voice, i);
             } else if (state == Beam.State.END && open != null) {
                 int runStart = open;
-                boolean up = outStemUp[runStart];
                 List<Integer> run = new ArrayList<>();
                 for (int j = runStart; j <= i; j++) {
                     if (MeasureTiming.voiceKey(elements.get(j)).equals(voice)) {
                         run.add(j);
-                        outStemUp[j] = up;
-                        // The tip of a note whose own stem points the other way lies on the wrong side.
-                        NaturalStem forced = naturalStem(elements.get(j), staffY, clef, options, polyphonic, up);
-                        if (forced != null) {
-                            outTipY[j] = forced.tipY();
-                        }
+                    }
+                }
+                boolean up = runDirection(elements, run, clef, polyphonic, outStemUp[runStart]);
+                for (int j : run) {
+                    outStemUp[j] = up;
+                    // The tip of a note whose own stem points the other way lies on the wrong side.
+                    NaturalStem forced = naturalStem(elements.get(j), staffY, clef, options, polyphonic, up);
+                    if (forced != null) {
+                        outTipY[j] = forced.tipY();
                     }
                 }
                 beam(run, up, x, outTipY, outHasStem, options.staffLineGap());
@@ -133,6 +135,34 @@ public final class StemPlan {
             }
         }
         return new StemPlan(outTipY, outStemUp, outHasStem);
+    }
+
+    /**
+     * The one direction a beamed run shares: an explicit stem on any of its notes, else the voice when several
+     * share the staff, else the note of the whole run farthest from the middle line (not just the first note).
+     *
+     * @param firstUp the direction the run's first element would have on its own
+     */
+    private static boolean runDirection(List<MusicElement> elements, List<Integer> run, Clef clef,
+                                        boolean polyphonic, boolean firstUp) {
+        int farthest = -1;
+        int farthestStep = MIDDLE_LINE_STAFF_STEP;
+        for (int j : run) {
+            List<Note> notes = elements.get(j) instanceof Chord chord ? chord.notes()
+                    : elements.get(j) instanceof Note note ? List.of(note) : List.<Note>of();
+            for (Note note : notes) {
+                if (note.stemUp().isPresent()) {
+                    return note.stemUp().get();
+                }
+                int step = staffStep(note.pitch(), clef);
+                int dist = Math.abs(step - MIDDLE_LINE_STAFF_STEP);
+                if (dist > farthest) {
+                    farthest = dist;
+                    farthestStep = step;
+                }
+            }
+        }
+        return polyphonic || farthest < 0 ? firstUp : farthestStep >= MIDDLE_LINE_STAFF_STEP;
     }
 
     /** Moves the tips of a beamed run onto one line, lengthening stems where needed. */

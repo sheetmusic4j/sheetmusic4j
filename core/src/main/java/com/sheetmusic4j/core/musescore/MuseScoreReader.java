@@ -350,9 +350,7 @@ public final class MuseScoreReader implements ScoreReader {
                 subtitle = blankToNull(meta.get("subtitle"));
             }
             result.workTitle(title);
-            if (subtitle != null && !subtitle.equals(composer)) {
-                result.movementTitle(subtitle);
-            }
+            result.movementTitle(subtitle);
             add(result, "composer", composer);
             add(result, "lyricist", lyricist);
             add(result, "arranger", blankToNull(meta.get("arranger")));
