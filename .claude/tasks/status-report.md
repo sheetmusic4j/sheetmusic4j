@@ -149,3 +149,7 @@ staves and chord names are not drawn.
 - ABC export is one tune with `V:` voices and `%%score` (losses 311 to about 190); the reader shows `"^text"`
   annotations (image 37).
 - LilyPond export writes part groups and bold or italic text (losses 242 to about 225).
+- Row breaking: a lone last bar is avoided by squeezing bars to 85% (image 38). Three LilyPond samples now match or
+  come closer to their pictures. Squeezing every score more was tried and rejected: it matched MuseScore more often
+  but moved away from the LilyPond and Guitar Pro pictures and dropped the four-line fixtures. Multi-line scores such
+  as Telemann still break earlier than MuseScore.

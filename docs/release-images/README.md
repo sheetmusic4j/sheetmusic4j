@@ -42,3 +42,4 @@ change itself. Sources are in `sources/`; they are synthetic test scores, not re
 | `35-guitarpro-chords` | Guitar Pro | Chord names are imported and printed above the staff |
 | `36-guitarpro-tablature` | Guitar Pro | Guitars and basses get a tablature staff with the fret of every note |
 | `37-abc-annotations` | ABC | Text annotations such as Fine are shown, above any chord symbol |
+| `38-last-bar-line` | All formats | Bars are squeezed a little instead of leaving a single bar on the last line |

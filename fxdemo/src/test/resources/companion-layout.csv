@@ -22,12 +22,12 @@ abcsamples/ties-and-slurs.abc,3
 abcsamples/tuplets.abc,1
 abcsamples/unit-note-length.abc,1 1 1
 lilypond/aucun-snippet.ly,3
-lilypond/bach-bwv610.ly,2,1
+lilypond/bach-bwv610.ly,2
 lilypond/cary.ly,3
-lilypond/chart.ly,5,4
+lilypond/chart.ly,5
 lilypond/granados.ly,3,2
 lilypond/orchestra.ly,5,2
-lilypond/sesto-full.ly,4,2
+lilypond/sesto-full.ly,4,3
 lilypond/sesto-piano.ly,3
 lilypond/sesto-violin.ly,4,3
 lilypond/stockhausen-klavierstueckII.ly,4,5

@@ -25,6 +25,9 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
     /** How far measures may be squeezed below their natural width to keep the source document's systems. */
     private static final double MAX_BREAK_COMPRESSION = 0.6;
 
+    /** How far measures may be squeezed below their natural width to avoid a last system of one bar. */
+    private static final double PACK_COMPRESSION = 0.85;
+
     /** The share of the document's systems that must fit for its breaks to be followed at all. */
     private static final double MIN_FITTING_SYSTEMS = 0.75;
 
@@ -38,7 +41,7 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
      * notation "fill" gap before a barline), and everything sits on one row.
      * In PAGE mode measures get their natural width (see
      * {@link MeasureColumns#naturalWidth}) and are packed greedily into rows
-     * of {@link LayoutOptions#systemWidth()}, each row then being stretched
+     * of {@link LayoutOptions#systemWidth()}, somewhat squeezed if that avoids a lone last bar, each row then being stretched
      * to fill the system.
      */
     public static RowPlan of(List<PartInfo> parts, List<MeasureColumns> columns, MeasureTimeline timeline,
@@ -66,14 +69,28 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
         for (int m = 0; m < columns.size(); m++) {
             baseWidths.add(columns.get(m).naturalWidth(options) + MeasureStart.changeWidth(parts, m, options));
         }
-        List<Double> squeezedWidths = new ArrayList<>(measureCount);
-        for (int m = 0; m < columns.size(); m++) {
-            squeezedWidths.add(Math.max(columns.get(m).minWidth(options) + MeasureStart.changeWidth(parts, m, options),
-                    baseWidths.get(m) * MAX_BREAK_COMPRESSION));
-        }
+        List<Double> squeezedWidths = squeezed(parts, columns, baseWidths, MAX_BREAK_COMPRESSION, options);
         List<int[]> rows = computeRowRanges(baseWidths, squeezedWidths, staffWidth, firstSystemHeader, parts,
                 options);
+        if (rows.size() > 1 && rows.getLast()[1] - rows.getLast()[0] == 1) {
+            List<int[]> tighter = computeRowRanges(squeezed(parts, columns, baseWidths, PACK_COMPRESSION, options),
+                    squeezedWidths, staffWidth, firstSystemHeader, parts, options);
+            if (tighter.size() < rows.size()) {
+                rows = tighter;
+            }
+        }
         return new RowPlan(rows, baseWidths, staffWidth, systemWidth, 0.0);
+    }
+
+    /** Measure widths scaled down by {@code factor}, though never below what their notes need. */
+    private static List<Double> squeezed(List<PartInfo> parts, List<MeasureColumns> columns, List<Double> baseWidths,
+                                         double factor, LayoutOptions options) {
+        List<Double> widths = new ArrayList<>(columns.size());
+        for (int m = 0; m < columns.size(); m++) {
+            widths.add(Math.max(columns.get(m).minWidth(options) + MeasureStart.changeWidth(parts, m, options),
+                    baseWidths.get(m) * factor));
+        }
+        return widths;
     }
 
     /**
