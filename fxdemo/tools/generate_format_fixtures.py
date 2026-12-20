@@ -286,7 +286,7 @@ def ly_voice(case, measures):
 
 def ly_staff(case, part, staff, clef):
     beats, beat_type = case["time"]
-    head = [f"\\clef {clef}", f"\\key {KEY_NAMES[case['key']][1]} \\major", f"\\time {beats}/{beat_type}"]
+    head = [f"\\clef {clef}", f"\\key {KEY_NAMES[case['key']][1]} \\major", f"\\numericTimeSignature \\time {beats}/{beat_type}"]
     if case.get("tempo"):
         head.append(f"\\tempo 4 = {case['tempo']}")
     if case.get("pickup"):
