@@ -1,7 +1,6 @@
 package com.sheetmusic4j.core.lilypond;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;

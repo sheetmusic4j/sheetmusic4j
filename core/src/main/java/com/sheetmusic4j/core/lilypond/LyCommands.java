@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
-import java.util.Optional;
 import java.util.Set;
 import com.sheetmusic4j.core.model.Fraction;
 import com.sheetmusic4j.core.model.NoteType;
