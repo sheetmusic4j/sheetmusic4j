@@ -138,30 +138,30 @@ public final class SpanTracker {
             start.maxY = Math.max(start.maxY, y);
         }
         for (Slur slur : note.slurs()) {
-            if (slur.type() == Slur.Type.STOP) {
-                SlurStart start = slurCandidates.remove(slur.number());
-                if (start != null) {
-                    // Prefer the explicit MusicXML placement (set on the
-                    // start note); only guess from stem direction when the
-                    // source left it unspecified. Guessing unconditionally
-                    // is wrong for a slur spanning notes of varying pitch -
-                    // it can bend the curve back into the very notes it
-                    // spans instead of arcing clear of them.
-                    boolean curveUp = switch (start.placement) {
-                        case ABOVE -> true;
-                        case BELOW -> false;
-                        // Opposite the stem side (see the tie curveUp above).
-                        case DEFAULT -> staffStep < MIDDLE_LINE_STAFF_STEP;
-                    };
-                    double yShift = curveUp ? -gap * 0.8 : gap * 0.8;
-                    double clearY = curveUp ? start.minY : start.maxY;
-                    slurs.add(new SlurPlacement(start.x + gap * 0.5, start.y + yShift,
-                            noteX - gap * 0.5, y + yShift, curveUp, clearY));
-                }
-            } else {
+            if (slur.type() != Slur.Type.STOP) {
                 slurCandidates.put(slur.number(), new SlurStart(noteX, y, slur.placement()));
+                continue;
+            }
+            SlurStart start = slurCandidates.remove(slur.number());
+            if (start != null) {
+                closeSlur(start, staffStep, noteX, y);
             }
         }
+    }
+
+    private void closeSlur(SlurStart start, int staffStep, double noteX, double y) {
+        // The explicit placement (set on the start note) wins; guessing from the stem is wrong for a slur
+        // over notes of varying pitch, whose curve could bend into the very notes it spans.
+        boolean curveUp = switch (start.placement) {
+            case ABOVE -> true;
+            case BELOW -> false;
+            // Opposite the stem side (see the tie curveUp above).
+            case DEFAULT -> staffStep < MIDDLE_LINE_STAFF_STEP;
+        };
+        double yShift = curveUp ? -gap * 0.8 : gap * 0.8;
+        double clearY = curveUp ? start.minY : start.maxY;
+        slurs.add(new SlurPlacement(start.x + gap * 0.5, start.y + yShift, noteX - gap * 0.5, y + yShift, curveUp,
+                clearY));
     }
 
     /**
@@ -191,19 +191,22 @@ public final class SpanTracker {
             } else {
                 TupletRun run = tupletCandidates.remove(key(voice, t.number()));
                 if (run != null) {
-                    int number = run.actualNotes > 0
-                            ? run.actualNotes
-                            : timeModification.map(TimeModification::actualNotes).orElse(3);
-                    boolean above = switch (run.placement) {
-                        case ABOVE -> true;
-                        case BELOW -> false;
-                        case DEFAULT -> run.stemsDown <= run.stemsUp;
-                    };
-                    double y = above ? run.minY - gap * TUPLET_ABOVE_GAP : run.maxY + gap * TUPLET_ABOVE_GAP;
-                    tuplets.add(new TupletPlacement(run.startX, x, y, number, run.bracket, above));
+                    closeTuplet(run, x, timeModification);
                 }
             }
         }
+    }
+
+    private void closeTuplet(TupletRun run, double endX, Optional<TimeModification> timeModification) {
+        int number = run.actualNotes > 0 ? run.actualNotes
+                : timeModification.map(TimeModification::actualNotes).orElse(3);
+        boolean above = switch (run.placement) {
+            case ABOVE -> true;
+            case BELOW -> false;
+            case DEFAULT -> run.stemsDown <= run.stemsUp;
+        };
+        double y = above ? run.minY - gap * TUPLET_ABOVE_GAP : run.maxY + gap * TUPLET_ABOVE_GAP;
+        tuplets.add(new TupletPlacement(run.startX, endX, y, number, run.bracket, above));
     }
 
     /**

@@ -180,7 +180,7 @@ public final class SystemEngraver {
                     SystemBarline.LineStyle.THIN));
         }
         partGroups.emit(partFirstStaves, partLastStaves, contentLeft, options, rowIdx,
-                bracketsForRow, barlinesForRow, texts);
+                new PartGroupLayout.Output(bracketsForRow, barlinesForRow, texts));
         systems.add(new SystemLayout(0, y, plan.systemWidth(),
                 stavesForRow, barlinesForRow, bracketsForRow));
         return staffTop;

@@ -79,75 +79,67 @@ public final class PartGroupLayout {
         return max;
     }
 
-    /**
-     * Emit bracket placements, optional group barlines, and group-name
-     * labels for every {@link PartGroup} that intersects the current row.
-     * Nesting: outer groups (fewest containers) sit furthest to the left,
-     * inner groups sit closer to the staff. A group barline coinciding
-     * exactly with the previously-emitted system left barline is skipped
-     * to avoid drawing the same line twice.
-     *
-     * @param partFirstStaves    first staff of each part in this row
-     *                           (null when the part has no staves in the row)
-     * @param partLastStaves     last staff of each part in this row
-     * @param contentLeft        x of the staff content edge / system barline
-     * @param options            layout options (for the staff-line gap)
-     * @param rowIdx             0-based row index (row 0 uses full names)
-     * @param brackets           output list of bracket placements
-     * @param barlines           output list of system barlines
-     * @param texts              output list of text placements
-     */
-    public void emit(StaffLayout[] partFirstStaves, StaffLayout[] partLastStaves,
-              double contentLeft, LayoutOptions options, int rowIdx,
-              List<BracketPlacement> brackets, List<SystemBarline> barlines,
-              List<TextPlacement> texts) {
-        if (groups.isEmpty()) {
-            return;
-        }
-        double gap = options.staffLineGap();
-        double fontSize = gap * TextBlockLayout.PART_LABEL_FONT_SIZE_GAPS;
-        // Pre-capture the system left barline (if any) so we can skip a
-        // group barline that would draw exactly the same segment.
-        SystemBarline systemLeftBarline = barlines.isEmpty() ? null : barlines.get(0);
+    /** Where the placements of a row's groups are collected. */
+    public record Output(List<BracketPlacement> brackets, List<SystemBarline> barlines, List<TextPlacement> texts) {
+    }
 
+    /**
+     * Emits the brackets, optional group barlines and labels of every {@link PartGroup} that intersects the
+     * row. Outer groups sit furthest left, inner ones closer to the staff; a group barline equal to the system's
+     * left barline is skipped.
+     *
+     * @param partFirstStaves first staff of each part in this row (null when the part has none in it)
+     * @param partLastStaves  last staff of each part in this row
+     * @param contentLeft     x of the staff content edge and system barline
+     * @param rowIdx          0-based row index (row 0 uses full names)
+     */
+    public void emit(StaffLayout[] partFirstStaves, StaffLayout[] partLastStaves, double contentLeft,
+                     LayoutOptions options, int rowIdx, Output out) {
+        SystemBarline systemLeftBarline = out.barlines().isEmpty() ? null : out.barlines().get(0);
         for (int i = 0; i < groups.size(); i++) {
             PartGroup group = groups.get(i);
             StaffLayout firstStaff = firstStaffInGroup(group, partFirstStaves);
             StaffLayout lastStaff = lastStaffInGroup(group, partLastStaves);
-            if (firstStaff == null || lastStaff == null) {
-                continue;
+            if (firstStaff != null && lastStaff != null) {
+                double topY = firstStaff.lineY(0);
+                double bottomY = lastStaff.bottomY();
+                // Depth from the innermost group inwards: innermost = 0.
+                int depthFromInside = maxNestingDepth - nestingDepths[i];
+                double columnX = contentLeft
+                        - (depthFromInside + 1) * options.staffLineGap() * BRACKET_COLUMN_STEP_GAPS;
+                emitSymbol(group, columnX, topY, bottomY, out.brackets());
+                emitBarline(group, contentLeft, topY, bottomY, systemLeftBarline, out.barlines());
+                emitLabel(group, columnX, topY, bottomY, options, rowIdx, out.texts());
             }
-            double topY = firstStaff.lineY(0);
-            double bottomY = lastStaff.bottomY();
-            // Depth from the innermost group inwards: innermost = 0.
-            int depthFromInside = maxNestingDepth - nestingDepths[i];
-            double columnX = contentLeft - (depthFromInside + 1) * gap * BRACKET_COLUMN_STEP_GAPS;
+        }
+    }
 
-            BracketPlacement.BracketShape shape = shapeFor(group.symbol());
-            if (shape != null) {
-                brackets.add(new BracketPlacement(columnX, topY, bottomY, shape));
-            }
-            if (group.groupBarline()) {
-                boolean overlapsSystemBarline = systemLeftBarline != null
-                        && Math.abs(systemLeftBarline.x() - contentLeft) < 1e-6
-                        && Math.abs(systemLeftBarline.topY() - topY) < 1e-6
-                        && Math.abs(systemLeftBarline.bottomY() - bottomY) < 1e-6;
-                if (!overlapsSystemBarline) {
-                    barlines.add(new SystemBarline(contentLeft, topY, bottomY,
-                            SystemBarline.LineStyle.THIN));
-                }
-            }
-            String labelText;
-            if (rowIdx == 0) {
-                labelText = group.name();
-            } else {
-                labelText = group.abbreviation() != null ? group.abbreviation() : group.name();
-            }
-            if (labelText != null && !labelText.isBlank() && options.isVisible(MarkingCategory.PART_LABEL)) {
-                double labelY = (topY + bottomY) / 2.0 + fontSize / 2.0;
-                texts.add(new TextPlacement(labelText, columnX, labelY,
-                        fontSize, TextPlacement.Align.RIGHT, MarkingCategory.PART_LABEL));
-            }
+    private static void emitSymbol(PartGroup group, double columnX, double topY, double bottomY,
+                                   List<BracketPlacement> brackets) {
+        BracketPlacement.BracketShape shape = shapeFor(group.symbol());
+        if (shape != null) {
+            brackets.add(new BracketPlacement(columnX, topY, bottomY, shape));
+        }
+    }
+
+    private static void emitBarline(PartGroup group, double contentLeft, double topY, double bottomY,
+                                    SystemBarline systemLeftBarline, List<SystemBarline> barlines) {
+        boolean overlapsSystemBarline = systemLeftBarline != null
+                && Math.abs(systemLeftBarline.x() - contentLeft) < 1e-6
+                && Math.abs(systemLeftBarline.topY() - topY) < 1e-6
+                && Math.abs(systemLeftBarline.bottomY() - bottomY) < 1e-6;
+        if (group.groupBarline() && !overlapsSystemBarline) {
+            barlines.add(new SystemBarline(contentLeft, topY, bottomY, SystemBarline.LineStyle.THIN));
+        }
+    }
+
+    private static void emitLabel(PartGroup group, double columnX, double topY, double bottomY,
+                                  LayoutOptions options, int rowIdx, List<TextPlacement> texts) {
+        String label = rowIdx > 0 && group.abbreviation() != null ? group.abbreviation() : group.name();
+        if (label != null && !label.isBlank() && options.isVisible(MarkingCategory.PART_LABEL)) {
+            double fontSize = options.staffLineGap() * TextBlockLayout.PART_LABEL_FONT_SIZE_GAPS;
+            texts.add(new TextPlacement(label, columnX, (topY + bottomY) / 2.0 + fontSize / 2.0, fontSize,
+                    TextPlacement.Align.RIGHT, MarkingCategory.PART_LABEL));
         }
     }
 

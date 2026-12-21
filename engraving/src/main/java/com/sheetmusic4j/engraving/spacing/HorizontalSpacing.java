@@ -47,7 +47,7 @@ public final class HorizontalSpacing {
             advance += gap;
         }
         if (key != null && options.showKeySignature() && (key.sharps() != 0 || key.flats() != 0)) {
-            int count = Math.min(7, Math.max(key.sharps(), key.flats()));
+            int count = Math.clamp(Math.max(key.sharps(), key.flats()), 0, 7);
             double accAdvance = gap * 1.1;
             advance += count * accAdvance + gap * 0.5;
         }

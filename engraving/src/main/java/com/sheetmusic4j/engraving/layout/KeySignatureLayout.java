@@ -37,7 +37,7 @@ public final class KeySignatureLayout {
      * @return an array of staff-step positions, one per accidental to draw
      */
     public static int[] positions(Clef clef, KeySignature key) {
-        int count = Math.min(7, Math.max(key.sharps(), key.flats()));
+        int count = Math.clamp(Math.max(key.sharps(), key.flats()), 0, 7);
         if (count == 0) {
             return new int[0];
         }
