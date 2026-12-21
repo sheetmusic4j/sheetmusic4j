@@ -1195,33 +1195,8 @@ public final class MusicXmlReader implements ScoreReader {
      * {@code <root-step>} is mandatory; {@code <root-alter>} defaults to 0.
      */
     private Harmony.Root readRoot(XMLStreamReader reader) throws XMLStreamException {
-        Step step = null;
-        int alter = 0;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "root-step" -> {
-                        String text = readText(reader);
-                        if (text != null && !text.isEmpty()) {
-                            try {
-                                step = Step.valueOf(text.trim().toUpperCase(Locale.ROOT));
-                            } catch (IllegalArgumentException ignored) {
-                                step = null;
-                            }
-                        }
-                    }
-                    case "root-alter" -> alter = parseIntOr(readText(reader), 0);
-                    default -> skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "root".equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        if (step == null) {
-            return null;
-        }
-        return new Harmony.Root(step, alter);
+        StepAlter pitch = readStepAlter(reader, "root");
+        return pitch == null ? null : new Harmony.Root(pitch.step(), pitch.alter());
     }
 
     /**
@@ -1229,33 +1204,45 @@ public final class MusicXmlReader implements ScoreReader {
      * {@code <bass-step>} is mandatory; {@code <bass-alter>} defaults to 0.
      */
     private Harmony.Bass readBass(XMLStreamReader reader) throws XMLStreamException {
+        StepAlter pitch = readStepAlter(reader, "bass");
+        return pitch == null ? null : new Harmony.Bass(pitch.step(), pitch.alter());
+    }
+
+    private record StepAlter(Step step, int alter) {
+    }
+
+    /** The {@code <X-step>} and {@code <X-alter>} of an element named {@code name}; null without a valid step. */
+    private StepAlter readStepAlter(XMLStreamReader reader, String name) throws XMLStreamException {
         Step step = null;
         int alter = 0;
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "bass-step" -> {
-                        String text = readText(reader);
-                        if (text != null && !text.isEmpty()) {
-                            try {
-                                step = Step.valueOf(text.trim().toUpperCase(Locale.ROOT));
-                            } catch (IllegalArgumentException ignored) {
-                                step = null;
-                            }
-                        }
-                    }
-                    case "bass-alter" -> alter = parseIntOr(readText(reader), 0);
-                    default -> skipElement(reader);
+                String element = reader.getLocalName();
+                if (element.equals(name + "-step")) {
+                    step = stepOf(readText(reader));
+                } else if (element.equals(name + "-alter")) {
+                    alter = parseIntOr(readText(reader), 0);
+                } else {
+                    skipElement(reader);
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "bass".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && name.equals(reader.getLocalName())) {
                 break;
             }
         }
-        if (step == null) {
+        return step == null ? null : new StepAlter(step, alter);
+    }
+
+    /** The step named by the text, or null when it is empty or not a step. */
+    private static Step stepOf(String text) {
+        if (text == null || text.isEmpty()) {
             return null;
         }
-        return new Harmony.Bass(step, alter);
+        try {
+            return Step.valueOf(text.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private ParsedNote readNote(XMLStreamReader reader, int divisions, List<Pitch> graceNotes)
