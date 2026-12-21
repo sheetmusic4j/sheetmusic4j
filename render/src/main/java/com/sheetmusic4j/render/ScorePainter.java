@@ -624,26 +624,29 @@ public final class ScorePainter {
         // Fret numbers go over the lines of their staff, so they are drawn after the staves.
         drawTexts(surface, layout, false);
         for (SystemLayout system : layout.systems()) {
-            for (StaffLayout staff : system.staves()) {
-                drawStaff(surface, staff);
+            drawSystem(surface, layout, system);
+        }
+        drawTexts(surface, layout, true);
+    }
+
+    private void drawSystem(RenderSurface surface, LayoutResult layout, SystemLayout system) {
+        for (StaffLayout staff : system.staves()) {
+            drawStaff(surface, staff);
+        }
+        double systemGap = system.staves().isEmpty() ? referenceLineGap(layout) : system.staves().get(0).lineGap();
+        double margin = systemGap * CULL_MARGIN_GAPS;
+        for (SystemBarline barline : system.barlines()) {
+            if (inRegion(barline.x(), barline.x(), margin)) {
+                drawSystemBarline(surface, barline);
             }
-            double systemGap = system.staves().isEmpty() ? referenceLineGap(layout)
-                    : system.staves().get(0).lineGap();
-            double margin = systemGap * CULL_MARGIN_GAPS;
-            for (SystemBarline barline : system.barlines()) {
-                if (inRegion(barline.x(), barline.x(), margin)) {
-                    drawSystemBarline(surface, barline);
-                }
-            }
-            if (bracketsVisible) {
-                for (BracketPlacement bracket : system.brackets()) {
-                    if (inRegion(bracket.x(), bracket.x(), margin)) {
-                        drawBracket(surface, bracket, systemGap);
-                    }
+        }
+        if (bracketsVisible) {
+            for (BracketPlacement bracket : system.brackets()) {
+                if (inRegion(bracket.x(), bracket.x(), margin)) {
+                    drawBracket(surface, bracket, systemGap);
                 }
             }
         }
-        drawTexts(surface, layout, true);
     }
 
     /** The page's texts, either the fret numbers of tablature staves or everything else. */

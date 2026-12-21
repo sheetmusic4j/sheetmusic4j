@@ -277,30 +277,33 @@ public final class MusicXmlWriter implements ScoreWriter {
         Fraction position = Fraction.ZERO;
         for (MeasureTiming.Timed timed : timing.elements()) {
             MusicElement element = timed.element();
-            if (element instanceof Rest rest && !rest.visible()) {
-                continue;
-            }
-            position = moveTo(w, position, timed.onset(), divisions);
-            if (element instanceof Note note) {
-                writeNote(w, note, false);
-            } else if (element instanceof Rest rest) {
-                writeRest(w, rest);
-            } else if (element instanceof Chord chord) {
-                List<Note> notes = chord.notes();
-                for (int i = 0; i < notes.size(); i++) {
-                    writeNote(w, notes.get(i), i > 0);
+            if (!(element instanceof Rest rest && !rest.visible())) {
+                position = moveTo(w, position, timed.onset(), divisions);
+                writeElement(w, element);
+                if (MeasureTiming.isTimed(element)) {
+                    position = timed.end();
                 }
-            } else if (element instanceof Direction direction) {
-                writeDirection(w, direction);
-            } else if (element instanceof Harmony harmony) {
-                writeHarmony(w, harmony);
-            }
-            if (MeasureTiming.isTimed(element)) {
-                position = timed.end();
             }
         }
         writeRightBarline(w, measure, next);
         w.end(MEASURE);
+    }
+
+    private void writeElement(IndentingWriter w, MusicElement element) throws XMLStreamException {
+        if (element instanceof Note note) {
+            writeNote(w, note, false);
+        } else if (element instanceof Rest rest) {
+            writeRest(w, rest);
+        } else if (element instanceof Chord chord) {
+            List<Note> notes = chord.notes();
+            for (int i = 0; i < notes.size(); i++) {
+                writeNote(w, notes.get(i), i > 0);
+            }
+        } else if (element instanceof Direction direction) {
+            writeDirection(w, direction);
+        } else if (element instanceof Harmony harmony) {
+            writeHarmony(w, harmony);
+        }
     }
 
     /** The bar line opening a measure: a leading bar line, a repeat start, or the start of an ending. */
@@ -390,51 +393,56 @@ public final class MusicXmlWriter implements ScoreWriter {
                 w.textElement("divisions", Integer.toString(attributes.divisions().get()));
             }
             if (attributes.keySignature().isPresent()) {
-                KeySignature key = attributes.keySignature().get();
                 w.start("key");
-                w.textElement("fifths", Integer.toString(key.fifths()));
+                w.textElement("fifths", Integer.toString(attributes.keySignature().get().fifths()));
                 w.end("key");
             }
             if (attributes.timeSignature().isPresent()) {
-                TimeSignature time = attributes.timeSignature().get();
-                if (time.symbol() == TimeSignature.Symbol.NUMBERS) {
-                    w.start(TIME);
-                } else {
-                    w.start(TIME, "symbol", time.symbol() == TimeSignature.Symbol.COMMON ? "common" : "cut");
-                }
-                w.textElement("beats", Integer.toString(time.beats()));
-                w.textElement("beat-type", Integer.toString(time.beatType()));
-                w.end(TIME);
+                writeTime(w, attributes.timeSignature().get());
             }
             if (attributes.staves().isPresent()) {
                 w.textElement("staves", Integer.toString(attributes.staves().get()));
             }
-            List<Clef> clefs = attributes.clefs();
-            if (!clefs.isEmpty()) {
-                for (int i = 0; i < clefs.size(); i++) {
-                    Clef clef = clefs.get(i);
-                    if (clefs.size() > 1) {
-                        w.start(CLEF, NUMBER, Integer.toString(i + 1));
-                    } else {
-                        w.start(CLEF);
-                    }
-                    w.textElement(SIGN, clef.sign().xmlValue());
-                    w.textElement(LINE, Integer.toString(clef.line()));
-                    writeOctaveChange(w, clef);
-                    w.end(CLEF);
-                }
-            } else if (attributes.clef().isPresent()) {
-                Clef clef = attributes.clef().get();
-                w.start(CLEF);
-                w.textElement(SIGN, clef.sign().xmlValue());
-                w.textElement(LINE, Integer.toString(clef.line()));
-                writeOctaveChange(w, clef);
-                w.end(CLEF);
-            }
+            writeClefs(w, attributes);
             w.end(ATTRIBUTES);
         } catch (XMLStreamException e) {
             throw new MusicXmlException("Failed to write attributes", e);
         }
+    }
+
+    private void writeTime(IndentingWriter w, TimeSignature time) throws XMLStreamException {
+        if (time.symbol() == TimeSignature.Symbol.NUMBERS) {
+            w.start(TIME);
+        } else {
+            w.start(TIME, "symbol", time.symbol() == TimeSignature.Symbol.COMMON ? "common" : "cut");
+        }
+        w.textElement("beats", Integer.toString(time.beats()));
+        w.textElement("beat-type", Integer.toString(time.beatType()));
+        w.end(TIME);
+    }
+
+    /** The clefs of a staff group, numbered when there are several; else the single clef. */
+    private void writeClefs(IndentingWriter w, Attributes attributes) throws XMLStreamException {
+        List<Clef> clefs = attributes.clefs();
+        for (int i = 0; i < clefs.size(); i++) {
+            writeClef(w, clefs.get(i), clefs.size() > 1 ? i + 1 : 0);
+        }
+        if (clefs.isEmpty() && attributes.clef().isPresent()) {
+            writeClef(w, attributes.clef().get(), 0);
+        }
+    }
+
+    /** A clef element; {@code number} 0 leaves it unnumbered. */
+    private void writeClef(IndentingWriter w, Clef clef, int number) throws XMLStreamException {
+        if (number > 0) {
+            w.start(CLEF, NUMBER, Integer.toString(number));
+        } else {
+            w.start(CLEF);
+        }
+        w.textElement(SIGN, clef.sign().xmlValue());
+        w.textElement(LINE, Integer.toString(clef.line()));
+        writeOctaveChange(w, clef);
+        w.end(CLEF);
     }
 
     /**
@@ -472,14 +480,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             if (chord) {
                 w.emptyElement("chord");
             }
-            Pitch pitch = note.pitch();
-            w.start(PITCH);
-            w.textElement(STEP, pitch.step().name());
-            if (pitch.alter() != 0) {
-                w.textElement(ALTER, Integer.toString(pitch.alter()));
-            }
-            w.textElement(OCTAVE, Integer.toString(pitch.octave()));
-            w.end(PITCH);
+            writePitch(w, note.pitch());
             w.textElement(DURATION, Integer.toString(note.duration().value()));
             if (note.tieStart()) {
                 w.startEmptyWithAttr("tie", TYPE, START);
@@ -510,16 +511,30 @@ public final class MusicXmlWriter implements ScoreWriter {
                 w.startBeam(beam.number(), beam.state().xmlValue());
             }
             for (Lyric lyric : note.lyrics()) {
-                w.start(LYRIC, NUMBER, Integer.toString(lyric.verse()));
-                w.textElement("syllabic", lyric.syllabic().xmlValue());
-                w.textElement(TEXT, lyric.text());
-                w.end(LYRIC);
+                writeLyric(w, lyric);
             }
             writeNotations(w, note.slurs(), note.tuplets(), note.articulations());
             w.end(NOTE);
         } catch (XMLStreamException e) {
             throw new MusicXmlException("Failed to write note", e);
         }
+    }
+
+    private void writePitch(IndentingWriter w, Pitch pitch) throws XMLStreamException {
+        w.start(PITCH);
+        w.textElement(STEP, pitch.step().name());
+        if (pitch.alter() != 0) {
+            w.textElement(ALTER, Integer.toString(pitch.alter()));
+        }
+        w.textElement(OCTAVE, Integer.toString(pitch.octave()));
+        w.end(PITCH);
+    }
+
+    private void writeLyric(IndentingWriter w, Lyric lyric) throws XMLStreamException {
+        w.start(LYRIC, NUMBER, Integer.toString(lyric.verse()));
+        w.textElement("syllabic", lyric.syllabic().xmlValue());
+        w.textElement(TEXT, lyric.text());
+        w.end(LYRIC);
     }
 
     private void writeTimeModification(IndentingWriter w, TimeModification timeModification)
