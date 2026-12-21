@@ -432,67 +432,60 @@ final class LilyPondParser {
             if (variables.get(name) instanceof WithBlock block) {
                 out.putAll(block.values());
             }
-            return out;
+        } else if (s.peek() == '{') {
+            s.pos++;
+            s.eachInBlock(() -> parseWithItem(out));
         }
-        if (s.peek() != '{') {
-            return out;
-        }
-        s.pos++;
-        while (true) {
+        return out;
+    }
+
+    private void parseWithItem(Map<String, String> out) {
+        char c = s.peek();
+        if (c == '\\') {
+            parseWithCommand(s.readCommandName(), out);
+        } else if (Character.isLetter(c)) {
+            String key = s.readPropertyPath();
             s.skipWhitespace();
-            if (s.atEnd()) {
-                return out;
-            }
-            char c = s.peek();
-            if (c == '}') {
+            if (s.peek() == '=') {
                 s.pos++;
-                return out;
-            }
-            if (c == '\\') {
-                String command = s.readCommandName();
-                switch (command) {
-                    case OVERRIDE -> {
-                        String[] setting = commandReader.readOverride();
-                        if (setting[0].endsWith(STEM_DIRECTION) && setting[1] != null) {
-                            out.put(STEM_DIRECTION, setting[1]);
-                        }
-                    }
-                    case "set", REVERT, UNSET -> commandReader.skipPropertySetting(command);
-                    case "hide", "omit" -> {
-                        s.skipWhitespace();
-                        String path = s.readPropertyPath();
-                        out.put("hide." + path.substring(path.lastIndexOf('.') + 1), "##t");
-                    }
-                    case "consists", REMOVE, "accepts", "denies", "name", "alias" -> {
-                        s.skipWhitespace();
-                        if (s.peek() == '"') {
-                            s.readString();
-                        } else if (s.peek() == '#') {
-                            s.skipScheme();
-                        } else {
-                            s.readIdentifier();
-                        }
-                    }
-                    default -> {
-                        // Other values need no handling.
-                    }
-                }
-                continue;
-            }
-            if (Character.isLetter(c)) {
-                String key = s.readPropertyPath();
                 s.skipWhitespace();
-                if (s.peek() == '=') {
-                    s.pos++;
-                    s.skipWhitespace();
-                    String value = parseValueText();
-                    if (value != null) {
-                        out.put(key, value);
-                    }
+                String value = parseValueText();
+                if (value != null) {
+                    out.put(key, value);
                 }
-                continue;
             }
+        } else {
             s.skipToken();
+        }
+    }
+
+    private void parseWithCommand(String command, Map<String, String> out) {
+        switch (command) {
+            case OVERRIDE -> {
+                String[] setting = commandReader.readOverride();
+                if (setting[0].endsWith(STEM_DIRECTION) && setting[1] != null) {
+                    out.put(STEM_DIRECTION, setting[1]);
+                }
+            }
+            case "set", REVERT, UNSET -> commandReader.skipPropertySetting(command);
+            case "hide", "omit" -> {
+                s.skipWhitespace();
+                String path = s.readPropertyPath();
+                out.put("hide." + path.substring(path.lastIndexOf('.') + 1), "##t");
+            }
+            case "consists", REMOVE, "accepts", "denies", "name", "alias" -> {
+                s.skipWhitespace();
+                if (s.peek() == '"') {
+                    s.readString();
+                } else if (s.peek() == '#') {
+                    s.skipScheme();
+                } else {
+                    s.readIdentifier();
+                }
+            }
+            default -> {
+                // Other values need no handling.
+            }
         }
     }
 
@@ -652,6 +645,11 @@ final class LilyPondParser {
             }
             return commandReader.parseCommand(mode);
         }
+        return parseAtomicMusic(c, mode);
+    }
+
+    /** Music that is not a block or a command: values that are not music, notes, rests and chord names. */
+    private LyMusic parseAtomicMusic(char c, Mode mode) {
         if (c == '#' || c == '$') {
             s.skipScheme();
             return new LyMusic.Empty();
