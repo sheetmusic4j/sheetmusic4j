@@ -213,7 +213,7 @@ public final class NodeDemoApp extends Application {
         if (dragged instanceof Note note && note.pitch() != null && dragAnchor != null) {
             double halfGap = LayoutOptions.defaults().staffLineGap() / 2.0;
             int steps = (int) Math.round(-dy / halfGap);
-            int alter = e.isShiftDown() ? 1 : e.isAltDown() ? -1 : 0;
+            int alter = alterFor(e);
             node.setTranslateX(dragStartTx);
             node.setTranslateY(dragStartTy - steps * halfGap);
             showSnap(node, snapped(note.pitch(), steps, alter), halfGap * 2);
@@ -332,5 +332,13 @@ public final class NodeDemoApp extends Application {
             statusLabel.setText("Failed to open " + path.getFileName() + ": "
                     + (ex != null ? ex.getMessage() : "unknown error"));
         });
+    }
+
+    /** Shift raises the dragged note by a semitone, Alt lowers it. */
+    private static int alterFor(MouseEvent e) {
+        if (e.isShiftDown()) {
+            return 1;
+        }
+        return e.isAltDown() ? -1 : 0;
     }
 }

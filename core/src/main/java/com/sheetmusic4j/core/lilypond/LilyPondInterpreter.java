@@ -853,9 +853,7 @@ final class LilyPondInterpreter {
                         : new Direction(new DirectionType.Words(dyn.mark(), true, true), Placement.BELOW);
             }
             case LyMusic.Hairpin hairpin -> new Direction(new DirectionType.Wedge(hairpin.type(), 1), Placement.BELOW);
-            case LyMusic.Text text -> text.text() == null || text.text().isBlank() ? null
-                    : new Direction(new DirectionType.Words(text.text(), text.italic(), text.bold()),
-                    text.placement() == Placement.DEFAULT ? Placement.ABOVE : text.placement());
+            case LyMusic.Text text -> textDirection(text);
             default -> null;
         };
     }
@@ -963,6 +961,7 @@ final class LilyPondInterpreter {
                 }
             }
             default -> {
+                // Other values need no handling.
             }
         }
     }
@@ -1021,6 +1020,7 @@ final class LilyPondInterpreter {
                 target.hasStemOverride = target.stemOverride != null;
             }
             default -> {
+                // Other values need no handling.
             }
         }
     }
@@ -1373,5 +1373,13 @@ final class LilyPondInterpreter {
                 tracker[0] = voice;
             }
         }
+    }
+
+    private static Direction textDirection(LyMusic.Text text) {
+        if (text.text() == null || text.text().isBlank()) {
+            return null;
+        }
+        Placement placement = text.placement() == Placement.DEFAULT ? Placement.ABOVE : text.placement();
+        return new Direction(new DirectionType.Words(text.text(), text.italic(), text.bold()), placement);
     }
 }

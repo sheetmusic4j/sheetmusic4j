@@ -419,7 +419,10 @@ public final class GuitarProImporter implements ScoreReader {
     }
 
     private static int alter(String accidental) {
-        return "#".equals(accidental) ? 1 : "b".equals(accidental) ? -1 : 0;
+        if ("#".equals(accidental)) {
+            return 1;
+        }
+        return "b".equals(accidental) ? -1 : 0;
     }
 
     /**

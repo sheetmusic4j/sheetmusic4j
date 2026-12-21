@@ -405,6 +405,7 @@ public final class MusicXmlReader implements ScoreReader {
                 case "title" -> score.workTitle(creditWords.trim());
                 case "subtitle" -> score.movementTitle(creditWords.trim());
                 default -> {
+                    // Other values need no handling.
                 }
             }
         }
@@ -1406,7 +1407,7 @@ public final class MusicXmlReader implements ScoreReader {
                     case "text" -> {
                         String chunk = readText(reader);
                         if (chunk != null && !chunk.isEmpty()) {
-                            if (text.length() > 0) {
+                            if (!text.isEmpty()) {
                                 text.append(' ');
                             }
                             text.append(chunk);

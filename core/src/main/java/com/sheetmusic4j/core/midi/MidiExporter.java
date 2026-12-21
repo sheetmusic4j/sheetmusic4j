@@ -93,7 +93,10 @@ public final class MidiExporter implements ScoreWriter {
                         .mapToInt(element -> MeasureTiming.voiceKey(element).staff())
                         .max()
                         .orElse(1);
-                String name = part.name() != null ? part.name() : staves > 1 ? part.id() : null;
+                String name = part.name();
+                if (name == null && staves > 1) {
+                    name = part.id();
+                }
                 // Neighbouring parts of one name would be read back as the staves of a single part.
                 if (name != null && name.equals(previousName)) {
                     name = name + " (" + part.id() + ")";

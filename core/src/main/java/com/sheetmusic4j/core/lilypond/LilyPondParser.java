@@ -309,6 +309,7 @@ final class LilyPondParser {
                     return;
                 }
                 default -> {
+                    // Other values need no handling.
                 }
             }
         }
@@ -559,6 +560,7 @@ final class LilyPondParser {
                         }
                     }
                     default -> {
+                        // Other values need no handling.
                     }
                 }
                 continue;
@@ -885,6 +887,7 @@ final class LilyPondParser {
                 return parseEvent(LyMusic.Event.Kind.REPEAT_CHORD, List.of());
             }
             default -> {
+                // Other values need no handling.
             }
         }
         LilyPondPitch.StepAlter sa = mode == Mode.DRUMS ? drumPitch(word) : LilyPondPitch.lookup(word, language);
@@ -1207,6 +1210,7 @@ final class LilyPondParser {
                 return null;
             }
             default -> {
+                // Other values need no handling.
             }
         }
         if (Character.isDigit(c)) {
@@ -2313,7 +2317,7 @@ final class LilyPondParser {
             if (s == null || s.isEmpty()) {
                 return;
             }
-            if (text.length() > 0 && text.charAt(text.length() - 1) != ' ') {
+            if (!text.isEmpty() && text.charAt(text.length() - 1) != ' ') {
                 text.append(' ');
             }
             text.append(s);
@@ -2391,6 +2395,7 @@ final class LilyPondParser {
                     return;
                 }
                 default -> {
+                    // Other values need no handling.
                 }
             }
             // Scheme / string arguments first.

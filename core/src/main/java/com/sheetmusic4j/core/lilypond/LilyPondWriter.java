@@ -464,7 +464,7 @@ public final class LilyPondWriter implements ScoreWriter {
                     add("\\mark " + quote(r.label()));
                 }
             }
-            Note note = element instanceof Note n ? n : element instanceof Chord c ? c.notes().get(0) : null;
+            Note note = Chord.firstNoteOf(element);
             Rest rest = element instanceof Rest r ? r : null;
             NoteType type = note != null ? note.type() : rest.type();
             int dots = note != null ? note.dots() : rest.dots();
@@ -491,7 +491,7 @@ public final class LilyPondWriter implements ScoreWriter {
                 appendGraceNotes(note);
             }
             if (rest != null) {
-                token.append(!rest.visible() ? "s" : wholeMeasure ? "R" : "r");
+                token.append(restLetter(rest, wholeMeasure));
                 if (wholeMeasure) {
                     duration = skipDuration(measureLength);
                 }
@@ -733,4 +733,12 @@ public final class LilyPondWriter implements ScoreWriter {
         return null;
     }
 
+    
+    /** {@code s} for an invisible rest, {@code R} for a whole-measure rest, {@code r} otherwise. */
+    private static char restLetter(Rest rest, boolean wholeMeasure) {
+        if (!rest.visible()) {
+            return 's';
+        }
+        return wholeMeasure ? 'R' : 'r';
     }
+}

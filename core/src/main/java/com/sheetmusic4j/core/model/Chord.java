@@ -17,6 +17,14 @@ public final class Chord implements MusicElement {
         this.notes = List.copyOf(notes);
     }
 
+    /** The note itself, the first note of a chord, or null for anything else (a rest, a direction). */
+    public static Note firstNoteOf(MusicElement element) {
+        if (element instanceof Note note) {
+            return note;
+        }
+        return element instanceof Chord chord ? chord.notes().get(0) : null;
+    }
+
     public List<Note> notes() {
         return notes;
     }

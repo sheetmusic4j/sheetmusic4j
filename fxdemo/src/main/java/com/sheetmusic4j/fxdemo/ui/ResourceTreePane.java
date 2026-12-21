@@ -35,9 +35,7 @@ public final class ResourceTreePane {
             @Override
             protected void updateItem(Path item, boolean empty) {
                 super.updateItem(item, empty);
-                setText(empty || item == null
-                        ? null
-                        : item.getFileName() != null ? item.getFileName().toString() : item.toString());
+                setText(empty || item == null ? null : label(item));
             }
         });
         tree.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> {
@@ -143,5 +141,9 @@ public final class ResourceTreePane {
                 return List.of();
             }
         }
+    }
+
+    private static String label(java.nio.file.Path item) {
+        return item.getFileName() != null ? item.getFileName().toString() : item.toString();
     }
 }

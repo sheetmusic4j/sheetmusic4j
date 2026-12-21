@@ -46,8 +46,7 @@ class MeasureSpacingTest {
         double m2Width = measures.get(1).width();
         // The first measure width includes the row-start header (clef/key/time),
         // so compare note-spacing capacity by removing that reserve.
-        double header = HorizontalSpacing.headerAdvance(Clef.treble(), KeySignature.cMajor(),
-                TimeSignature.fourFour(), options);
+        double header = HorizontalSpacing.headerAdvance(KeySignature.cMajor(), TimeSignature.fourFour(), options);
         double m1ContentWidth = m1Width - header;
         assertTrue(m2Width > m1ContentWidth * 1.5,
                 "16ths measure content should be at least 1.5x as wide as a 4-quarter content span; "

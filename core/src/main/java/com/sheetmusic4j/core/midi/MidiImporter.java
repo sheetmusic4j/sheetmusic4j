@@ -195,6 +195,17 @@ public final class MidiImporter implements ScoreReader {
         return notes;
     }
 
+    /** A beam continues through the note, starts or ends at it, or is a lone hook. */
+    private static Beam.State beamState(boolean before, boolean after, boolean hookBackward) {
+        if (before) {
+            return after ? Beam.State.CONTINUE : Beam.State.END;
+        }
+        if (after) {
+            return Beam.State.BEGIN;
+        }
+        return hookBackward ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK;
+    }
+
     private List<Bar> bars(Meta meta, int divisions, long end) {
         List<Bar> bars = new ArrayList<>();
         long at = 0;
@@ -425,11 +436,7 @@ public final class MidiImporter implements ScoreReader {
                     for (int level = 1; level <= levels(written.get(i)); level++) {
                         boolean before = i > from && levels(written.get(i - 1)) >= level;
                         boolean after = i < to - 1 && levels(written.get(i + 1)) >= level;
-                        Beam.State state = before && after ? Beam.State.CONTINUE
-                                : after ? Beam.State.BEGIN
-                                : before ? Beam.State.END
-                                : i > from ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK;
-                        beams.get(i).add(new Beam(level, state));
+                        beams.get(i).add(new Beam(level, beamState(before, after, i > from)));
                     }
                 }
             }

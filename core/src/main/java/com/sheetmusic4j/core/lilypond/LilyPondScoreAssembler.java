@@ -258,17 +258,21 @@ final class LilyPondScoreAssembler {
             if (last < 0) {
                 continue;
             }
-            GroupSymbol symbol = braced ? GroupSymbol.BRACE : switch (ctx.delimiter == null ? "" : ctx.delimiter) {
-                case "square" -> GroupSymbol.SQUARE;
-                case "brace" -> GroupSymbol.BRACE;
-                case "line" -> GroupSymbol.LINE;
-                case "none" -> GroupSymbol.NONE;
-                default -> GroupSymbol.BRACKET;
-            };
+            GroupSymbol symbol = braced ? GroupSymbol.BRACE : groupSymbol(ctx.delimiter);
             boolean choir = ctx.type.contains("Choir");
             score.addPartGroup(new PartGroup(++number, first, last, symbol, !choir,
                     ctx.instrumentName, ctx.shortInstrumentName));
         }
+    }
+
+    private static GroupSymbol groupSymbol(String delimiter) {
+        return switch (delimiter == null ? "" : delimiter) {
+            case "square" -> GroupSymbol.SQUARE;
+            case "brace" -> GroupSymbol.BRACE;
+            case "line" -> GroupSymbol.LINE;
+            case "none" -> GroupSymbol.NONE;
+            default -> GroupSymbol.BRACKET;
+        };
     }
 
     // ----- bar grid ------------------------------------------------------------------------------
@@ -555,7 +559,8 @@ final class LilyPondScoreAssembler {
             // Unmetered music (chant, cadenza from the start) shows no time signature.
             boolean unmetered = global.timeSignaturesHidden
                     || (global.times.isEmpty() && Boolean.TRUE.equals(global.cadenza.get(Fraction.ZERO)));
-            TimeSignature shownTime = unmetered ? null : printed(time == null ? TimeSignature.fourFour() : time);
+            TimeSignature effectiveTime = time == null ? TimeSignature.fourFour() : time;
+            TimeSignature shownTime = unmetered ? null : printed(effectiveTime);
             List<Clef> clefs = new ArrayList<>();
             for (Ctx staff : plan.staves) {
                 clefs.add(clefAt(staff, start));
@@ -1193,6 +1198,7 @@ final class LilyPondScoreAssembler {
                     repeat = Barline.Repeat.BACKWARD;
                 }
                 default -> {
+                    // Other values need no handling.
                 }
             }
         }

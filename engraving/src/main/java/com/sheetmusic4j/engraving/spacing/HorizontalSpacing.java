@@ -35,7 +35,7 @@ public final class HorizontalSpacing {
      * Callers use it to (a) size the header block, and (b) determine how much
      * space to reserve before the row's first measure.
      */
-    public static double headerAdvance(Clef clef, KeySignature key, TimeSignature time, LayoutOptions options) {
+    public static double headerAdvance(KeySignature key, TimeSignature time, LayoutOptions options) {
         double gap = options.staffLineGap();
         // Left padding + clef block. gap*0.5 opening pad + gap*3.5 clef space.
         double advance = 0.0;
@@ -74,14 +74,13 @@ public final class HorizontalSpacing {
                 continue;
             }
             int idx = Math.min(measureIndex, p.measures().size() - 1);
-            Clef clef = p.clefAt(idx, 0);
             KeySignature key = p.keyAt(idx);
             TimeSignature time = p.timeAt(idx);
             // Row-start header always shows clef + key; time only when it changed.
             TimeSignature timeToShow = (measureIndex == 0 || p.timeChangedAt(measureIndex))
                     ? time
                     : null;
-            max = Math.max(max, headerAdvance(clef, key, timeToShow, options));
+            max = Math.max(max, headerAdvance(key, timeToShow, options));
         }
         return max;
     }

@@ -340,13 +340,13 @@ public final class AbcWriter implements ScoreWriter {
     }
 
     private static void trimSpace(StringBuilder line) {
-        while (line.length() > 0 && line.charAt(line.length() - 1) == ' ') {
+        while (!line.isEmpty() && line.charAt(line.length() - 1) == ' ') {
             line.setLength(line.length() - 1);
         }
     }
 
     private static boolean beamedToNext(MusicElement element) {
-        Note note = element instanceof Note n ? n : element instanceof Chord c ? c.notes().get(0) : null;
+        Note note = Chord.firstNoteOf(element);
         return note != null && note.beams().stream().anyMatch(beam -> beam.number() == 1
                 && (beam.state() == Beam.State.BEGIN || beam.state() == Beam.State.CONTINUE));
     }
