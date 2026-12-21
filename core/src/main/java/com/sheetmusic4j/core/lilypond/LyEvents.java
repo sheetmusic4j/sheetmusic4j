@@ -430,7 +430,7 @@ final class LyEvents {
         return null;
     }
 
-    static boolean isPostEventCommand(String name) {
+    private static boolean isPostEventCommand(String name) {
         return DYNAMICS.contains(name) || IGNORED_POST_EVENTS.contains(name) || switch (name) {
             case "staccato", "staccatissimo", "accent", "marcato", "tenuto", "fermata", "upbow", "downbow", "arpeggio", "trill",
                  "cresc", "crescTextCresc", "decresc", "dim", "cr", "decr", "enddecr", "endcresc", "crescHairpin",

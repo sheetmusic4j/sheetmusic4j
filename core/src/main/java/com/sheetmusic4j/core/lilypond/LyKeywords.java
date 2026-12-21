@@ -53,37 +53,6 @@ final class LyKeywords {
             "ltoe", "rtoe", "halfopen", "startGroup", "stopGroup", BENDAFTER, "noBeam",
             "staccatissimo_", "ictus", "accentus", "circulus", "semicirculus", "augmentum");
 
-    static final Set<String> NO_ARGUMENT_COMMANDS = Set.of(
-            "numericTimeSignature", "defaultTimeSignature", "slurUp", "slurDown", "slurNeutral",
-            "slurDashed", "slurDotted", "slurSolid", "slurHalfDashed", "slurHalfSolid",
-            "tieUp", "tieDown", "tieNeutral", "tieDashed", "tieDotted", "tieSolid",
-            "phrasingSlurUp", "phrasingSlurDown", "phrasingSlurNeutral", "phrasingSlurDashed",
-            "phrasingSlurDotted", "phrasingSlurSolid", "dynamicUp", "dynamicDown", "dynamicNeutral",
-            "textLengthOn", "textLengthOff", "tupletUp", "tupletDown", "tupletNeutral",
-            "mergeDifferentlyHeadedOn", "mergeDifferentlyHeadedOff", "mergeDifferentlyDottedOn",
-            "mergeDifferentlyDottedOff", "shiftOn", "shiftOnn", "shiftOnnn", "shiftOff",
-            "showStaffSwitch", "hideStaffSwitch", "noBreak", "noPageBreak", "pageTurn", "noPageTurn",
-            "allowPageTurn", "breathe", "improvisationOn", "improvisationOff", "xNotesOn", "xNotesOff",
-            "harmonicsOn", "harmonicsOff", "easyHeadsOn", "easyHeadsOff", "aikenHeads", "aikenHeadsMinor",
-            "sacredHarpHeads", "sacredHarpHeadsMinor", "southernHarmonyHeads", "funkHeads", "walkerHeads",
-            "arpeggioArrowUp", "arpeggioArrowDown", "arpeggioNormal", "arpeggioBracket",
-            "arpeggioParenthesis", "arpeggioParenthesisDashed", "predefinedFretboardsOff",
-            "predefinedFretboardsOn", "deadNotesOn", "deadNotesOff", "germanChords", "semiGermanChords",
-            "italianChords", "frenchChords", "powerChords", "bassFigureExtendersOn",
-            "bassFigureExtendersOff", "bassFigureStaffAlignmentDown", "bassFigureStaffAlignmentUp",
-            "bassFigureStaffAlignmentNeutral", "pointAndClickOff", "pointAndClickOn", "markLengthOn",
-            "markLengthOff", "hideSplitTiedTabNotes", "showSplitTiedTabNotes", "tabFullNotation",
-            "voiceNeutralStyle", "voiceOneStyle", "voiceTwoStyle", "voiceThreeStyle", "voiceFourStyle",
-            "startStaff", "stopStaff", "teeny", "tiny", "small", "normalsize", "large", "huge",
-            "balloonLengthOn", "balloonLengthOff", "sostenutoOn", "sostenutoOff", "ligature",
-            "expandEmptyMeasures", "compressFullBarRests", "expandFullBarRests", "major", "minor",
-            "ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian", "default",
-            "rightHandFinger", "fine", "dalSegno", "caesura", "section", "codaMark", "segnoMark",
-            "inStaffSegno", "virgula", "breakDynamicSpan", "autoLineBreaksOff", "autoLineBreaksOn",
-            "autoPageBreaksOff", "autoPageBreaksOn", "unHideNotes_", "[", "]",
-            "pes", "flexa", "virga", "inclinatum", "deminutum", "quilisma", "oriscus", "stropha",
-            "auctum", "descendens", "ascendens", "cavum", "linea", "episemInitium", "episemFinis");
-
     private LyKeywords() {
     }
 }

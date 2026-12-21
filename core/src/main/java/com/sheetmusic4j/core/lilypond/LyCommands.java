@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.Optional;
 import java.util.Set;
 import com.sheetmusic4j.core.model.Fraction;
@@ -25,7 +26,6 @@ import static com.sheetmusic4j.core.lilypond.LyKeywords.REVERT;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.STEM_DIRECTION;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.TWEAK;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.UNSET;
-import static com.sheetmusic4j.core.lilypond.LyKeywords.NO_ARGUMENT_COMMANDS;
 
 /** Reads the backslash commands: music wrappers, notation changes, property settings and the rest. Part of {@link LilyPondParser}, which it calls back into for nested music. */
 final class LyCommands {
@@ -56,174 +56,175 @@ final class LyCommands {
         if (variable != null) {
             return new LyMusic.Empty();
         }
-        switch (name) {
+        LyMusic music = wrapperCommand(name, mode);
+        if (music == null) {
+            music = notationCommand(name);
+        }
+        if (music == null) {
+            music = propertyCommand(name, mode);
+        }
+        if (music == null) {
+            music = voiceAndStateCommand(name);
+        }
+        if (music == null) {
+            // Post-events, layout switches and unknown commands: assume they take no arguments.
+            return new LyMusic.Empty();
+        }
+        return music;
+    }
+
+    /** Commands that wrap music: relative, tuplets, repeats, grace notes, contexts, lyrics and markup. Null when {@code name} is not one of them. */
+    private LyMusic wrapperCommand(String name, Mode mode) {
+        return switch (name) {
             case "relative" -> {
                 LyMusic.RawPitch reference = parseOptionalPitch();
-                LyMusic body = p.parseMusic(mode);
-                return body == null ? new LyMusic.Empty() : new LyMusic.Relative(reference, body);
+                yield wrapped(mode, body -> new LyMusic.Relative(reference, body));
             }
             case "fixed" -> {
                 LyMusic.RawPitch reference = parseOptionalPitch();
-                LyMusic body = p.parseMusic(mode);
-                return body == null ? new LyMusic.Empty() : new LyMusic.Fixed(reference, body);
+                yield wrapped(mode, body -> new LyMusic.Fixed(reference, body));
             }
-            case "absolute" -> {
-                LyMusic body = p.parseMusic(mode);
-                return body == null ? new LyMusic.Empty() : new LyMusic.Fixed(null, body);
-            }
+            case "absolute" -> wrapped(mode, body -> new LyMusic.Fixed(null, body));
             case "transpose" -> {
                 LyMusic.RawPitch from = parseOptionalPitch();
                 LyMusic.RawPitch to = parseOptionalPitch();
-                LyMusic body = p.parseMusic(mode);
-                if (body == null) {
-                    return new LyMusic.Empty();
-                }
-                return from == null || to == null ? body : new LyMusic.Transpose(from, to, body);
+                yield wrapped(mode, body -> from == null || to == null ? body : new LyMusic.Transpose(from, to, body));
             }
-            case "tuplet" -> {
-                int[] ratio = parseFractionArgument();
-                s.skipWhitespace();
-                Fraction span = null;
-                if (Character.isDigit(s.peek())) {
-                    NoteType savedType = p.defaultType;
-                    int savedDots = p.defaultDots;
-                    Duration d = p.eventReader.parseDuration();
-                    p.defaultType = savedType;
-                    p.defaultDots = savedDots;
-                    span = d == null ? null : d.length();
-                }
-                LyMusic body = p.parseMusic(mode);
-                if (body == null || ratio == null) {
-                    return body == null ? new LyMusic.Empty() : body;
-                }
-                return new LyMusic.Tuplet(ratio[0], ratio[1], span, body);
-            }
+            case "tuplet" -> parseTuplet(mode);
             case "times" -> {
                 int[] ratio = parseFractionArgument();
-                LyMusic body = p.parseMusic(mode);
-                if (body == null || ratio == null) {
-                    return body == null ? new LyMusic.Empty() : body;
-                }
-                return new LyMusic.Tuplet(ratio[1], ratio[0], null, body);
+                yield wrapped(mode, body -> ratio == null ? body : new LyMusic.Tuplet(ratio[1], ratio[0], null, body));
             }
             case "scaleDurations" -> {
                 int[] ratio = parseFractionArgument();
-                LyMusic body = p.parseMusic(mode);
-                if (body == null || ratio == null) {
-                    return body == null ? new LyMusic.Empty() : body;
-                }
-                return new LyMusic.Scale(Fraction.of(ratio[0], ratio[1]), body);
+                yield wrapped(mode, body -> ratio == null ? body
+                        : new LyMusic.Scale(Fraction.of(ratio[0], ratio[1]), body));
             }
-            case "repeat" -> {
-                s.skipWhitespace();
-                String type = s.readIdentifier();
-                s.skipWhitespace();
-                int count = (int) Math.max(1, s.readInt(2));
-                LyMusic body = p.parseMusic(mode);
-                if (body == null) {
-                    return new LyMusic.Empty();
-                }
-                List<LyMusic> alternatives = new ArrayList<>();
-                int save = s.pos;
-                s.skipWhitespace();
-                if (s.peek() == '\\' && s.peekCommandName().equals("alternative")) {
-                    s.readCommandName();
-                    s.skipWhitespace();
-                    if (s.peek() == '{') {
-                        s.pos++;
-                        while (true) {
-                            s.skipWhitespace();
-                            if (s.atEnd()) {
-                                break;
-                            }
-                            if (s.peek() == '}') {
-                                s.pos++;
-                                break;
-                            }
-                            int before = s.pos;
-                            LyMusic alt = p.parseMusic(mode);
-                            if (alt != null && !(alt instanceof LyMusic.Empty)) {
-                                alternatives.add(alt);
-                            }
-                            if (s.pos == before) {
-                                s.pos++;
-                            }
-                        }
-                    }
-                } else {
-                    s.pos = save;
-                }
-                return new LyMusic.Repeat(type, count, body, alternatives);
-            }
+            case "repeat" -> parseRepeat(mode);
             case "alternative", "volta" -> {
                 if (name.equals("volta")) {
                     s.skipWhitespace();
                     s.readNumberToken();
                 }
-                LyMusic body = p.parseMusic(mode);
-                return body == null ? new LyMusic.Empty() : body;
+                yield wrapped(mode, body -> body);
             }
-            case "grace", "acciaccatura", "appoggiatura", "slashedGrace" -> {
-                LyMusic body = p.parseMusic(mode);
-                return body == null ? new LyMusic.Empty() : new LyMusic.Grace(body);
-            }
-            case "afterGrace" -> {
-                s.skipWhitespace();
-                if (Character.isDigit(s.peek())) {
-                    parseFractionArgument();
-                }
-                LyMusic main = p.parseMusic(mode);
-                LyMusic grace = p.parseMusic(mode);
-                if (main == null) {
-                    return new LyMusic.Empty();
-                }
-                return grace == null ? main : new LyMusic.Seq(List.of(main, new LyMusic.Grace(grace)));
-            }
-            case "new", "context" -> {
-                return parseContext(name.equals("new"), mode);
-            }
+            case "grace", "acciaccatura", "appoggiatura", "slashedGrace" -> wrapped(mode, LyMusic.Grace::new);
+            case "afterGrace" -> parseAfterGrace(mode);
+            case "new", "context" -> parseContext(name.equals("new"), mode);
             case "lyricsto" -> {
                 s.skipWhitespace();
                 String voice = s.peek() == '"' ? s.readString() : s.readIdentifier();
-                return new LyMusic.LyricsTo(voice, p.lyricReader.parseLyricsArgument());
+                yield new LyMusic.LyricsTo(voice, p.lyricReader.parseLyricsArgument());
             }
-            case "addlyrics" -> {
-                return p.lyricReader.parseLyricsArgument();
-            }
-            case LYRICMODE, LYRICS -> {
-                return p.lyricReader.parseLyricsArgument();
-            }
-            case "chordmode" -> {
-                LyMusic body = p.parseMusic(Mode.CHORDS);
-                return body == null ? new LyMusic.Empty() : body;
-            }
-            case "chords" -> {
-                LyMusic body = p.parseMusic(Mode.CHORDS);
-                return body == null ? new LyMusic.Empty()
-                        : new LyMusic.Context("ChordNames", null, true, Map.of(), body);
-            }
-            case "drummode", "drums" -> {
-                LyMusic body = p.parseMusic(Mode.DRUMS);
-                if (body == null) {
-                    return new LyMusic.Empty();
-                }
-                return name.equals("drums") ? new LyMusic.Context("DrumStaff", null, true, Map.of(), body) : body;
-            }
-            case "figuremode", "figures", "notemode" -> {
-                if (name.equals("notemode")) {
-                    LyMusic body = p.parseMusic(Mode.NOTES);
-                    return body == null ? new LyMusic.Empty() : body;
-                }
+            case "addlyrics", LYRICMODE, LYRICS -> p.lyricReader.parseLyricsArgument();
+            case "chordmode" -> wrapped(Mode.CHORDS, body -> body);
+            case "chords" -> wrapped(Mode.CHORDS, body -> new LyMusic.Context("ChordNames", null, true, Map.of(), body));
+            case "drummode" -> wrapped(Mode.DRUMS, body -> body);
+            case "drums" -> wrapped(Mode.DRUMS, body -> new LyMusic.Context("DrumStaff", null, true, Map.of(), body));
+            case "notemode" -> wrapped(Mode.NOTES, body -> body);
+            case "figuremode", "figures" -> {
                 s.skipWhitespace();
                 if (s.peek() == '{') {
                     s.skipBalancedBlock();
                 }
-                return new LyMusic.Empty();
+                yield new LyMusic.Empty();
             }
             case MARKUP, MARKUPLIST -> {
                 p.markupReader.parseMarkupArgument();
-                return new LyMusic.Empty();
+                yield new LyMusic.Empty();
             }
+            default -> null;
+        };
+    }
+
+    /** The music that follows, wrapped by {@code wrap}; nothing (empty) when no music follows. */
+    private LyMusic wrapped(Mode mode, UnaryOperator<LyMusic> wrap) {
+        LyMusic body = p.parseMusic(mode);
+        return body == null ? new LyMusic.Empty() : wrap.apply(body);
+    }
+
+    /** {@code \tuplet n/d [duration] music}: the optional span is read without touching the default duration. */
+    private LyMusic parseTuplet(Mode mode) {
+        int[] ratio = parseFractionArgument();
+        s.skipWhitespace();
+        Fraction span = null;
+        if (Character.isDigit(s.peek())) {
+            NoteType savedType = p.defaultType;
+            int savedDots = p.defaultDots;
+            Duration d = p.eventReader.parseDuration();
+            p.defaultType = savedType;
+            p.defaultDots = savedDots;
+            span = d == null ? null : d.length();
+        }
+        Fraction written = span;
+        return wrapped(mode, body -> ratio == null ? body : new LyMusic.Tuplet(ratio[0], ratio[1], written, body));
+    }
+
+    /** {@code \repeat type count music [\alternative { ... }]}. */
+    private LyMusic parseRepeat(Mode mode) {
+        s.skipWhitespace();
+        String type = s.readIdentifier();
+        s.skipWhitespace();
+        int count = (int) Math.max(1, s.readInt(2));
+        LyMusic body = p.parseMusic(mode);
+        if (body == null) {
+            return new LyMusic.Empty();
+        }
+        int save = s.pos;
+        s.skipWhitespace();
+        if (s.peek() == '\\' && s.peekCommandName().equals("alternative")) {
+            s.readCommandName();
+            return new LyMusic.Repeat(type, count, body, parseAlternatives(mode));
+        }
+        s.pos = save;
+        return new LyMusic.Repeat(type, count, body, List.of());
+    }
+
+    /** The music items of a {@code { ... }} block after {@code \alternative}; none without the block. */
+    private List<LyMusic> parseAlternatives(Mode mode) {
+        List<LyMusic> alternatives = new ArrayList<>();
+        s.skipWhitespace();
+        if (s.peek() != '{') {
+            return alternatives;
+        }
+        s.pos++;
+        while (true) {
+            s.skipWhitespace();
+            if (s.atEnd()) {
+                break;
+            }
+            if (s.peek() == '}') {
+                s.pos++;
+                break;
+            }
+            int before = s.pos;
+            LyMusic alt = p.parseMusic(mode);
+            if (alt != null && !(alt instanceof LyMusic.Empty)) {
+                alternatives.add(alt);
+            }
+            if (s.pos == before) {
+                s.pos++;
+            }
+        }
+        return alternatives;
+    }
+
+    private LyMusic parseAfterGrace(Mode mode) {
+        s.skipWhitespace();
+        if (Character.isDigit(s.peek())) {
+            parseFractionArgument();
+        }
+        LyMusic main = p.parseMusic(mode);
+        LyMusic grace = p.parseMusic(mode);
+        if (main == null) {
+            return new LyMusic.Empty();
+        }
+        return grace == null ? main : new LyMusic.Seq(List.of(main, new LyMusic.Grace(grace)));
+    }
+
+    /** Commands that change the notation: time, key, clef, bars, tempo and marks. Null when {@code name} is not one of them. */
+    private LyMusic notationCommand(String name) {
+        switch (name) {
             case "time" -> {
                 s.skipWhitespace();
                 // Optional beat structure: `\time 2,2,3 7/8`.
@@ -302,6 +303,15 @@ final class LyCommands {
                 Markup m = p.markupReader.parseMarkupArgument();
                 return m.text().isBlank() ? new LyMusic.Empty() : new LyMusic.TextMark(m.text());
             }
+            default -> {
+                return null;
+            }
+        }
+    }
+
+    /** Property settings, tags, skips and the other commands whose arguments are only read past. Null when {@code name} is not one of them. */
+    private LyMusic propertyCommand(String name, Mode mode) {
+        switch (name) {
             case "set", OVERRIDE, UNSET, REVERT -> {
                 return parsePropertyCommand(name);
             }
@@ -372,6 +382,15 @@ final class LyCommands {
                 s.pos -= name.length() + 1;
                 return p.eventReader.parseEvent(LyMusic.Event.Kind.REPEAT_NOTE, List.of());
             }
+            default -> {
+                return null;
+            }
+        }
+    }
+
+    /** Voice, stem, staff, beam and melisma switches, and the bar lines of chant notation. Null when {@code name} is not one of them. */
+    private LyMusic voiceAndStateCommand(String name) {
+        switch (name) {
             case "voiceOne" -> {
                 return new LyMusic.VoiceStyle(1);
             }
@@ -447,14 +466,11 @@ final class LyCommands {
                 return new LyMusic.Empty();
             }
             default -> {
-                if (LyEvents.isPostEventCommand(name) || NO_ARGUMENT_COMMANDS.contains(name)) {
-                    return new LyMusic.Empty();
-                }
-                // Unknown command: assume it takes no arguments.
-                return new LyMusic.Empty();
+                return null;
             }
         }
     }
+
 
     private LyMusic parseContext(boolean create, Mode mode) {
         s.skipWhitespace();
