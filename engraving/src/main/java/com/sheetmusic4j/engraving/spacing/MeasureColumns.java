@@ -578,6 +578,14 @@ public final class MeasureColumns {
             }
             return shift;
         }
+
+        private static List<Note> notesOf(MusicElement element) {
+            return switch (element) {
+                case Note note -> List.of(note);
+                case Chord chord -> chord.notes();
+                default -> List.of();
+            };
+        }
     }
 
     /**
@@ -596,14 +604,6 @@ public final class MeasureColumns {
             }
         }
         return shortest == Double.MAX_VALUE ? delta : shortest;
-    }
-
-    private static List<Note> notesOf(MusicElement element) {
-        return switch (element) {
-            case Note note -> List.of(note);
-            case Chord chord -> chord.notes();
-            default -> List.of();
-        };
     }
 
     /**

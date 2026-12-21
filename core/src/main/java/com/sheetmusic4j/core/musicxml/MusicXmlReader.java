@@ -679,6 +679,184 @@ public final class MusicXmlReader implements ScoreReader {
                 measure.addElement(harmony);
             }
         }
+
+        /**
+         * Applies one {@code <barline>} (style, repeat and volta ending) to the
+         * measure; consumes the element. A barline without a location is the one
+         * closing the measure.
+         */
+        private void readBarline(XMLStreamReader reader, Measure.Builder measure, String[] openEnding)
+                throws XMLStreamException {
+            boolean left = "left".equals(reader.getAttributeValue(null, LOCATION));
+            String style = "";
+            String repeat = "";
+            while (reader.hasNext()) {
+                int event = reader.next();
+                if (event == XMLStreamConstants.START_ELEMENT) {
+                    switch (reader.getLocalName()) {
+                        case BAR_STYLE -> style = readText(reader).trim();
+                        case "repeat" -> {
+                            repeat = Objects.toString(reader.getAttributeValue(null, DIRECTION), "");
+                            skipElement(reader);
+                        }
+                        case "ending" -> {
+                            if (START.equals(reader.getAttributeValue(null, TYPE))) {
+                                openEnding[0] = reader.getAttributeValue(null, NUMBER);
+                                measure.ending(openEnding[0]);
+                            } else {
+                                openEnding[0] = null; // "stop" or "discontinue": this measure is the last
+                            }
+                            skipElement(reader);
+                        }
+                        default -> skipElement(reader);
+                    }
+                } else if (event == XMLStreamConstants.END_ELEMENT && BARLINE.equals(reader.getLocalName())) {
+                    break;
+                }
+            }
+            applyBarline(measure, left, style, repeat);
+        }
+
+        /**
+         * The {@code <duration>} of a {@code <backup>} or {@code <forward>}
+         * element, in divisions; consumes the element.
+         */
+        private int readDuration(XMLStreamReader reader, String elementName) throws XMLStreamException {
+            int duration = 0;
+            while (reader.hasNext()) {
+                int event = reader.next();
+                if (event == XMLStreamConstants.START_ELEMENT) {
+                    if (DURATION.equals(reader.getLocalName())) {
+                        duration = parseIntOr(readText(reader), 0);
+                    } else {
+                        skipElement(reader);
+                    }
+                } else if (event == XMLStreamConstants.END_ELEMENT && elementName.equals(reader.getLocalName())) {
+                    break;
+                }
+            }
+            return Math.max(duration, 0);
+        }
+
+        private void flushChord(Measure.Builder measure, List<Note> pendingChord) {
+            if (pendingChord.isEmpty()) {
+                return;
+            }
+            if (pendingChord.size() == 1) {
+                measure.addElement(pendingChord.get(0));
+            } else {
+                measure.addElement(new Chord(new ArrayList<>(pendingChord)));
+            }
+            pendingChord.clear();
+        }
+
+        /**
+         * Reads one {@code <attributes>} block, merging it onto whatever this
+         * measure's previous {@code <attributes>} block(s) already established
+         * (see the comment in {@link #readMeasure}). A field this block doesn't
+         * mention falls back to {@code previousInMeasure}'s value instead of
+         * coming out empty; {@code clefsByStaff} is shared across every
+         * {@code <attributes>} block in the measure so a partial clef change
+         * (naming only one {@code number}) updates just that staff's entry
+         * while every other staff's clef is carried forward unchanged.
+         */
+        private Attributes readAttributes(XMLStreamReader reader, int[] divisions,
+                                           Attributes previousInMeasure, Map<Integer, Clef> clefsByStaff)
+                throws XMLStreamException {
+            AttributesParse parse = new AttributesParse(divisions, clefsByStaff);
+            while (reader.hasNext()) {
+                int event = reader.next();
+                if (event == XMLStreamConstants.START_ELEMENT) {
+                    parse.element(reader);
+                } else if (event == XMLStreamConstants.END_ELEMENT && ATTRIBUTES.equals(reader.getLocalName())) {
+                    break;
+                }
+            }
+            return parse.build(previousInMeasure);
+        }
+
+        /**
+         * Parse a MusicXML {@code <direction>} block. Returns {@code null} when
+         * the block contains no recognised {@code <direction-type>} child
+         * (segno/coda, octave shifts — still deferred). The
+         * {@code placement} attribute drives {@link Placement}; when a
+         * {@code <direction>} carries multiple {@code <direction-type>} children
+         * only the first recognised one wins.
+         */
+        private Direction readDirection(XMLStreamReader reader) throws XMLStreamException {
+            Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
+            DirectionType type = null;
+            while (reader.hasNext()) {
+                int event = reader.next();
+                if (event == XMLStreamConstants.START_ELEMENT) {
+                    if (DIRECTION_TYPE.equals(reader.getLocalName())) {
+                        DirectionType parsed = readDirectionType(reader);
+                        if (type == null && parsed != null) {
+                            type = parsed;
+                        }
+                    } else {
+                        // <sound>, <offset>, <staff>, <voice>, ... — skip for MVP.
+                        skipElement(reader);
+                    }
+                } else if (event == XMLStreamConstants.END_ELEMENT && DIRECTION.equals(reader.getLocalName())) {
+                    break;
+                }
+            }
+            if (type == null) {
+                return null;
+            }
+            return new Direction(type, placement);
+        }
+
+        /**
+         * Parse a MusicXML {@code <harmony>} block into a {@link Harmony}
+         * element. Returns {@code null} when the block contains no usable data
+         * (missing root and kind). Unsupported children ({@code <degree>},
+         * {@code <function>}, {@code <frame>}) are skipped for MVP.
+         */
+        private Harmony readHarmony(XMLStreamReader reader, int[] offset) throws XMLStreamException {
+            Harmony.Root[] root = new Harmony.Root[1];
+            Harmony.Bass[] bass = new Harmony.Bass[1];
+            HarmonyKind[] kind = new HarmonyKind[1];
+            String[] textOverride = new String[1];
+            eachChild(reader, HARMONY, name -> {
+                switch (name) {
+                    case ROOT -> root[0] = readRoot(reader);
+                    case KIND -> {
+                        String attr = reader.getAttributeValue(null, TEXT);
+                        kind[0] = HarmonyKind.fromXml(readText(reader));
+                        if (attr != null && !attr.isBlank()) {
+                            textOverride[0] = attr;
+                        }
+                    }
+                    case BASS -> bass[0] = readBass(reader);
+                    case "offset" -> offset[0] = parseIntOr(readText(reader), 0);
+                    default -> skipElement(reader);
+                }
+            });
+            if (root[0] == null && kind[0] == null) {
+                return null;
+            }
+            // MusicXML requires a root; if the source omitted it, the kind is kept on a synthetic C root.
+            return new Harmony(root[0] != null ? root[0] : new Harmony.Root(Step.C, 0),
+                    kind[0] != null ? kind[0] : HarmonyKind.OTHER,
+                    Optional.ofNullable(bass[0]),
+                    Optional.ofNullable(textOverride[0]));
+        }
+
+        private ParsedNote readNote(XMLStreamReader reader, int divisions, List<Pitch> graceNotes)
+                throws XMLStreamException {
+            NoteParse parse = new NoteParse(!"no".equals(reader.getAttributeValue(null, PRINT_OBJECT)));
+            while (reader.hasNext()) {
+                int event = reader.next();
+                if (event == XMLStreamConstants.START_ELEMENT) {
+                    parse.element(reader);
+                } else if (event == XMLStreamConstants.END_ELEMENT && NOTE.equals(reader.getLocalName())) {
+                    break;
+                }
+            }
+            return parse.build(divisions, graceNotes);
+        }
     }
 
     /** A chord symbol waiting for the point in the bar its {@code <offset>} puts it at (in quarters). */
@@ -754,81 +932,6 @@ public final class MusicXmlReader implements ScoreReader {
         return pieces;
     }
 
-    /**
-     * A {@code <tuplet>} element with its optional {@code <tuplet-actual>} and {@code <tuplet-normal>} counts;
-     * {@code null} for an unknown type.
-     */
-    private Tuplet readTuplet(XMLStreamReader reader) throws XMLStreamException {
-        int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
-        String type = reader.getAttributeValue(null, TYPE);
-        boolean bracket = !"no".equals(reader.getAttributeValue(null, "bracket"));
-        Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
-        int actual = 0;
-        int normal = 0;
-        boolean inActual = false;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "tuplet-actual" -> inActual = true;
-                    case "tuplet-normal" -> inActual = false;
-                    case "tuplet-number" -> {
-                        int count = parseIntOr(readText(reader), 0);
-                        if (inActual) {
-                            actual = count;
-                        } else {
-                            normal = count;
-                        }
-                    }
-                    default -> { /* note types and dots of the portions are not kept */ }
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && TUPLET.equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        if (START.equals(type)) {
-            return new Tuplet(number, Tuplet.Type.START, bracket, actual, normal, placement);
-        }
-        return STOP.equals(type) ? new Tuplet(number, Tuplet.Type.STOP, bracket) : null;
-    }
-
-    /**
-     * Applies one {@code <barline>} (style, repeat and volta ending) to the
-     * measure; consumes the element. A barline without a location is the one
-     * closing the measure.
-     */
-    private void readBarline(XMLStreamReader reader, Measure.Builder measure, String[] openEnding)
-            throws XMLStreamException {
-        boolean left = "left".equals(reader.getAttributeValue(null, LOCATION));
-        String style = "";
-        String repeat = "";
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case BAR_STYLE -> style = readText(reader).trim();
-                    case "repeat" -> {
-                        repeat = Objects.toString(reader.getAttributeValue(null, DIRECTION), "");
-                        skipElement(reader);
-                    }
-                    case "ending" -> {
-                        if (START.equals(reader.getAttributeValue(null, TYPE))) {
-                            openEnding[0] = reader.getAttributeValue(null, NUMBER);
-                            measure.ending(openEnding[0]);
-                        } else {
-                            openEnding[0] = null; // "stop" or "discontinue": this measure is the last
-                        }
-                        skipElement(reader);
-                    }
-                    default -> skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && BARLINE.equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        applyBarline(measure, left, style, repeat);
-    }
-
     /** The bar line at the left or right of a measure from its style and repeat direction. */
     private static void applyBarline(Measure.Builder measure, boolean left, String style, String repeat) {
         if (left) {
@@ -850,27 +953,6 @@ public final class MusicXmlReader implements ScoreReader {
     }
 
     /**
-     * The {@code <duration>} of a {@code <backup>} or {@code <forward>}
-     * element, in divisions; consumes the element.
-     */
-    private int readDuration(XMLStreamReader reader, String elementName) throws XMLStreamException {
-        int duration = 0;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                if (DURATION.equals(reader.getLocalName())) {
-                    duration = parseIntOr(readText(reader), 0);
-                } else {
-                    skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && elementName.equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        return Math.max(duration, 0);
-    }
-
-    /**
      * An invisible rest filling a gap of {@code length} quarter notes in the
      * given voice.
      */
@@ -881,43 +963,6 @@ public final class MusicXmlReader implements ScoreReader {
                 .voice(key.voice())
                 .visible(false)
                 .build();
-    }
-
-    private void flushChord(Measure.Builder measure, List<Note> pendingChord) {
-        if (pendingChord.isEmpty()) {
-            return;
-        }
-        if (pendingChord.size() == 1) {
-            measure.addElement(pendingChord.get(0));
-        } else {
-            measure.addElement(new Chord(new ArrayList<>(pendingChord)));
-        }
-        pendingChord.clear();
-    }
-
-    /**
-     * Reads one {@code <attributes>} block, merging it onto whatever this
-     * measure's previous {@code <attributes>} block(s) already established
-     * (see the comment in {@link #readMeasure}). A field this block doesn't
-     * mention falls back to {@code previousInMeasure}'s value instead of
-     * coming out empty; {@code clefsByStaff} is shared across every
-     * {@code <attributes>} block in the measure so a partial clef change
-     * (naming only one {@code number}) updates just that staff's entry
-     * while every other staff's clef is carried forward unchanged.
-     */
-    private Attributes readAttributes(XMLStreamReader reader, int[] divisions,
-                                       Attributes previousInMeasure, Map<Integer, Clef> clefsByStaff)
-            throws XMLStreamException {
-        AttributesParse parse = new AttributesParse(divisions, clefsByStaff);
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                parse.element(reader);
-            } else if (event == XMLStreamConstants.END_ELEMENT && ATTRIBUTES.equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        return parse.build(previousInMeasure);
     }
 
     /** What an {@code <attributes>} block states; what it leaves out is taken from the one before it. */
@@ -974,6 +1019,35 @@ public final class MusicXmlReader implements ScoreReader {
                     : orPrevious(null, previous, Attributes::timeSignature));
             return builder.build();
         }
+
+        private Clef readClef(XMLStreamReader reader) throws XMLStreamException {
+            ClefSign clefSign = null;
+            Integer clefLine = null;
+            int octaveChange = 0;
+            while (reader.hasNext()) {
+                int event = reader.next();
+                if (event == XMLStreamConstants.START_ELEMENT) {
+                    switch (reader.getLocalName()) {
+                        case SIGN -> clefSign = ClefSign.fromXml(readText(reader));
+                        case LINE -> clefLine = parseIntOr(readText(reader), 2);
+                        case "clef-octave-change" -> octaveChange = parseIntOr(readText(reader), 0);
+                        default -> { /* ignore */ }
+                    }
+                } else if (event == XMLStreamConstants.END_ELEMENT && CLEF.equals(reader.getLocalName())) {
+                    break;
+                }
+            }
+            if (clefSign == null) {
+                return null;
+            }
+            int defaultLine = switch (clefSign) {
+                case F -> 4;
+                case C -> 3;
+                case G -> 2;
+                default -> 2;
+            };
+            return new Clef(clefSign, clefLine != null ? clefLine : defaultLine, octaveChange);
+        }
     }
 
     private static TimeSignature.Symbol timeSymbolOf(String symbol) {
@@ -989,68 +1063,6 @@ public final class MusicXmlReader implements ScoreReader {
             return value;
         }
         return getter.apply(previous).orElse(null);
-    }
-
-    private Clef readClef(XMLStreamReader reader) throws XMLStreamException {
-        ClefSign clefSign = null;
-        Integer clefLine = null;
-        int octaveChange = 0;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case SIGN -> clefSign = ClefSign.fromXml(readText(reader));
-                    case LINE -> clefLine = parseIntOr(readText(reader), 2);
-                    case "clef-octave-change" -> octaveChange = parseIntOr(readText(reader), 0);
-                    default -> { /* ignore */ }
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && CLEF.equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        if (clefSign == null) {
-            return null;
-        }
-        int defaultLine = switch (clefSign) {
-            case F -> 4;
-            case C -> 3;
-            case G -> 2;
-            default -> 2;
-        };
-        return new Clef(clefSign, clefLine != null ? clefLine : defaultLine, octaveChange);
-    }
-
-    /**
-     * Parse a MusicXML {@code <direction>} block. Returns {@code null} when
-     * the block contains no recognised {@code <direction-type>} child
-     * (segno/coda, octave shifts — still deferred). The
-     * {@code placement} attribute drives {@link Placement}; when a
-     * {@code <direction>} carries multiple {@code <direction-type>} children
-     * only the first recognised one wins.
-     */
-    private Direction readDirection(XMLStreamReader reader) throws XMLStreamException {
-        Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
-        DirectionType type = null;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                if (DIRECTION_TYPE.equals(reader.getLocalName())) {
-                    DirectionType parsed = readDirectionType(reader);
-                    if (type == null && parsed != null) {
-                        type = parsed;
-                    }
-                } else {
-                    // <sound>, <offset>, <staff>, <voice>, ... — skip for MVP.
-                    skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && DIRECTION.equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        if (type == null) {
-            return null;
-        }
-        return new Direction(type, placement);
     }
 
     /** The {@code <words>} of a direction-type, which may come in several pieces. */
@@ -1182,42 +1194,6 @@ public final class MusicXmlReader implements ScoreReader {
     }
 
     /**
-     * Parse a MusicXML {@code <harmony>} block into a {@link Harmony}
-     * element. Returns {@code null} when the block contains no usable data
-     * (missing root and kind). Unsupported children ({@code <degree>},
-     * {@code <function>}, {@code <frame>}) are skipped for MVP.
-     */
-    private Harmony readHarmony(XMLStreamReader reader, int[] offset) throws XMLStreamException {
-        Harmony.Root[] root = new Harmony.Root[1];
-        Harmony.Bass[] bass = new Harmony.Bass[1];
-        HarmonyKind[] kind = new HarmonyKind[1];
-        String[] textOverride = new String[1];
-        eachChild(reader, HARMONY, name -> {
-            switch (name) {
-                case ROOT -> root[0] = readRoot(reader);
-                case KIND -> {
-                    String attr = reader.getAttributeValue(null, TEXT);
-                    kind[0] = HarmonyKind.fromXml(readText(reader));
-                    if (attr != null && !attr.isBlank()) {
-                        textOverride[0] = attr;
-                    }
-                }
-                case BASS -> bass[0] = readBass(reader);
-                case "offset" -> offset[0] = parseIntOr(readText(reader), 0);
-                default -> skipElement(reader);
-            }
-        });
-        if (root[0] == null && kind[0] == null) {
-            return null;
-        }
-        // MusicXML requires a root; if the source omitted it, the kind is kept on a synthetic C root.
-        return new Harmony(root[0] != null ? root[0] : new Harmony.Root(Step.C, 0),
-                kind[0] != null ? kind[0] : HarmonyKind.OTHER,
-                Optional.ofNullable(bass[0]),
-                Optional.ofNullable(textOverride[0]));
-    }
-
-    /**
      * Parse the {@code <root>} child of a {@code <harmony>} element.
      * {@code <root-step>} is mandatory; {@code <root-alter>} defaults to 0.
      */
@@ -1264,20 +1240,6 @@ public final class MusicXmlReader implements ScoreReader {
         } catch (IllegalArgumentException e) {
             return null;
         }
-    }
-
-    private ParsedNote readNote(XMLStreamReader reader, int divisions, List<Pitch> graceNotes)
-            throws XMLStreamException {
-        NoteParse parse = new NoteParse(!"no".equals(reader.getAttributeValue(null, PRINT_OBJECT)));
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                parse.element(reader);
-            } else if (event == XMLStreamConstants.END_ELEMENT && NOTE.equals(reader.getLocalName())) {
-                break;
-            }
-        }
-        return parse.build(divisions, graceNotes);
     }
 
     private static final Map<String, Articulation> ARTICULATION_ELEMENTS = Map.of(
@@ -1431,28 +1393,66 @@ public final class MusicXmlReader implements ScoreReader {
             }
             return ParsedNote.note(nb.build(), chord, grace);
         }
-    }
 
-    /**
-     * Parse a {@code <lyric>} element. Returns {@code null} when the
-     * accumulated text is blank so the caller can drop the placeholder
-     * entry.
-     */
-    private Lyric readLyric(XMLStreamReader reader) throws XMLStreamException {
-        int verse = Math.max(1, parseIntOr(reader.getAttributeValue(null, NUMBER), 1));
-        Syllabic[] syllabic = {Syllabic.SINGLE};
-        StringBuilder text = new StringBuilder();
-        eachChild(reader, LYRIC, name -> {
-            if (name.equals("syllabic")) {
-                syllabic[0] = Syllabic.fromXml(readText(reader));
-            } else if (name.equals(TEXT)) {
-                appendLyricChunk(text, readText(reader));
-            } else {
-                skipElement(reader);
+        /**
+         * A {@code <tuplet>} element with its optional {@code <tuplet-actual>} and {@code <tuplet-normal>} counts;
+         * {@code null} for an unknown type.
+         */
+        private Tuplet readTuplet(XMLStreamReader reader) throws XMLStreamException {
+            int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
+            String type = reader.getAttributeValue(null, TYPE);
+            boolean bracket = !"no".equals(reader.getAttributeValue(null, "bracket"));
+            Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
+            int actual = 0;
+            int normal = 0;
+            boolean inActual = false;
+            while (reader.hasNext()) {
+                int event = reader.next();
+                if (event == XMLStreamConstants.START_ELEMENT) {
+                    switch (reader.getLocalName()) {
+                        case "tuplet-actual" -> inActual = true;
+                        case "tuplet-normal" -> inActual = false;
+                        case "tuplet-number" -> {
+                            int count = parseIntOr(readText(reader), 0);
+                            if (inActual) {
+                                actual = count;
+                            } else {
+                                normal = count;
+                            }
+                        }
+                        default -> { /* note types and dots of the portions are not kept */ }
+                    }
+                } else if (event == XMLStreamConstants.END_ELEMENT && TUPLET.equals(reader.getLocalName())) {
+                    break;
+                }
             }
-        });
-        String result = text.toString().trim();
-        return result.isEmpty() ? null : new Lyric(result, syllabic[0], verse);
+            if (START.equals(type)) {
+                return new Tuplet(number, Tuplet.Type.START, bracket, actual, normal, placement);
+            }
+            return STOP.equals(type) ? new Tuplet(number, Tuplet.Type.STOP, bracket) : null;
+        }
+
+        /**
+         * Parse a {@code <lyric>} element. Returns {@code null} when the
+         * accumulated text is blank so the caller can drop the placeholder
+         * entry.
+         */
+        private Lyric readLyric(XMLStreamReader reader) throws XMLStreamException {
+            int verse = Math.max(1, parseIntOr(reader.getAttributeValue(null, NUMBER), 1));
+            Syllabic[] syllabic = {Syllabic.SINGLE};
+            StringBuilder text = new StringBuilder();
+            eachChild(reader, LYRIC, name -> {
+                if (name.equals("syllabic")) {
+                    syllabic[0] = Syllabic.fromXml(readText(reader));
+                } else if (name.equals(TEXT)) {
+                    appendLyricChunk(text, readText(reader));
+                } else {
+                    skipElement(reader);
+                }
+            });
+            String result = text.toString().trim();
+            return result.isEmpty() ? null : new Lyric(result, syllabic[0], verse);
+        }
     }
 
     /** Joins the pieces of a syllable ({@code <text>} elements), a space apart. */

@@ -233,14 +233,14 @@ final class AbcVoices {
                 addStaff(parts, braced, List.of(id), bracket);
             }
         }
-    }
 
-    private static void addStaff(List<Staves> parts, List<List<String>> braced, List<String> staff,
-                                 boolean bracket) {
-        if (braced != null) {
-            braced.add(staff);
-        } else {
-            parts.add(new Staves(List.of(staff), bracket));
+        private static void addStaff(List<Staves> parts, List<List<String>> braced, List<String> staff,
+                                     boolean bracket) {
+            if (braced != null) {
+                braced.add(staff);
+            } else {
+                parts.add(new Staves(List.of(staff), bracket));
+            }
         }
     }
 

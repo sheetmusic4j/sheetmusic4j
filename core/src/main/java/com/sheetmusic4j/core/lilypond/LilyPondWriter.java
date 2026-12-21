@@ -651,6 +651,14 @@ public final class LilyPondWriter implements ScoreWriter {
                 token.append('(');
             }
         }
+
+        /** {@code s} for an invisible rest, {@code R} for a whole-measure rest, {@code r} otherwise. */
+        private static char restLetter(Rest rest, boolean wholeMeasure) {
+            if (!rest.visible()) {
+                return 's';
+            }
+            return wholeMeasure ? 'R' : 'r';
+        }
     }
 
     private static void appendPitchToken(StringBuilder line, Pitch pitch) {
@@ -792,11 +800,4 @@ public final class LilyPondWriter implements ScoreWriter {
     }
 
     
-    /** {@code s} for an invisible rest, {@code R} for a whole-measure rest, {@code r} otherwise. */
-    private static char restLetter(Rest rest, boolean wholeMeasure) {
-        if (!rest.visible()) {
-            return 's';
-        }
-        return wholeMeasure ? 'R' : 'r';
-    }
 }
