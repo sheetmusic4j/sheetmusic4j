@@ -235,12 +235,7 @@ public final class MusicXmlReader implements ScoreReader {
                     case "part-group" -> handlePartGroup(reader, score, openGroups, scorePartCount[0]);
                     case "part" -> {
                         String id = reader.getAttributeValue(null, "id");
-                        ScorePartInfo info = scoreParts.get(id);
-                        Part.Builder part = Part.builder(id)
-                                .name(info != null ? info.name() : null)
-                                .abbreviation(info != null ? info.abbreviation() : null)
-                                .namePrinted(info == null || info.namePrinted())
-                                .abbreviationPrinted(info == null || info.abbreviationPrinted());
+                        Part.Builder part = partBuilder(id, scoreParts.get(id));
                         partBuilders.put(id, part);
                         partOrder.add(id);
                         readPart(reader, part);
@@ -254,6 +249,16 @@ public final class MusicXmlReader implements ScoreReader {
             score.addPart(partBuilders.get(id).build());
         }
         return score.build();
+    }
+
+    /** A part builder named as the {@code <score-part>} declared it (or unnamed without one). */
+    private static Part.Builder partBuilder(String id, ScorePartInfo info) {
+        Part.Builder part = Part.builder(id);
+        if (info != null) {
+            part.name(info.name()).abbreviation(info.abbreviation())
+                    .namePrinted(info.namePrinted()).abbreviationPrinted(info.abbreviationPrinted());
+        }
+        return part;
     }
 
     /**
@@ -381,16 +386,12 @@ public final class MusicXmlReader implements ScoreReader {
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
                     case "credit-type" -> {
-                        String text = readText(reader);
-                        if (creditType == null && text != null && !text.isBlank()) {
-                            creditType = text.trim().toLowerCase(Locale.ROOT);
-                        }
+                        String text = creditText(reader, true);
+                        creditType = creditType != null ? creditType : text;
                     }
                     case "credit-words" -> {
-                        String text = readText(reader);
-                        if (creditWords == null && text != null && !text.isBlank()) {
-                            creditWords = text;
-                        }
+                        String text = creditText(reader, false);
+                        creditWords = creditWords != null ? creditWords : text;
                     }
                     default -> skipElement(reader);
                 }
@@ -398,22 +399,35 @@ public final class MusicXmlReader implements ScoreReader {
                 break;
             }
         }
-        // What the credits print on the page is what the author sees, and it is what notation programs keep
-        // current: work-title is often left at the program's placeholder ("Untitled score"). Creators are
-        // different: <identification> deliberately wins over a credit for the same role.
         if (creditType != null && creditWords != null) {
-            switch (creditType) {
-                case "title" -> score.workTitle(creditWords.trim());
-                case "subtitle" -> score.movementTitle(creditWords.trim());
-                default -> {
-                    // Other values need no handling.
-                }
+            applyCredit(score, creditType, creditWords);
+        }
+    }
+
+    /** The text of a credit element, or null when blank; a type is lower-cased. */
+    private String creditText(XMLStreamReader reader, boolean type) throws XMLStreamException {
+        String text = readText(reader);
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        return type ? text.trim().toLowerCase(Locale.ROOT) : text;
+    }
+
+    /**
+     * What the credits print on the page is what the author sees, and what notation programs keep current:
+     * work-title is often left at the program's placeholder ("Untitled score"). Creators are different:
+     * {@code <identification>} deliberately wins over a credit for the same role.
+     */
+    private static void applyCredit(Score.Builder score, String type, String words) {
+        switch (type) {
+            case "title" -> score.workTitle(words.trim());
+            case "subtitle" -> score.movementTitle(words.trim());
+            default -> {
+                // Other values need no handling.
             }
         }
-        if (creditType != null && creditWords != null
-                && KNOWN_CREATOR_ROLES.contains(creditType)
-                && !score.hasCreatorRole(creditType)) {
-            Creator creator = Creator.of(creditType, creditWords);
+        if (KNOWN_CREATOR_ROLES.contains(type) && !score.hasCreatorRole(type)) {
+            Creator creator = Creator.of(type, words);
             if (creator != null) {
                 score.addCreator(creator);
             }
