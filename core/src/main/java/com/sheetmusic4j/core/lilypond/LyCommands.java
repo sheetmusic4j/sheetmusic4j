@@ -299,43 +299,17 @@ final class LyCommands {
 
     /** Property settings, tags, skips and the other commands whose arguments are only read past. Null when {@code name} is not one of them. */
     private LyMusic propertyCommand(String name, Mode mode) {
-        switch (name) {
-            case "set", OVERRIDE, UNSET, REVERT -> {
-                return parsePropertyCommand(name);
-            }
-            case "once", "temporary", "undo", "single" -> {
-                return new LyMusic.Empty();
-            }
-            case "hide", "omit" -> {
-                s.skipWhitespace();
-                if (s.peek() == '#') {
-                    s.skipScheme();
-                    return new LyMusic.Empty();
-                }
-                String path = s.readPropertyPath();
-                int dot = path.lastIndexOf('.');
-                return new LyMusic.SetProperty(dot >= 0 ? path.substring(0, dot) : null,
-                        "hide." + path.substring(dot + 1), "##t");
-            }
+        return switch (name) {
+            case "set", OVERRIDE, UNSET, REVERT -> parsePropertyCommand(name);
+            case "once", "temporary", "undo", "single" -> new LyMusic.Empty();
+            case "hide", "omit" -> parseHide();
             case TWEAK, OFFSET, "accidentalStyle", "transposition", "instrumentSwitch",
                  "ottava", "label", BENDAFTER, "footnote", "parenthesize", "shape", "unfolded",
                  "keepWithTag_", "displayLilyMusic", "void", "harmonicByFret", "harmonicByRatio" -> {
                 skipCommandArguments(name);
-                return new LyMusic.Empty();
+                yield new LyMusic.Empty();
             }
-            case "keepWithTag", "removeWithTag", "tag", "pushToTag", "appendToTag" -> {
-                Set<String> tags = parseTagList();
-                LyMusic body = p.parseMusic(mode);
-                if (body == null) {
-                    return new LyMusic.Empty();
-                }
-                return switch (name) {
-                    case "keepWithTag" -> new LyMusic.TagFilter(tags, true, body);
-                    case "removeWithTag" -> new LyMusic.TagFilter(tags, false, body);
-                    case "tag" -> new LyMusic.Tagged(tags, body);
-                    default -> new LyMusic.Empty();
-                };
-            }
+            case "keepWithTag", "removeWithTag", "tag", "pushToTag", "appendToTag" -> parseTagged(name, mode);
             case "crossStaff", "unfoldRepeats", "compressMMRests", "compressEmptyMeasures", "autoChange",
                  "articulate", "removeUnfolded", "inherit-acceptability", "mark_", "magnifyMusic",
                  "partCombineApart", "partCombineChords" -> {
@@ -345,35 +319,62 @@ final class LyCommands {
                         s.skipScheme();
                     }
                 }
-                LyMusic body = p.parseMusic(mode);
-                return body == null ? new LyMusic.Empty() : body;
+                yield wrapped(mode, body -> body);
             }
-            case "partCombine", "partcombine", "partCombineUp", "partCombineDown" -> {
-                LyMusic first = p.parseMusic(mode);
-                LyMusic second = p.parseMusic(mode);
-                if (first == null || second == null) {
-                    return first != null ? first : second != null ? second : new LyMusic.Empty();
-                }
-                return new LyMusic.PartCombine(first, second);
-            }
-            case "skip" -> {
-                s.skipWhitespace();
-                Duration d = p.eventReader.parseDuration();
-                if (d == null) {
-                    LyMusic body = p.parseMusic(mode);
-                    return body == null ? new LyMusic.Empty() : new LyMusic.Seq(List.of(
-                            new LyMusic.HideNotes(true), body, new LyMusic.HideNotes(false)));
-                }
-                return new LyMusic.Event(LyMusic.Event.Kind.SKIP, List.of(), d.type(), d.dots(), d.length(), List.of());
-            }
+            case "partCombine", "partcombine", "partCombineUp", "partCombineDown" -> parsePartCombine(mode);
+            case "skip" -> parseSkip(mode);
             case "breve", "longa", "maxima" -> {
                 s.pos -= name.length() + 1;
-                return p.eventReader.parseEvent(LyMusic.Event.Kind.REPEAT_NOTE, List.of());
+                yield p.eventReader.parseEvent(LyMusic.Event.Kind.REPEAT_NOTE, List.of());
             }
-            default -> {
-                return null;
-            }
+            default -> null;
+        };
+    }
+
+    /** {@code \hide Path} sets the hide property of a layout object; a Scheme argument is skipped. */
+    private LyMusic parseHide() {
+        s.skipWhitespace();
+        if (s.peek() == '#') {
+            s.skipScheme();
+            return new LyMusic.Empty();
         }
+        String path = s.readPropertyPath();
+        int dot = path.lastIndexOf('.');
+        return new LyMusic.SetProperty(dot >= 0 ? path.substring(0, dot) : null,
+                "hide." + path.substring(dot + 1), "##t");
+    }
+
+    /** Tag filters wrap the music that follows; other tag commands keep nothing. */
+    private LyMusic parseTagged(String name, Mode mode) {
+        Set<String> tags = parseTagList();
+        return wrapped(mode, body -> switch (name) {
+            case "keepWithTag" -> new LyMusic.TagFilter(tags, true, body);
+            case "removeWithTag" -> new LyMusic.TagFilter(tags, false, body);
+            case "tag" -> new LyMusic.Tagged(tags, body);
+            default -> new LyMusic.Empty();
+        });
+    }
+
+    /** Two voices combined; with only one of them the music is that one. */
+    private LyMusic parsePartCombine(Mode mode) {
+        LyMusic first = p.parseMusic(mode);
+        LyMusic second = p.parseMusic(mode);
+        if (first != null && second != null) {
+            return new LyMusic.PartCombine(first, second);
+        }
+        LyMusic only = first != null ? first : second;
+        return only != null ? only : new LyMusic.Empty();
+    }
+
+    /** {@code \skip duration}, or a skip over music that hides its notes. */
+    private LyMusic parseSkip(Mode mode) {
+        s.skipWhitespace();
+        Duration d = p.eventReader.parseDuration();
+        if (d != null) {
+            return new LyMusic.Event(LyMusic.Event.Kind.SKIP, List.of(), d.type(), d.dots(), d.length(), List.of());
+        }
+        return wrapped(mode, body -> new LyMusic.Seq(List.of(
+                new LyMusic.HideNotes(true), body, new LyMusic.HideNotes(false))));
     }
 
     /** Voice, stem, staff, beam and melisma switches, and the bar lines of chant notation. Null when {@code name} is not one of them. */
