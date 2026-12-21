@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import com.sheetmusic4j.core.internal.BeamRuns;
 import com.sheetmusic4j.core.model.Accidental;
 import com.sheetmusic4j.core.model.Articulation;
 import com.sheetmusic4j.core.model.Attributes;
@@ -580,22 +581,9 @@ final class AbcBodyParser {
         // decorative leading '[|' (thick-thin mark occasionally
         // used to open a tune) - never a chord, even though it
         // starts with '['.
-        int j = cur.i;
-        while (j < cur.n && (cur.work.charAt(j) == '|' || cur.work.charAt(j) == ':'
-                || cur.work.charAt(j) == ']' || cur.work.charAt(j) == '[')) {
-            // A '[' beyond the very first character could be an
-            // inline field abutting the barline with no space
-            // (e.g. "|[K:D]") - stop before swallowing it.
-            // Nor the '[' of an ending, as in ":|[2".
-            if (j > cur.i && cur.work.charAt(j) == '[' && (isInlineField(cur.work, j)
-                    || j + 1 < cur.n && Character.isDigit(cur.work.charAt(j + 1)))) {
-                break;
-            }
-            j++;
-        }
+        int j = barTokenEnd(cur);
         String token = cur.work.substring(cur.i, j);
-        // A first/second-ending number immediately follows some
-        // bar tokens (e.g. "|1", ":|2") with no separating space.
+        // A first/second-ending number immediately follows some bar tokens (e.g. "|1", ":|2") with no space.
         int k = j;
         while (k < cur.n && Character.isDigit(cur.work.charAt(k))) {
             k++;
@@ -619,6 +607,23 @@ final class AbcBodyParser {
         cur.lastWasNote = false;
         cur.i = k;
         return true;
+    }
+
+    /**
+     * The end of the bar token at the cursor. A '[' beyond the first character ends it when it opens an inline
+     * field abutting the bar line ("|[K:D]") or an ending (":|[2").
+     */
+    private int barTokenEnd(Line cur) {
+        int j = cur.i;
+        while (j < cur.n && "|:][".indexOf(cur.work.charAt(j)) >= 0) {
+            boolean opensOther = j > cur.i && cur.work.charAt(j) == '['
+                    && (isInlineField(cur.work, j) || j + 1 < cur.n && Character.isDigit(cur.work.charAt(j + 1)));
+            if (opensOther) {
+                break;
+            }
+            j++;
+        }
+        return j;
     }
 
     private boolean handleInlineField(Line cur, char c) {
@@ -1298,23 +1303,11 @@ final class AbcBodyParser {
     }
 
     private void applyBrokenRhythmLeft(Fraction mul) {
-        // Find the last emitted note/rest and rescale its duration.
+        // Find the last emitted note/rest/chord and rescale its duration.
         for (int i = pendingElements.size() - 1; i >= 0; i--) {
             MusicElement el = pendingElements.get(i);
             if (el instanceof Note note) {
-                Duration scaled = scale(note.duration(), mul);
-                Note replaced = AbcReader.rebuildNote(note, nb -> {
-                    nb.duration(scaled);
-                    setTypeAndDots(nb, scaled);
-                });
-                pendingElements.set(i, replaced);
-                updateBeamGroupReference(note, replaced);
-                // Update lyric anchor too if the same note reference.
-                for (int j = 0; j < lyricNoteAnchors.size(); j++) {
-                    if (lyricNoteAnchors.get(j) == note) {
-                        lyricNoteAnchors.set(j, replaced);
-                    }
-                }
+                rescaleNote(i, note, mul);
                 return;
             }
             if (el instanceof Rest rest) {
@@ -1325,21 +1318,34 @@ final class AbcBodyParser {
                 return;
             }
             if (el instanceof Chord chord) {
-                List<Note> newNotes = new ArrayList<>();
-                for (Note note : chord.notes()) {
-                    Duration scaled = scale(note.duration(), mul);
-                    newNotes.add(AbcReader.rebuildNote(note, nb -> {
-                        nb.duration(scaled);
-                        setTypeAndDots(nb, scaled);
-                    }));
-                }
-                pendingElements.set(i, new Chord(newNotes));
-                if (!chord.notes().isEmpty()) {
-                    updateBeamGroupReference(chord.notes().get(0), newNotes.get(0));
-                }
+                rescaleChord(i, chord, mul);
                 return;
             }
         }
+    }
+
+    private void rescaleNote(int index, Note note, Fraction mul) {
+        Note replaced = rescaled(note, mul);
+        pendingElements.set(index, replaced);
+        updateBeamGroupReference(note, replaced);
+        // Update the lyric anchor too if it is the same note.
+        lyricNoteAnchors.replaceAll(anchor -> anchor == note ? replaced : anchor);
+    }
+
+    private void rescaleChord(int index, Chord chord, Fraction mul) {
+        List<Note> newNotes = chord.notes().stream().map(note -> rescaled(note, mul)).toList();
+        pendingElements.set(index, new Chord(newNotes));
+        if (!newNotes.isEmpty()) {
+            updateBeamGroupReference(chord.notes().get(0), newNotes.get(0));
+        }
+    }
+
+    private Note rescaled(Note note, Fraction mul) {
+        Duration scaled = scale(note.duration(), mul);
+        return AbcReader.rebuildNote(note, nb -> {
+            nb.duration(scaled);
+            setTypeAndDots(nb, scaled);
+        });
     }
 
     /**
@@ -1374,68 +1380,23 @@ final class AbcBodyParser {
      * of a shared beam segment for that level.
      */
     private void flushBeamGroup() {
-        int size = beamGroup.size();
-        if (size < 2) {
-            beamGroup.clear();
-            return;
-        }
-        int[] levels = new int[size];
-        int maxLevel = 0;
-        for (int i = 0; i < size; i++) {
-            levels[i] = beamLevelsFor(beamGroup.get(i).type());
-            maxLevel = Math.max(maxLevel, levels[i]);
-        }
-        List<List<Beam>> perNoteBeams = new ArrayList<>();
-        for (int i = 0; i < size; i++) {
-            perNoteBeams.add(new ArrayList<>());
-        }
-        for (int level = 1; level <= maxLevel; level++) {
-            addBeamLevelRuns(levels, level, perNoteBeams);
-        }
-        for (int i = 0; i < size; i++) {
-            List<Beam> beams = perNoteBeams.get(i);
-            if (beams.isEmpty()) {
-                continue;
-            }
-            Note original = beamGroup.get(i);
-            Note replaced = AbcReader.rebuildNote(original, nb -> nb.beams(beams));
-            if (replaceIn(pendingElements, original, replaced)) {
-                for (int j = 0; j < lyricNoteAnchors.size(); j++) {
-                    if (lyricNoteAnchors.get(j) == original) {
-                        lyricNoteAnchors.set(j, replaced);
-                    }
+        if (beamGroup.size() >= 2) {
+            List<List<Beam>> perNoteBeams = BeamRuns.of(
+                    beamGroup.stream().mapToInt(note -> beamLevelsFor(note.type())).toArray());
+            for (int i = 0; i < beamGroup.size(); i++) {
+                List<Beam> beams = perNoteBeams.get(i);
+                if (!beams.isEmpty()) {
+                    replaceBeamed(beamGroup.get(i), beams);
                 }
             }
         }
         beamGroup.clear();
     }
 
-    /** Assign one beam level's BEGIN/CONTINUE/END runs (or hooks for isolated notes). */
-    private static void addBeamLevelRuns(int[] levels, int level, List<List<Beam>> perNoteBeams) {
-        int size = levels.length;
-        int i = 0;
-        while (i < size) {
-            if (levels[i] < level) {
-                i++;
-                continue;
-            }
-            int start = i;
-            int end = i;
-            while (end + 1 < size && levels[end + 1] >= level) {
-                end++;
-            }
-            if (end > start) {
-                perNoteBeams.get(start).add(new Beam(level, Beam.State.BEGIN));
-                for (int k = start + 1; k < end; k++) {
-                    perNoteBeams.get(k).add(new Beam(level, Beam.State.CONTINUE));
-                }
-                perNoteBeams.get(end).add(new Beam(level, Beam.State.END));
-            } else {
-                boolean hasPrevInGroup = start > 0;
-                Beam.State hookState = hasPrevInGroup ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK;
-                perNoteBeams.get(start).add(new Beam(level, hookState));
-            }
-            i = end + 1;
+    private void replaceBeamed(Note original, List<Beam> beams) {
+        Note replaced = AbcReader.rebuildNote(original, nb -> nb.beams(beams));
+        if (replaceIn(pendingElements, original, replaced)) {
+            lyricNoteAnchors.replaceAll(anchor -> anchor == original ? replaced : anchor);
         }
     }
 
