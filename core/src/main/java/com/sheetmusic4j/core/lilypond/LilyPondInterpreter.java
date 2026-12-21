@@ -1165,23 +1165,18 @@ final class LilyPondInterpreter {
         int next = 0;
         boolean previousHyphen = false;
         for (Ev ev : events) {
+            boolean carriesSyllable = (ev.kind == Ev.Kind.NOTE || ev.kind == Ev.Kind.HIDDEN)
+                    && !ev.melisma && !isTieContinuation(ev);
             if (next >= syllables.size()) {
                 break;
             }
-            boolean carriesSyllable = (ev.kind == Ev.Kind.NOTE || ev.kind == Ev.Kind.HIDDEN)
-                    && !ev.melisma && !isTieContinuation(ev);
-            if (!carriesSyllable) {
-                continue;
+            if (carriesSyllable) {
+                LyMusic.Syllable syllable = syllables.get(next++);
+                if (!syllable.skip() && ev.kind == Ev.Kind.NOTE) {
+                    ev.lyrics.add(new Lyric(syllable.text(), syllabic(previousHyphen, syllable.hyphen()), verse));
+                }
+                previousHyphen = !syllable.skip() && syllable.hyphen();
             }
-            LyMusic.Syllable syllable = syllables.get(next++);
-            if (syllable.skip()) {
-                previousHyphen = false;
-                continue;
-            }
-            if (ev.kind == Ev.Kind.NOTE) {
-                ev.lyrics.add(new Lyric(syllable.text(), syllabic(previousHyphen, syllable.hyphen()), verse));
-            }
-            previousHyphen = syllable.hyphen();
         }
     }
 

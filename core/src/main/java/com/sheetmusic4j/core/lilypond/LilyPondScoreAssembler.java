@@ -242,6 +242,22 @@ final class LilyPondScoreAssembler {
         return null;
     }
 
+    /** Merges the event into a chord, or appends it to the first lane that is free; false when none fits. */
+    private static boolean placeInLane(List<List<Ev>> lanes, Ev ev) {
+        for (List<Ev> lane : lanes) {
+            Ev last = lane.get(lane.size() - 1);
+            if (last.start.equals(ev.start) && last.length.equals(ev.length) && last.isNote() && ev.isNote()) {
+                last.absorb(ev, false);
+                return true;
+            }
+            if (last.end().compareTo(ev.start) <= 0) {
+                lane.add(ev);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void addPartGroups(Ctx root, List<PartPlan> parts, Map<Ctx, PartPlan> partByStaff,
                                       Score.Builder score) {
         List<Ctx> order = new ArrayList<>();
@@ -716,21 +732,7 @@ final class LilyPondScoreAssembler {
             sorted.sort((a, b) -> a.start.compareTo(b.start));
             List<List<Ev>> voiceLanes = new ArrayList<>();
             for (Ev ev : sorted) {
-                boolean placed = false;
-                for (List<Ev> lane : voiceLanes) {
-                    Ev last = lane.get(lane.size() - 1);
-                    if (last.start.equals(ev.start) && last.length.equals(ev.length) && last.isNote() && ev.isNote()) {
-                        last.absorb(ev, false);
-                        placed = true;
-                        break;
-                    }
-                    if (last.end().compareTo(ev.start) <= 0) {
-                        lane.add(ev);
-                        placed = true;
-                        break;
-                    }
-                }
-                if (!placed) {
+                if (!placeInLane(voiceLanes, ev)) {
                     List<Ev> lane = new ArrayList<>();
                     lane.add(ev);
                     voiceLanes.add(lane);

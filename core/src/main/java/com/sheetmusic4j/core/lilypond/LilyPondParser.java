@@ -708,27 +708,26 @@ final class LilyPondParser {
     private LyMusic parseSequential(Mode mode) {
         s.pos++; // '{'
         List<LyMusic> items = new ArrayList<>();
-        while (true) {
+        boolean open = true;
+        while (open) {
             s.skipWhitespace();
             if (s.atEnd()) {
-                break;
-            }
-            if (s.peek() == '}') {
+                open = false;
+            } else if (s.peek() == '}') {
                 s.pos++;
-                break;
-            }
-            if (s.peek() == '>' && s.peek(1) == '>') {
+                open = false;
+            } else if (s.peek() == '>' && s.peek(1) == '>') {
                 // Stray '>>' inside braces: consume and keep going.
                 s.pos += 2;
-                continue;
-            }
-            int before = s.pos;
-            LyMusic m = parseMusicWithLyrics(mode);
-            if (m != null && !(m instanceof LyMusic.Empty)) {
-                items.add(m);
-            }
-            if (s.pos == before) {
-                s.pos++;
+            } else {
+                int before = s.pos;
+                LyMusic m = parseMusicWithLyrics(mode);
+                if (m != null && !(m instanceof LyMusic.Empty)) {
+                    items.add(m);
+                }
+                if (s.pos == before) {
+                    s.pos++;
+                }
             }
         }
         return new LyMusic.Seq(items);
