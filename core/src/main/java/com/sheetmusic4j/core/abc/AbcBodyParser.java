@@ -353,39 +353,55 @@ final class AbcBodyParser {
             return;
         }
         lyricVerse++;
-        int idx = 0;
-        int bar = 0;
-        boolean inWord = false;
+        LyricCursor cursor = new LyricCursor();
         for (String syllable : splitLyricSyllables(line)) {
             if (syllable.equals("|")) {
-                while (bar < lyricBarStarts.size() && lyricBarStarts.get(bar) < idx) {
-                    bar++;
-                }
-                if (bar < lyricBarStarts.size()) {
-                    idx = lyricBarStarts.get(bar++);
-                }
-                continue;
+                jumpToBar(cursor);
+            } else if (cursor.note < lyricNoteAnchors.size()) {
+                placeSyllable(cursor, syllable);
             }
-            if (idx >= lyricNoteAnchors.size()) {
-                continue;
-            }
-            // '*' skips a note; '_' and a lone '-' hold the syllable over one.
-            if (syllable.equals("*") || syllable.equals("_") || syllable.equals("-")) {
-                idx++;
-                continue;
-            }
-            boolean continues = syllable.endsWith("-");
-            String text = continues ? syllable.substring(0, syllable.length() - 1) : syllable;
-            Syllabic syllabic = continues
-                    ? (inWord ? Syllabic.MIDDLE : Syllabic.BEGIN)
-                    : (inWord ? Syllabic.END : Syllabic.SINGLE);
-            inWord = continues;
-            // An escaped hyphen is part of the text.
-            text = text.replace(AbcReader.ESCAPED_HYPHEN, '-');
-            Note replaced = attachLyric(lyricNoteAnchors.get(idx), new Lyric(text, syllabic, lyricVerse));
-            replaceAnchor(idx, replaced);
-            idx++;
         }
+    }
+
+    /** Where the next syllable goes: the note, the next bar line to jump to, and whether a word is open. */
+    private static final class LyricCursor {
+        int note;
+        int bar;
+        boolean inWord;
+    }
+
+    /** A bar line in the lyrics moves to the first note of the next bar. */
+    private void jumpToBar(LyricCursor cursor) {
+        while (cursor.bar < lyricBarStarts.size() && lyricBarStarts.get(cursor.bar) < cursor.note) {
+            cursor.bar++;
+        }
+        if (cursor.bar < lyricBarStarts.size()) {
+            cursor.note = lyricBarStarts.get(cursor.bar++);
+        }
+    }
+
+    private void placeSyllable(LyricCursor cursor, String syllable) {
+        // '*' skips a note; '_' and a lone '-' hold the syllable over one.
+        if (syllable.equals("*") || syllable.equals("_") || syllable.equals("-")) {
+            cursor.note++;
+            return;
+        }
+        boolean continues = syllable.endsWith("-");
+        // An escaped hyphen is part of the text.
+        String text = (continues ? syllable.substring(0, syllable.length() - 1) : syllable)
+                .replace(AbcReader.ESCAPED_HYPHEN, '-');
+        Syllabic syllabic = syllabic(continues, cursor.inWord);
+        cursor.inWord = continues;
+        Note replaced = attachLyric(lyricNoteAnchors.get(cursor.note), new Lyric(text, syllabic, lyricVerse));
+        replaceAnchor(cursor.note, replaced);
+        cursor.note++;
+    }
+
+    private static Syllabic syllabic(boolean continues, boolean inWord) {
+        if (continues) {
+            return inWord ? Syllabic.MIDDLE : Syllabic.BEGIN;
+        }
+        return inWord ? Syllabic.END : Syllabic.SINGLE;
     }
 
     /** The syllables and control characters of a {@code w:} line; a continuing syllable ends in '-'. */
