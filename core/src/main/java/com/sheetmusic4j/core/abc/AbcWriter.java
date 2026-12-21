@@ -154,31 +154,14 @@ public final class AbcWriter implements ScoreWriter {
         List<List<String>> ids = new ArrayList<>();
         int nextId = 1;
         for (int i = 0; i < parts.size(); i++) {
-            Part part = parts.get(i);
-            Map<Integer, List<String>> staves = new TreeMap<>();
             List<String> partIds = new ArrayList<>();
-            for (MeasureTiming.VoiceKey voice : voices(part)) {
-                String id = Integer.toString(nextId++);
-                partIds.add(id);
-                staves.computeIfAbsent(voice.staff(), staff -> new ArrayList<>()).add(id);
-                declarations.append("V:").append(id).append(' ').append(clefName(firstClef(part, voice.staff())));
-                if (part.name() != null && partIds.size() == 1) {
-                    declarations.append(" name=\"").append(sanitize(part.name()).replace("\"", "'")).append('"');
-                }
-                declarations.append('\n');
-            }
+            Map<Integer, List<String>> staves = declareVoices(parts.get(i), nextId, partIds, declarations);
+            nextId += partIds.size();
             ids.add(partIds);
-            List<String> staffTexts = staves.values().stream()
-                    .map(v -> v.size() > 1 ? "(" + String.join(" ", v) + ")" : v.get(0))
-                    .toList();
             layout.append(' ');
-            if (group != null && group.startPartIndex() == i) {
-                layout.append('[');
-            }
-            layout.append(staffTexts.size() > 1 ? "{" + String.join(" ", staffTexts) + "}" : staffTexts.get(0));
-            if (group != null && group.endPartIndex() == i) {
-                layout.append(']');
-            }
+            layout.append(group != null && group.startPartIndex() == i ? "[" : "");
+            layout.append(staffLayout(staves));
+            layout.append(group != null && group.endPartIndex() == i ? "]" : "");
         }
 
         KeySignature key = firstKey(parts.get(0));
@@ -194,6 +177,35 @@ public final class AbcWriter implements ScoreWriter {
                 writeBody(w, parts.get(i), voices.get(v), v == 0, i == 0 && v == 0, key, meter);
             }
         }
+    }
+
+    /**
+     * Numbers the voices of a part from {@code firstId}, writes their {@code V:} declarations and returns the ids
+     * by staff.
+     */
+    private static Map<Integer, List<String>> declareVoices(Part part, int firstId, List<String> partIds,
+                                                            StringBuilder declarations) {
+        Map<Integer, List<String>> staves = new TreeMap<>();
+        int nextId = firstId;
+        for (MeasureTiming.VoiceKey voice : voices(part)) {
+            String id = Integer.toString(nextId++);
+            partIds.add(id);
+            staves.computeIfAbsent(voice.staff(), staff -> new ArrayList<>()).add(id);
+            declarations.append("V:").append(id).append(' ').append(clefName(firstClef(part, voice.staff())));
+            if (part.name() != null && partIds.size() == 1) {
+                declarations.append(" name=\"").append(sanitize(part.name()).replace("\"", "'")).append('"');
+            }
+            declarations.append('\n');
+        }
+        return staves;
+    }
+
+    /** Braces join the staves of a part, parentheses the voices of a staff. */
+    private static String staffLayout(Map<Integer, List<String>> staves) {
+        List<String> staffTexts = staves.values().stream()
+                .map(v -> v.size() > 1 ? "(" + String.join(" ", v) + ")" : v.get(0))
+                .toList();
+        return staffTexts.size() > 1 ? "{" + String.join(" ", staffTexts) + "}" : staffTexts.get(0);
     }
 
     private static void writeHeader(Writer w, String title, String composer, TimeSignature meter) throws IOException {
