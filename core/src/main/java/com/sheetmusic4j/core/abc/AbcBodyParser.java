@@ -1037,119 +1037,90 @@ final class AbcBodyParser {
         int consumed;
     }
 
+    /** A run of marks read from a line: how much they change something, and where the run ends. */
+    private record Marks(int change, boolean any, int end) {
+    }
+
     private ParsedNote parseNote(String line, int start) {
         ParsedNote out = new ParsedNote();
-        int i = start;
-        int n = line.length();
-
-        // Accidental prefix: ^, ^^, =, _, __
-        int alter = 0;
-        boolean hasAccidental = false;
-        while (i < n) {
-            char c = line.charAt(i);
-            if (c == '^') {
-                alter += 1;
-                hasAccidental = true;
-                i++;
-            } else if (c == '_') {
-                alter -= 1;
-                hasAccidental = true;
-                i++;
-            } else if (c == '=') {
-                alter = 0;
-                hasAccidental = true;
-                i++;
-            } else {
-                break;
-            }
-        }
-        if (i >= n) {
+        Marks accidental = accidentalPrefix(line, start);
+        int i = accidental.end();
+        if (i >= line.length()) {
             out.consumed = i;
             return out;
         }
-        char letter = line.charAt(i);
-        i++;
-
-        if (letter == 'z' || letter == 'x') {
-            out.isRest = true;
-            out.isInvisibleRest = letter == 'x';
-            AbcNoteLength.Parsed p = AbcNoteLength.parseSuffix(line, i);
-            i += p.consumed();
-            out.length = p.multiplier();
-            out.consumed = i;
-            return out;
+        char letter = line.charAt(i++);
+        if (letter == 'z' || letter == 'x' || letter == 'Z' || letter == 'X') {
+            return parseRest(out, line, i, letter);
         }
-        if (letter == 'Z' || letter == 'X') {
-            // Whole-measure rest (Z), possibly repeated (Z2 = 2 measures).
-            out.isRest = true;
-            out.isInvisibleRest = letter == 'X';
-            out.isMeasureRest = true;
-            AbcNoteLength.Parsed p = AbcNoteLength.parseSuffix(line, i);
-            i += p.consumed();
-            // For simplicity multiply the multiplier by the number of
-            // measures the rest spans in the numerator; downstream we
-            // convert this to full-measure durations.
-            out.length = p.multiplier();
-            out.consumed = i;
-            return out;
-        }
-
-        Step step;
-        int octave;
-        if (letter >= 'A' && letter <= 'G') {
-            step = Step.valueOf(String.valueOf(letter));
-            octave = 4;
-        } else if (letter >= 'a' && letter <= 'g') {
-            step = Step.valueOf(String.valueOf(Character.toUpperCase(letter)));
-            octave = 5;
-        } else {
-            // Unknown letter — treat as rest to keep parser moving.
+        boolean upper = letter >= 'A' && letter <= 'G';
+        if (!upper && !(letter >= 'a' && letter <= 'g')) {
+            // Unknown letter - treat as rest to keep parser moving.
             out.isRest = true;
             out.length = Fraction.of(1, 1);
             out.consumed = i;
             return out;
         }
+        Step step = Step.valueOf(String.valueOf(Character.toUpperCase(letter)));
+        Marks octaveMarks = octaveMarks(line, i);
+        int octave = (upper ? 4 : 5) + octaveMarks.change();
+        AbcNoteLength.Parsed length = AbcNoteLength.parseSuffix(line, octaveMarks.end());
 
-        // Octave marks: ' raises, , lowers (only immediately after letter).
-        while (i < n) {
-            char c = line.charAt(i);
-            if (c == '\'') {
-                octave++;
-                i++;
-            } else if (c == ',') {
-                octave--;
-                i++;
-            } else {
-                break;
-            }
-        }
-
-        AbcNoteLength.Parsed p = AbcNoteLength.parseSuffix(line, i);
-        i += p.consumed();
-
-        if (!hasAccidental) {
+        String carryKey = step.name() + octave;
+        int alter = accidental.change();
+        if (!accidental.any()) {
             // Resolve alteration from measure carry, then key signature.
-            String carryKey = step.name() + octave;
             Integer carry = measureAccidentals.get(carryKey);
-            if (carry != null) {
-                alter = carry;
-            } else {
-                alter = this.key.alter(step);
-            }
+            alter = carry != null ? carry : this.key.alter(step);
         } else {
-            // Remember the explicit accidental for subsequent notes in
-            // this measure (same letter + octave).
-            measureAccidentals.put(step.name() + octave, alter);
+            // Remember the explicit accidental for subsequent notes in this measure (same letter + octave).
+            measureAccidentals.put(carryKey, alter);
         }
-
         out.step = step;
         out.octave = octave;
         out.alter = alter;
-        out.explicitAccidental = hasAccidental;
-        out.length = p.multiplier();
-        out.consumed = i;
+        out.explicitAccidental = accidental.any();
+        out.length = length.multiplier();
+        out.consumed = octaveMarks.end() + length.consumed();
         return out;
+    }
+
+    /** Accidental prefix: ^, ^^, =, _, __. */
+    private static Marks accidentalPrefix(String line, int start) {
+        int i = start;
+        int alter = 0;
+        boolean any = false;
+        while (i < line.length() && "^_=".indexOf(line.charAt(i)) >= 0) {
+            char c = line.charAt(i);
+            alter = c == '=' ? 0 : alter + (c == '^' ? 1 : -1);
+            any = true;
+            i++;
         }
+        return new Marks(alter, any, i);
+    }
+
+    /** Octave marks: ' raises, , lowers (only immediately after the letter). */
+    private static Marks octaveMarks(String line, int start) {
+        int i = start;
+        int shift = 0;
+        while (i < line.length() && (line.charAt(i) == '\'' || line.charAt(i) == ',')) {
+            shift += line.charAt(i) == '\'' ? 1 : -1;
+            i++;
+        }
+        return new Marks(shift, i > start, i);
+    }
+
+    /** A rest: z or x for a bar-long-or-less rest (x invisible), Z or X for whole measures (X invisible). */
+    private static ParsedNote parseRest(ParsedNote out, String line, int from, char letter) {
+        out.isRest = true;
+        out.isInvisibleRest = letter == 'x' || letter == 'X';
+        out.isMeasureRest = letter == 'Z' || letter == 'X';
+        // A measure rest's multiplier counts the measures it spans; it is turned into measure durations later.
+        AbcNoteLength.Parsed length = AbcNoteLength.parseSuffix(line, from);
+        out.length = length.multiplier();
+        out.consumed = from + length.consumed();
+        return out;
+    }
 
     private void emitRest(ParsedNote parsed) {
         Fraction m = parsed.length;
