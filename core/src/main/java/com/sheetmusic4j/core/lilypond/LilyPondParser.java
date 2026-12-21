@@ -738,45 +738,48 @@ final class LilyPondParser {
         s.pos += 2; // '<<'
         List<List<LyMusic>> groups = new ArrayList<>();
         List<LyMusic> current = new ArrayList<>();
-        boolean separated = false;
-        while (true) {
-            s.skipWhitespace();
-            if (s.atEnd()) {
-                break;
-            }
-            if (s.peek() == '>' && s.peek(1) == '>') {
-                s.pos += 2;
-                break;
-            }
-            if (s.peek() == '\\' && s.peek(1) == '\\') {
-                s.pos += 2;
-                separated = true;
-                groups.add(current);
-                current = new ArrayList<>();
-                continue;
-            }
-            if (s.peek() == '}') {
-                // Unbalanced '}' inside << >>: leave it to the caller.
-                break;
-            }
-            int before = s.pos;
-            LyMusic m = parseMusicWithLyrics(mode);
-            if (m != null && !(m instanceof LyMusic.Empty)) {
-                current.add(m);
-            }
-            if (s.pos == before) {
-                s.pos++;
-            }
+        while (readSimultaneousItem(mode, groups, current)) {
+            // The items are collected as they are read.
         }
-        groups.add(current);
-        if (!separated) {
+        if (groups.isEmpty()) {
             return new LyMusic.Sim(current, false);
         }
+        groups.add(current);
         List<LyMusic> voices = new ArrayList<>();
         for (List<LyMusic> group : groups) {
             voices.add(group.size() == 1 ? group.get(0) : new LyMusic.Seq(group));
         }
         return new LyMusic.Sim(voices, true);
+    }
+
+    /**
+     * Reads one item of a {@code << >>} block into {@code current}; a voice separator closes {@code current}
+     * into {@code groups} and opens a new one. False once the block ends (an unbalanced '}' is left to the caller).
+     */
+    private boolean readSimultaneousItem(Mode mode, List<List<LyMusic>> groups, List<LyMusic> current) {
+        s.skipWhitespace();
+        if (s.atEnd() || s.peek() == '}') {
+            return false;
+        }
+        if (s.peek() == '>' && s.peek(1) == '>') {
+            s.pos += 2;
+            return false;
+        }
+        if (s.peek() == '\\' && s.peek(1) == '\\') {
+            s.pos += 2;
+            groups.add(new ArrayList<>(current));
+            current.clear();
+            return true;
+        }
+        int before = s.pos;
+        LyMusic m = parseMusicWithLyrics(mode);
+        if (m != null && !(m instanceof LyMusic.Empty)) {
+            current.add(m);
+        }
+        if (s.pos == before) {
+            s.pos++;
+        }
+        return true;
     }
 
     private void setLanguage(String name) {

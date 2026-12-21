@@ -1379,7 +1379,6 @@ final class LilyPondInterpreter {
         if (contextName == null) {
             return at;
         }
-        CtxKind kind = kindOf(resolveType(contextName));
         if (contextName.equals("Score") || contextName.equals("Timing")) {
             return root;
         }
@@ -1388,6 +1387,7 @@ final class LilyPondInterpreter {
                 return c;
             }
         }
+        CtxKind kind = kindOf(resolveType(contextName));
         if (kind == CtxKind.STAFF && at.kind == CtxKind.VOICE && at.staff != null) {
             return at.staff;
         }
@@ -1396,21 +1396,23 @@ final class LilyPondInterpreter {
                 return c;
             }
         }
-        if (kind == CtxKind.STAFF) {
-            // `\set Staff.instrumentName` before the first note creates the implicit staff.
-            Ctx holder = at;
-            while (holder != null && holder.kind != CtxKind.SCORE && holder.kind != CtxKind.GROUP
-                    && holder.kind != CtxKind.PIANO_STAFF) {
-                holder = holder.parent;
-            }
-            if (holder != null) {
-                if (holder.defaultStaff == null) {
-                    holder.defaultStaff = newContext(CtxKind.STAFF, "Staff", null, holder);
-                }
-                return holder.defaultStaff;
-            }
+        return kind == CtxKind.STAFF ? implicitStaff(at) : at;
+    }
+
+    /** {@code \set Staff.instrumentName} before the first note creates the implicit staff of the group above. */
+    private Ctx implicitStaff(Ctx at) {
+        Ctx holder = at;
+        while (holder != null && holder.kind != CtxKind.SCORE && holder.kind != CtxKind.GROUP
+                && holder.kind != CtxKind.PIANO_STAFF) {
+            holder = holder.parent;
         }
-        return at;
+        if (holder == null) {
+            return at;
+        }
+        if (holder.defaultStaff == null) {
+            holder.defaultStaff = newContext(CtxKind.STAFF, "Staff", null, holder);
+        }
+        return holder.defaultStaff;
     }
 
     private void touch(Ctx voice) {
