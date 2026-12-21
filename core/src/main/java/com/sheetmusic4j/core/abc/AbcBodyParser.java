@@ -1168,45 +1168,55 @@ final class AbcBodyParser {
             m = m.times(nextLengthMultiplier);
             nextLengthMultiplier = null;
         }
-        // The written length determines the displayed notehead type/dots;
-        // a tuplet's ratio only scales the *sounding* duration used for
-        // timing, it does not change how the note is notated (a "2 in
-        // the time of 3" tuplet still shows plain eighth noteheads, not
-        // dotted ones, even though 2/3 of an eighth happens to equal a
-        // dotted eighth's duration).
+        // The written length determines the displayed notehead type/dots; a tuplet's ratio only scales the
+        // sounding duration used for timing ("2 in the time of 3" still shows plain eighth noteheads).
         Duration writtenDuration = toDuration(m);
-        TimeModification timeMod = null;
         List<Tuplet> tuplets = new ArrayList<>();
+        TimeModification timeMod = null;
         if (tupletCountRemaining > 0) {
             m = m.times(Fraction.of(tupletNormalNotes, tupletActualNotes));
             timeMod = new TimeModification(tupletActualNotes, tupletNormalNotes);
-            if (tupletStartPending) {
-                tuplets.add(new Tuplet(currentTupletNumber, Tuplet.Type.START, tupletBracket));
-                tupletStartPending = false;
-            }
-            if (tupletCountRemaining == 1) {
-                tuplets.add(new Tuplet(currentTupletNumber, Tuplet.Type.STOP, tupletBracket));
-            }
-            // A chord is one member of the tuplet, counted when it closes.
-            if (!inChord) {
-                tupletCountRemaining--;
-            }
+            takeTupletMarks(tuplets);
         }
-        Duration duration = toDuration(m);
-        Pitch pitch = new Pitch(parsed.step, parsed.octave, parsed.alter);
         Note.Builder b = Note.builder()
-                .pitch(pitch)
-                .duration(duration);
+                .pitch(new Pitch(parsed.step, parsed.octave, parsed.alter))
+                .duration(toDuration(m));
         setTypeAndDots(b, writtenDuration);
         if (parsed.explicitAccidental) {
             b.displayedAccidental(Accidental.fromAlter(parsed.alter));
         }
         if (timeMod != null) {
             b.timeModification(timeMod);
-            for (Tuplet t : tuplets) {
-                b.addTuplet(t);
-            }
+            tuplets.forEach(b::addTuplet);
         }
+        attachPending(b);
+        Note note = b.build();
+        if (inChord) {
+            chordNotes.add(note);
+        } else {
+            pendingElements.add(note);
+            lyricNoteAnchors.add(note);
+            addToBeamGroup(note);
+        }
+    }
+
+    /** The tuplet start and stop marks of the note being emitted; counts the note in the tuplet. */
+    private void takeTupletMarks(List<Tuplet> marks) {
+        if (tupletStartPending) {
+            marks.add(new Tuplet(currentTupletNumber, Tuplet.Type.START, tupletBracket));
+            tupletStartPending = false;
+        }
+        if (tupletCountRemaining == 1) {
+            marks.add(new Tuplet(currentTupletNumber, Tuplet.Type.STOP, tupletBracket));
+        }
+        // A chord is one member of the tuplet, counted when it closes.
+        if (!inChord) {
+            tupletCountRemaining--;
+        }
+    }
+
+    /** What was written before the note and belongs to it: a tie, a slur start, decorations and grace notes. */
+    private void attachPending(Note.Builder b) {
         if (tieToNext) {
             b.tieStop(true);
             tieToNext = false;
@@ -1215,23 +1225,11 @@ final class AbcBodyParser {
             b.addSlur(new Slur(1, Slur.Type.START, com.sheetmusic4j.core.model.Placement.DEFAULT));
             pendingSlurStart = false;
         }
-        if (!pendingArticulations.isEmpty()) {
-            for (Articulation articulation : pendingArticulations) {
-                b.addArticulation(articulation);
-            }
-            pendingArticulations.clear();
-        }
+        pendingArticulations.forEach(b::addArticulation);
+        pendingArticulations.clear();
         if (!inChord && !pendingGraceNotes.isEmpty()) {
             b.graceNotes(pendingGraceNotes);
             pendingGraceNotes.clear();
-        }
-        Note note = b.build();
-        if (inChord) {
-            chordNotes.add(note);
-        } else {
-            pendingElements.add(note);
-            lyricNoteAnchors.add(note);
-            addToBeamGroup(note);
         }
     }
 
