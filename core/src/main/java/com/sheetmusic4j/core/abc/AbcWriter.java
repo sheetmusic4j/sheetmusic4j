@@ -247,84 +247,26 @@ public final class AbcWriter implements ScoreWriter {
         List<Measure> measures = part.measures();
         // Without system breaks of its own the tune is wrapped with continuations, which break nothing.
         boolean hasBreaks = measures.stream().anyMatch(AbcWriter::startsSystem);
-        KeySignature currentKey = key;
-        TimeSignature currentMeter = meter;
-        Map<String, Integer> measureAccidentals = new HashMap<>();
-        StringBuilder line = new StringBuilder();
-        List<Note> sung = new ArrayList<>();
-        int measuresOnLine = 0;
+        BodyState state = new BodyState(key, meter);
         for (int i = 0; i < measures.size(); i++) {
             Measure measure = measures.get(i);
-            if (i == 0) {
-                line.append(measure.leadingBarline().map(AbcWriter::openingBar).orElse(""));
-            }
-            String ending = measure.ending().orElse(null);
-            if (ending != null && (i == 0 || !ending.equals(measures.get(i - 1).ending().orElse(null)))) {
-                line.append('[').append(ending).append(' ');
-            }
-            Optional<Attributes> attributes = measure.attributes();
-            if (attributes.isPresent()) {
-                KeySignature newKey = attributes.get().keySignature().orElse(currentKey);
-                if (newKey.fifths() != currentKey.fifths()) {
-                    line.append("[K:").append(keyString(newKey)).append(']');
-                    currentKey = newKey;
-                }
-                TimeSignature newMeter = attributes.get().timeSignature().orElse(currentMeter);
-                if (!newMeter.equals(currentMeter)) {
-                    line.append("[M:").append(meterString(newMeter)).append(']');
-                    currentMeter = newMeter;
-                }
-            }
-            measureAccidentals.clear();
-            boolean silent = true;
-            for (MusicElement element : measure.elements()) {
-                if (!leading && !MeasureTiming.isTimed(element)) {
-                    continue;
-                }
-                if (element instanceof Direction direction) {
-                    writeDirection(line, direction);
-                } else if (element instanceof Harmony harmony) {
-                    line.append('"').append(harmony.displayLabel()
-                            .replace("\u266f", "#").replace("\u266d", "b")).append('"');
-                } else if (MeasureTiming.isTimed(element)
-                        && MeasureTiming.voiceKey(element).equals(voice)) {
-                    silent = false;
-                    writeElement(line, element, currentKey, measureAccidentals);
-                    // Rests take no syllable.
-                    if (element instanceof Note note) {
-                        sung.add(note);
-                    } else if (element instanceof Chord chord) {
-                        sung.add(chord.notes().get(0));
-                    }
-                    // Notes written without a space between them are beamed together.
-                    if (!beamedToNext(element)) {
-                        line.append(' ');
-                    }
-                }
-            }
-            if (silent) {
-                // The voice rests unseen through a bar it has nothing in, to stay in step with the others.
-                Fraction length = MeasureTiming.of(measure).duration();
-                if (!length.isPositive()) {
-                    length = Fraction.of(4L * currentMeter.beats(), currentMeter.beatType());
-                }
-                line.append('x');
-                appendLengthSuffix(line, new Duration((int) length.numerator(), (int) length.denominator()));
-            }
             Measure next = i + 1 < measures.size() ? measures.get(i + 1) : null;
-            trimSpace(line);
-            line.append(barToken(measure, next));
-            measuresOnLine++;
-            boolean systemEnds = next != null && startsSystem(next);
-            boolean wrap = !hasBreaks && measuresOnLine >= 4;
-            if (next == null || systemEnds || wrap) {
-                w.write(line.toString());
+            writeMeasureStart(state, measure, i == 0 ? null : measures.get(i - 1), i == 0);
+            if (writeMeasureElements(state, measure, voice, leading)) {
+                writeSilentBar(state, measure);
+            }
+            trimSpace(state.line);
+            state.line.append(barToken(measure, next));
+            state.measuresOnLine++;
+            boolean wrap = !hasBreaks && state.measuresOnLine >= 4;
+            if (next == null || startsSystem(next) || wrap) {
+                w.write(state.line.toString());
                 w.write(next != null && wrap ? "\\\n" : "\n");
                 // Lyrics follow the line they belong to; a continued line collects them until its end.
-                writeLyrics(w, sung);
-                sung.clear();
-                line.setLength(0);
-                measuresOnLine = 0;
+                writeLyrics(w, state.sung);
+                state.sung.clear();
+                state.line.setLength(0);
+                state.measuresOnLine = 0;
             }
         }
         // Emit any ABC "words after tune" verses collected on the part.
@@ -333,6 +275,87 @@ public final class AbcWriter implements ScoreWriter {
             w.write(sanitize(text));
             w.write("\n");
         }
+    }
+
+    /** What is written of a voice's body so far: the line, the key and meter in force, and the notes to sing. */
+    private static final class BodyState {
+        KeySignature key;
+        TimeSignature meter;
+        final Map<String, Integer> measureAccidentals = new HashMap<>();
+        final StringBuilder line = new StringBuilder();
+        final List<Note> sung = new ArrayList<>();
+        int measuresOnLine;
+
+        BodyState(KeySignature key, TimeSignature meter) {
+            this.key = key;
+            this.meter = meter;
+        }
+    }
+
+    /** The opening bar of the tune, the start of an ending, and key and meter changes. */
+    private void writeMeasureStart(BodyState state, Measure measure, Measure previous, boolean first) {
+        StringBuilder line = state.line;
+        if (first) {
+            line.append(measure.leadingBarline().map(AbcWriter::openingBar).orElse(""));
+        }
+        String ending = measure.ending().orElse(null);
+        if (ending != null && (previous == null || !ending.equals(previous.ending().orElse(null)))) {
+            line.append('[').append(ending).append(' ');
+        }
+        Optional<Attributes> attributes = measure.attributes();
+        if (attributes.isPresent()) {
+            KeySignature newKey = attributes.get().keySignature().orElse(state.key);
+            if (newKey.fifths() != state.key.fifths()) {
+                line.append("[K:").append(keyString(newKey)).append(']');
+                state.key = newKey;
+            }
+            TimeSignature newMeter = attributes.get().timeSignature().orElse(state.meter);
+            if (!newMeter.equals(state.meter)) {
+                line.append("[M:").append(meterString(newMeter)).append(']');
+                state.meter = newMeter;
+            }
+        }
+    }
+
+    /** Writes the voice's notes and rests (and, for the leading voice, directions and chords); true if none. */
+    private boolean writeMeasureElements(BodyState state, Measure measure, MeasureTiming.VoiceKey voice,
+                                         boolean leading) {
+        state.measureAccidentals.clear();
+        boolean silent = true;
+        for (MusicElement element : measure.elements()) {
+            if (!leading && !MeasureTiming.isTimed(element)) {
+                continue;
+            }
+            if (element instanceof Direction direction) {
+                writeDirection(state.line, direction);
+            } else if (element instanceof Harmony harmony) {
+                state.line.append('"').append(harmony.displayLabel()
+                        .replace("\u266f", "#").replace("\u266d", "b")).append('"');
+            } else if (MeasureTiming.isTimed(element) && MeasureTiming.voiceKey(element).equals(voice)) {
+                silent = false;
+                writeElement(state.line, element, state.key, state.measureAccidentals);
+                // Rests take no syllable.
+                Note sung = Chord.firstNoteOf(element);
+                if (sung != null) {
+                    state.sung.add(sung);
+                }
+                // Notes written without a space between them are beamed together.
+                if (!beamedToNext(element)) {
+                    state.line.append(' ');
+                }
+            }
+        }
+        return silent;
+    }
+
+    /** The voice rests unseen through a bar it has nothing in, to stay in step with the others. */
+    private void writeSilentBar(BodyState state, Measure measure) {
+        Fraction length = MeasureTiming.of(measure).duration();
+        if (!length.isPositive()) {
+            length = Fraction.of(4L * state.meter.beats(), state.meter.beatType());
+        }
+        state.line.append('x');
+        appendLengthSuffix(state.line, new Duration((int) length.numerator(), (int) length.denominator()));
     }
 
     private static boolean startsSystem(Measure measure) {
