@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.TreeMap;
 
 import com.sheetmusic4j.core.model.Articulation;
@@ -898,6 +899,14 @@ final class LilyPondInterpreter {
     // ----- commands ------------------------------------------------------------------------------
 
     private void command(LyMusic music, Fraction t, Frame f) {
+        Consumer<Ctx> onVoice = voiceAction(music);
+        if (onVoice != null) {
+            Ctx voice = voiceFor(f);
+            if (voice != null) {
+                onVoice.accept(voice);
+            }
+            return;
+        }
         switch (music) {
             case LyMusic.NumericTime ignored -> global.numericTime = true;
             case LyMusic.TimeSig ts -> {
@@ -905,102 +914,90 @@ final class LilyPondInterpreter {
                     global.times.put(t, new TimeSignature(ts.beats(), ts.beatType()));
                 }
             }
-            case LyMusic.KeySig key -> {
-                Pitch tonic = transpose(new Pitch(key.tonic().step(), 4, key.tonic().alter()), f);
-                KeySignature signature = keyFor(tonic.step(), tonic.alter(), key.mode());
-                Ctx staff = staffFor(f, false);
-                if (staff != null) {
-                    staff.keys.put(t, signature);
-                } else {
-                    global.keys.put(t, signature);
-                }
-            }
-            case LyMusic.ClefChange clef -> {
-                Ctx staff = staffFor(f, false);
-                if (staff == null && f.ctx().kind != CtxKind.SCORE && f.ctx().kind != CtxKind.GROUP
-                        && f.ctx().kind != CtxKind.PIANO_STAFF) {
-                    return;
-                }
-                if (staff == null) {
-                    staff = staffFor(f, true);
-                }
-                if (staff != null) {
-                    staff.clefs.put(t, clef.name());
-                }
-            }
+            case LyMusic.KeySig key -> keyChange(key, t, f);
+            case LyMusic.ClefChange clef -> clefChange(clef, t, f);
             case LyMusic.BarLine bar -> global.bars.put(t, bar.style());
             case LyMusic.Partial partial -> global.partials.put(t, partial.length());
-            case LyMusic.Tempo tempo -> {
-                if (tempo.text() != null && !tempo.text().isBlank()) {
-                    global.directions.add(new TimedDirection(t, new Direction(
-                            new DirectionType.Words(tempo.text(), false, true), Placement.ABOVE), null));
-                }
-                // tempoHideNote: the metronome mark only sets the playback tempo.
-                if (tempo.unit() != null && tempo.perMinute() > 0 && !tempoHideNote) {
-                    global.directions.add(new TimedDirection(t, new Direction(
-                            new DirectionType.Metronome(tempo.unit(), tempo.dots() > 0, tempo.perMinute()),
-                            Placement.ABOVE), null));
-                }
-            }
-            case LyMusic.Mark mark -> {
-                String label = mark.label();
-                if (label == null) {
-                    label = String.valueOf((char) ('A' + rehearsalCounter % 26));
-                }
-                rehearsalCounter++;
-                global.directions.add(new TimedDirection(t, new Direction(new DirectionType.Rehearsal(label),
-                        Placement.ABOVE), null));
-            }
+            case LyMusic.Tempo tempo -> tempoMark(tempo, t);
+            case LyMusic.Mark mark -> rehearsalMark(mark, t);
             case LyMusic.TextMark text -> global.directions.add(new TimedDirection(t, new Direction(
                     new DirectionType.Words(text.text(), false, true), Placement.ABOVE), null));
-            case LyMusic.SetProperty set -> {
-                Ctx target = contextForSet(f.ctx(), set.context());
-                applyProperty(target, set.property(), set.value(), t);
-            }
-            case LyMusic.VoiceStyle style -> {
-                Ctx voice = voiceFor(f);
-                if (voice != null) {
-                    voice.styleStemUp = style.voice() == 0 ? null : style.voice() % 2 == 1;
-                }
-            }
-            case LyMusic.StemDirection stem -> {
-                Ctx voice = voiceFor(f);
-                if (voice != null) {
-                    voice.hasStemOverride = stem.up() != null;
-                    voice.stemOverride = stem.up();
-                }
-            }
-            case LyMusic.ChangeStaff change -> {
-                Ctx voice = voiceFor(f);
-                Ctx staff = findByName(CtxKind.STAFF, change.staff());
-                if (voice != null && staff != null) {
-                    voice.staff = staff;
-                }
-            }
+            case LyMusic.SetProperty set -> applyProperty(contextForSet(f.ctx(), set.context()), set.property(),
+                    set.value(), t);
             case LyMusic.Cadenza cadenza -> global.cadenza.put(t, cadenza.on());
             case LyMusic.Break ignored -> global.breaks.add(t);
-            case LyMusic.AutoBeam autoBeam -> {
-                Ctx voice = voiceFor(f);
-                if (voice != null) {
-                    voice.autoBeam = autoBeam.on();
-                }
-            }
-            case LyMusic.HideNotes hide -> {
-                Ctx voice = voiceFor(f);
-                if (voice != null) {
-                    voice.hidden = hide.hide();
-                }
-            }
-            case LyMusic.Melisma melisma -> {
-                Ctx voice = voiceFor(f);
-                if (voice != null) {
-                    voice.manualMelisma = melisma.start();
-                }
-            }
             default -> {
                 // Other values need no handling.
             }
         }
+    }
+
+    /** What a voice-level command does to the voice it applies to; null when it is not one. */
+    private Consumer<Ctx> voiceAction(LyMusic music) {
+        return switch (music) {
+            case LyMusic.VoiceStyle style -> voice -> voice.styleStemUp = style.voice() == 0 ? null
+                    : style.voice() % 2 == 1;
+            case LyMusic.StemDirection stem -> voice -> {
+                voice.hasStemOverride = stem.up() != null;
+                voice.stemOverride = stem.up();
+            };
+            case LyMusic.ChangeStaff change -> voice -> {
+                Ctx staff = findByName(CtxKind.STAFF, change.staff());
+                if (staff != null) {
+                    voice.staff = staff;
+                }
+            };
+            case LyMusic.AutoBeam autoBeam -> voice -> voice.autoBeam = autoBeam.on();
+            case LyMusic.HideNotes hide -> voice -> voice.hidden = hide.hide();
+            case LyMusic.Melisma melisma -> voice -> voice.manualMelisma = melisma.start();
+            default -> null;
+        };
+    }
+
+    private void keyChange(LyMusic.KeySig key, Fraction t, Frame f) {
+        Pitch tonic = transpose(new Pitch(key.tonic().step(), 4, key.tonic().alter()), f);
+        KeySignature signature = keyFor(tonic.step(), tonic.alter(), key.mode());
+        Ctx staff = staffFor(f, false);
+        if (staff != null) {
+            staff.keys.put(t, signature);
+        } else {
+            global.keys.put(t, signature);
+        }
+    }
+
+    private void clefChange(LyMusic.ClefChange clef, Fraction t, Frame f) {
+        Ctx staff = staffFor(f, false);
+        if (staff == null && f.ctx().kind != CtxKind.SCORE && f.ctx().kind != CtxKind.GROUP
+                && f.ctx().kind != CtxKind.PIANO_STAFF) {
+            return;
+        }
+        if (staff == null) {
+            staff = staffFor(f, true);
+        }
+        if (staff != null) {
+            staff.clefs.put(t, clef.name());
+        }
+    }
+
+    private void tempoMark(LyMusic.Tempo tempo, Fraction t) {
+        if (tempo.text() != null && !tempo.text().isBlank()) {
+            global.directions.add(new TimedDirection(t, new Direction(
+                    new DirectionType.Words(tempo.text(), false, true), Placement.ABOVE), null));
+        }
+        // tempoHideNote: the metronome mark only sets the playback tempo.
+        if (tempo.unit() != null && tempo.perMinute() > 0 && !tempoHideNote) {
+            global.directions.add(new TimedDirection(t, new Direction(
+                    new DirectionType.Metronome(tempo.unit(), tempo.dots() > 0, tempo.perMinute()),
+                    Placement.ABOVE), null));
+        }
+    }
+
+    /** A rehearsal mark, lettered A, B, C ... when it has no label of its own. */
+    private void rehearsalMark(LyMusic.Mark mark, Fraction t) {
+        String label = mark.label() != null ? mark.label() : String.valueOf((char) ('A' + rehearsalCounter % 26));
+        rehearsalCounter++;
+        global.directions.add(new TimedDirection(t, new Direction(new DirectionType.Rehearsal(label),
+                Placement.ABOVE), null));
     }
 
     private void applyProperty(Ctx target, String property, String value, Fraction t) {
