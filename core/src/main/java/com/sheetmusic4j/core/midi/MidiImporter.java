@@ -1,5 +1,6 @@
 package com.sheetmusic4j.core.midi;
 
+import com.sheetmusic4j.core.internal.BeamRuns;
 import com.sheetmusic4j.core.io.ScoreReader;
 import com.sheetmusic4j.core.model.Attributes;
 import com.sheetmusic4j.core.model.Barline;
@@ -43,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 /**
  * Imports a Standard MIDI File into a {@link Score}.
@@ -210,17 +212,6 @@ public final class MidiImporter implements ScoreReader {
             long to = Math.max(from + grid, Math.round((double) end / grid) * grid);
             notes.add(new TimedNote(key, from, to));
         }
-    }
-
-    /** A beam continues through the note, starts or ends at it, or is a lone hook. */
-    private static Beam.State beamState(boolean before, boolean after, boolean hookBackward) {
-        if (before) {
-            return after ? Beam.State.CONTINUE : Beam.State.END;
-        }
-        if (after) {
-            return Beam.State.BEGIN;
-        }
-        return hookBackward ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK;
     }
 
     private List<Bar> bars(Meta meta, int divisions, long end) {
@@ -467,12 +458,10 @@ public final class MidiImporter implements ScoreReader {
                 }
             }
             if (to - from > 1) {
+                List<List<Beam>> run = BeamRuns.of(IntStream.range(from, to)
+                        .map(i -> levels(written.get(i))).toArray());
                 for (int i = from; i < to; i++) {
-                    for (int level = 1; level <= levels(written.get(i)); level++) {
-                        boolean before = i > from && levels(written.get(i - 1)) >= level;
-                        boolean after = i < to - 1 && levels(written.get(i + 1)) >= level;
-                        beams.get(i).add(new Beam(level, beamState(before, after, i > from)));
-                    }
+                    beams.get(i).addAll(run.get(i - from));
                 }
             }
             from = to;
