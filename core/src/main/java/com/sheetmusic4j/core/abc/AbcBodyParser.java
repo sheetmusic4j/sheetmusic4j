@@ -1110,7 +1110,11 @@ final class AbcBodyParser {
         boolean any = false;
         while (i < line.length() && "^_=".indexOf(line.charAt(i)) >= 0) {
             char c = line.charAt(i);
-            alter = c == '=' ? 0 : alter + (c == '^' ? 1 : -1);
+            if (c == '=') {
+                alter = 0;
+            } else {
+                alter += c == '^' ? 1 : -1;
+            }
             any = true;
             i++;
         }

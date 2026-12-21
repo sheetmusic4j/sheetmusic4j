@@ -328,7 +328,7 @@ final class LilyPondInterpreter {
             case LyMusic.TagFilter filter -> walkTagFilter(filter, t, f);
             case LyMusic.Tagged tagged -> walkTagged(tagged, t, f);
             case LyMusic.AddLyrics addLyrics -> walkAddLyrics(addLyrics, t, f);
-            case LyMusic.LyricsTo lyricsTo -> walkLyricsTo(lyricsTo, t, f);
+            case LyMusic.LyricsTo lyricsTo -> walkLyricsTo(lyricsTo, t);
             case LyMusic.Lyrics lyrics -> walkLyrics(lyrics, t, f);
             case LyMusic.ChordSymbol chord -> walkChordSymbol(chord, t, f);
             case LyMusic.Event event -> walkEvent(event, t, f);
@@ -444,7 +444,7 @@ final class LilyPondInterpreter {
         return end;
     }
 
-    private Fraction walkLyricsTo(LyMusic.LyricsTo lyricsTo, Fraction t, Frame f) {
+    private Fraction walkLyricsTo(LyMusic.LyricsTo lyricsTo, Fraction t) {
         lyricRequests.add(new LyricRequest(lyricsTo.voice(), null, lyricsTo.lyrics()));
         return t;
     }

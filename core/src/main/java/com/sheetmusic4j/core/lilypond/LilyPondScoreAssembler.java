@@ -602,7 +602,8 @@ final class LilyPondScoreAssembler {
         boolean unmetered = global.timeSignaturesHidden
                 || (global.times.isEmpty() && Boolean.TRUE.equals(global.cadenza.get(Fraction.ZERO)));
         TimeSignature time = timeAt(start);
-        TimeSignature shownTime = unmetered ? null : printed(time == null ? TimeSignature.fourFour() : time);
+        TimeSignature effectiveTime = time == null ? TimeSignature.fourFour() : time;
+        TimeSignature shownTime = unmetered ? null : printed(effectiveTime);
         List<Clef> clefs = new ArrayList<>();
         plan.staves.forEach(staff -> clefs.add(clefAt(staff, start)));
         Attributes attributes = attributes(m, key, shownTime, clefs, plan.staves.size(), previous);
@@ -613,9 +614,8 @@ final class LilyPondScoreAssembler {
         previous.time = shownTime;
         previous.clefs = clefs;
 
-        mb.elements(measureElements(pieces, markingsByMeasure.get(m), m, start, end));
-        boolean last = m == bars.size() - 2;
-        Barline closing = closingBarline(end, last);
+        mb.elements(measureElements(pieces, markingsByMeasure.get(m), m));
+        Barline closing = closingBarline(end);
         if (closing != null) {
             mb.barline(closing);
         }
@@ -663,15 +663,14 @@ final class LilyPondScoreAssembler {
 
     /** The elements of a measure, staff by staff and voice by voice; the marks go with the first voice. */
     private List<MusicElement> measureElements(List<List<List<List<Piece>>>> pieces,
-                                               List<Timed<MusicElement>> measureMarkings, int m, Fraction start,
-                                               Fraction end) {
+                                               List<Timed<MusicElement>> measureMarkings, int m) {
         List<MusicElement> elements = new ArrayList<>();
         for (int s = 0; s < pieces.size(); s++) {
             List<List<List<Piece>>> lanes = pieces.get(s);
             for (int lane = 0; lane < lanes.size(); lane++) {
                 List<Timed<MusicElement>> laneMarkings = s == 0 && lane == 0
                         ? sortedMarkings(measureMarkings) : List.of();
-                addLane(elements, lanes.get(lane).get(m), laneMarkings, s + 1, lane + 1, start, end);
+                addLane(elements, lanes.get(lane).get(m), laneMarkings, s + 1, lane + 1);
             }
         }
         return elements;
@@ -679,7 +678,7 @@ final class LilyPondScoreAssembler {
 
     /** The lane's elements, each preceded by the marks that fall at or before it; the rest follow the last. */
     private void addLane(List<MusicElement> elements, List<Piece> measurePieces,
-                         List<Timed<MusicElement>> markings, int staff, int voice, Fraction start, Fraction end) {
+                         List<Timed<MusicElement>> markings, int staff, int voice) {
         if (measurePieces.isEmpty()) {
             return;
         }
@@ -688,7 +687,7 @@ final class LilyPondScoreAssembler {
             while (next < markings.size() && markings.get(next).time().compareTo(p.start) <= 0) {
                 elements.add(markings.get(next++).value());
             }
-            elements.add(toElement(p, staff, voice, start, end));
+            elements.add(toElement(p, staff, voice));
         }
         while (next < markings.size()) {
             elements.add(markings.get(next++).value());
@@ -1093,7 +1092,7 @@ final class LilyPondScoreAssembler {
         return new Duration((int) Math.max(1, value), divisions);
     }
 
-    private MusicElement toElement(Piece p, int staff, int voice, Fraction measureStart, Fraction measureEnd) {
+    private MusicElement toElement(Piece p, int staff, int voice) {
         Ev ev = p.ev;
         if (ev == null || p.invisible || ev.kind != Ev.Kind.NOTE) {
             return restOf(p, staff, voice);
@@ -1234,7 +1233,7 @@ final class LilyPondScoreAssembler {
         return Clef.treble();
     }
 
-    private Barline closingBarline(Fraction end, boolean lastMeasure) {
+    private Barline closingBarline(Fraction end) {
         Barline.Style style = null;
         Barline.Repeat repeat = Barline.Repeat.NONE;
         String bar = global.bars.get(end);
@@ -1243,11 +1242,7 @@ final class LilyPondScoreAssembler {
                 case "||" -> style = Barline.Style.DOUBLE;
                 case "|.", "|.|" -> style = Barline.Style.FINAL;
                 case ".|" -> style = Barline.Style.HEAVY_LIGHT;
-                case ":|.", ":|", ":|]", ":.|", ":|.|", ":||" -> {
-                    style = Barline.Style.FINAL;
-                    repeat = Barline.Repeat.BACKWARD;
-                }
-                case ":..:", ":|.|:", ":|.:", ":|][|:", "::", ":.|.:" -> {
+                case ":|.", ":|", ":|]", ":.|", ":|.|", ":||", ":..:", ":|.|:", ":|.:", ":|][|:", "::", ":.|.:" -> {
                     style = Barline.Style.FINAL;
                     repeat = Barline.Repeat.BACKWARD;
                 }

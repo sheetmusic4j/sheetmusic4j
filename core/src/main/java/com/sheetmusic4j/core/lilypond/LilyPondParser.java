@@ -795,9 +795,11 @@ final class LilyPondParser {
             return null;
         }
         String v = value.toLowerCase(Locale.ROOT);
-        return v.contains("square") ? "square"
-                : v.contains("brace") ? "brace"
-                : v.contains("bracket") ? "bracket"
-                : v.contains("bar") ? "line" : null;
+        for (String name : new String[] {"square", "brace", "bracket"}) {
+            if (v.contains(name)) {
+                return name;
+            }
+        }
+        return v.contains("bar") ? "line" : null;
     }
 }
