@@ -1,6 +1,5 @@
 package com.sheetmusic4j.engraving.analysis;
 
-import java.util.List;
 import java.util.stream.Stream;
 
 import com.sheetmusic4j.core.model.Articulation;

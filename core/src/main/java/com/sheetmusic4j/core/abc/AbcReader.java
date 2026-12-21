@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,37 +14,19 @@ import java.util.Optional;
 
 import com.sheetmusic4j.core.io.ScoreReader;
 import com.sheetmusic4j.core.model.DynamicMark;
-import com.sheetmusic4j.core.model.Accidental;
-import com.sheetmusic4j.core.model.Articulation;
-import com.sheetmusic4j.core.model.Attributes;
-import com.sheetmusic4j.core.model.Barline;
-import com.sheetmusic4j.core.model.Beam;
-import com.sheetmusic4j.core.model.Chord;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Creator;
-import com.sheetmusic4j.core.model.Direction;
 import com.sheetmusic4j.core.model.DirectionType;
-import com.sheetmusic4j.core.model.Duration;
 import com.sheetmusic4j.core.model.Fraction;
 import com.sheetmusic4j.core.model.Harmony;
 import com.sheetmusic4j.core.model.HarmonyKind;
 import com.sheetmusic4j.core.model.KeySignature;
-import com.sheetmusic4j.core.model.Lyric;
-import com.sheetmusic4j.core.model.Measure;
-import com.sheetmusic4j.core.model.MusicElement;
 import com.sheetmusic4j.core.model.Note;
 import com.sheetmusic4j.core.model.NoteType;
 import com.sheetmusic4j.core.model.Part;
-import com.sheetmusic4j.core.model.Pitch;
-import com.sheetmusic4j.core.model.Placement;
-import com.sheetmusic4j.core.model.Rest;
 import com.sheetmusic4j.core.model.Score;
-import com.sheetmusic4j.core.model.Slur;
 import com.sheetmusic4j.core.model.Step;
-import com.sheetmusic4j.core.model.Syllabic;
-import com.sheetmusic4j.core.model.TimeModification;
 import com.sheetmusic4j.core.model.TimeSignature;
-import com.sheetmusic4j.core.model.Tuplet;
 
 /**
  * Reads an ABC music notation document into a {@link Score}.

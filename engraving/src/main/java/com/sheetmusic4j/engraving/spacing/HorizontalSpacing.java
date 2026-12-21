@@ -3,7 +3,6 @@ package com.sheetmusic4j.engraving.spacing;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.KeySignature;
 import com.sheetmusic4j.core.model.TimeSignature;
 import com.sheetmusic4j.engraving.analysis.PartInfo;

@@ -14,21 +14,11 @@ import com.sheetmusic4j.core.lilypond.LyEvents.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 
-import com.sheetmusic4j.core.model.Articulation;
-import com.sheetmusic4j.core.model.DirectionType;
-import com.sheetmusic4j.core.model.Fraction;
-import com.sheetmusic4j.core.model.Harmony;
-import com.sheetmusic4j.core.model.HarmonyKind;
 import com.sheetmusic4j.core.model.NoteType;
-import com.sheetmusic4j.core.model.Placement;
-import com.sheetmusic4j.core.model.Step;
 
 /**
  * Recursive-descent parser for the LilyPond input language, producing a

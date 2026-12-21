@@ -5,7 +5,6 @@ import java.util.List;
 import com.sheetmusic4j.core.model.Barline;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.KeySignature;
-import com.sheetmusic4j.core.model.Measure;
 import com.sheetmusic4j.core.model.TimeSignature;
 import com.sheetmusic4j.engraving.analysis.PartInfo;
 import com.sheetmusic4j.engraving.glyph.BarlineGeometry;

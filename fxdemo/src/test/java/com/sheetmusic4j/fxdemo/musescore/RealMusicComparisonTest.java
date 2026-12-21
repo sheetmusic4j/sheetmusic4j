@@ -10,7 +10,6 @@ import com.sheetmusic4j.engraving.layout.LayoutResult;
 import com.sheetmusic4j.fxviewer.ScoreRenderer;
 import com.sheetmusic4j.render.ScorePainter;
 import com.sheetmusic4j.render.awt.AwtRenderSurface;
-import com.sheetmusic4j.render.awt.HeadlessScoreImage;
 import javafx.application.Platform;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.canvas.Canvas;
