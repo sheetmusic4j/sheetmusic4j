@@ -104,7 +104,6 @@ public final class Attributes {
     }
 
     /** Builder for constructing {@link Attributes} instances. */
-    /** Builder for constructing {@link Attributes} instances. */
     public static final class Builder {
         private Integer divisions;
         private KeySignature keySignature;

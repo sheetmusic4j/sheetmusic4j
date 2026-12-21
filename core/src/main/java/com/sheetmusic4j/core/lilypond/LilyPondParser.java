@@ -63,10 +63,6 @@ final class LilyPondParser {
     }
 
 
-    /** Post-event commands with no visible counterpart in the model. */
-
-    /** Commands that only switch a layout setting on or off: no arguments, no effect. */
-
     final LyScanner s;
     final LyEvents eventReader;
     final LyCommands commandReader;

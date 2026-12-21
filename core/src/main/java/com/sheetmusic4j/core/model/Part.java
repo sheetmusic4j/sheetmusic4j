@@ -113,17 +113,17 @@ public final class Part {
         return postTuneText;
     }
 
+    /** The number of strings of the part's tablature staff, or {@code 0} when it has none. */
+    public int tabStrings() {
+        return tabStrings;
+    }
+
     /**
      * Start building a part with the given identifier.
      *
      * @param id MusicXML {@code <part id>}; must not be {@code null}
      * @return a fresh {@link Builder}
      */
-    /** The number of strings of the part's tablature staff, or {@code 0} when it has none. */
-    public int tabStrings() {
-        return tabStrings;
-    }
-
     public static Builder builder(String id) {
         return new Builder(id);
     }
