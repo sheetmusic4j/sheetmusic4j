@@ -1,4 +1,4 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.surface;
 
 import com.sheetmusic4j.engraving.layout.LayoutResult;
 import com.sheetmusic4j.render.RenderSurface;

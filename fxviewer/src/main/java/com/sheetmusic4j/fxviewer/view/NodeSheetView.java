@@ -1,5 +1,6 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.view;
 
+import com.sheetmusic4j.fxviewer.surface.NodeRenderSurface;
 import com.sheetmusic4j.core.model.MusicElement;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.engraving.Engraver;

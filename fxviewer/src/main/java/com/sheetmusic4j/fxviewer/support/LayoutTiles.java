@@ -1,4 +1,4 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.support;
 
 import java.util.Iterator;
 import java.util.Map;
@@ -16,16 +16,16 @@ import javafx.scene.Node;
  * ones are painted, tiles more than one tile width away are dropped.
  *
  * <p>How a tile is drawn is up to the {@link TilePainter} - a
- * {@code Canvas} for {@link StripSheetView}, a baked image for
- * {@link FlyOverSheetView} - which lets both views share the bookkeeping.
+ * {@code Canvas} for {@code StripSheetView}, a baked image for
+ * {@code FlyOverSheetView} - which lets both views share the bookkeeping.
  * Tile nodes live in {@link #group()} and must be positioned by the painter.
  * FX thread only.
  */
-final class LayoutTiles {
+public final class LayoutTiles {
 
     /** Paints the tile covering {@code [x0, x0 + width)} in layout units. */
     @FunctionalInterface
-    interface TilePainter {
+    public interface TilePainter {
         Node paint(double x0, double width);
     }
 
@@ -37,12 +37,12 @@ final class LayoutTiles {
     private double shownX0 = Double.NaN;
     private double shownX1 = Double.NaN;
 
-    LayoutTiles(TilePainter painter) {
+    public LayoutTiles(TilePainter painter) {
         this.painter = painter;
     }
 
     /** The node holding the live tiles. */
-    Group group() {
+    public Group group() {
         return group;
     }
 
@@ -53,7 +53,7 @@ final class LayoutTiles {
      * @param totalWidth width of the layout, in layout units
      * @param tileWidth  width of one tile, in layout units
      */
-    void reset(double totalWidth, double tileWidth) {
+    public void reset(double totalWidth, double tileWidth) {
         live.clear();
         group.getChildren().clear();
         this.totalWidth = Math.max(totalWidth, 0);
@@ -67,7 +67,7 @@ final class LayoutTiles {
      * further than one tile away. Cheap when nothing changes, so it can run
      * every frame.
      */
-    void show(double x0, double x1) {
+    public void show(double x0, double x1) {
         shownX0 = x0;
         shownX1 = x1;
         int[] need = range(x0, x1, tileWidth, totalWidth, 0);
@@ -89,7 +89,7 @@ final class LayoutTiles {
     }
 
     /** Repaint the live tiles, e.g. after highlights changed. */
-    void repaint() {
+    public void repaint() {
         live.clear();
         group.getChildren().clear();
         if (!Double.isNaN(shownX0)) {
@@ -101,7 +101,7 @@ final class LayoutTiles {
      * Repaint only the live tiles overlapping {@code [x0, x1]} (layout
      * units), e.g. after a few notes in that range changed.
      */
-    void repaint(double x0, double x1) {
+    public void repaint(double x0, double x1) {
         int[] dirty = range(x0, x1, tileWidth, totalWidth, 0);
         for (int i = dirty[0]; i <= dirty[1]; i++) {
             Node old = live.get(i);
@@ -114,7 +114,7 @@ final class LayoutTiles {
     }
 
     /** Number of tiles currently painted. */
-    int liveCount() {
+    public int liveCount() {
         return live.size();
     }
 
@@ -130,7 +130,7 @@ final class LayoutTiles {
      * {@code extra} tiles on each side and clamped to the layout; an empty
      * range ({@code first > last}) when the layout is empty.
      */
-    static int[] range(double x0, double x1, double tileWidth, double totalWidth, int extra) {
+    public static int[] range(double x0, double x1, double tileWidth, double totalWidth, int extra) {
         int count = (int) Math.ceil(totalWidth / tileWidth);
         if (count <= 0) {
             return new int[] {0, -1};

@@ -12,7 +12,7 @@ import com.sheetmusic4j.engraving.layout.LayoutOptions;
 import com.sheetmusic4j.engraving.layout.NoteAnchor;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.fxdemo.ui.Ui;
-import com.sheetmusic4j.fxviewer.NodeSheetView;
+import com.sheetmusic4j.fxviewer.view.NodeSheetView;
 
 import javafx.application.Application;
 import javafx.geometry.Insets;

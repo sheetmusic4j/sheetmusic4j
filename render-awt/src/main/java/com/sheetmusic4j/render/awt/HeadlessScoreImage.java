@@ -14,7 +14,7 @@ import com.sheetmusic4j.render.ScorePainter;
 /**
  * Renders a {@link Score} to a {@link BufferedImage} entirely headlessly, using the
  * production {@link Engraver} and {@link ScorePainter}. This mirrors what the JavaFX
- * {@code com.sheetmusic4j.fxviewer.SheetView} draws, allowing pixel comparisons in tests
+ * {@code com.sheetmusic4j.fxviewer.view.SheetView} draws, allowing pixel comparisons in tests
  * <em>and</em> in the demo's Diff tab.
  */
 public final class HeadlessScoreImage {

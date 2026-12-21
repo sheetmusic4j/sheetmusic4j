@@ -3,7 +3,7 @@ package com.sheetmusic4j.fxdemo;
 import com.sheetmusic4j.fxdemo.ui.ScoreLoader;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.fxdemo.ui.Ui;
-import com.sheetmusic4j.fxviewer.FlyOverSheetView;
+import com.sheetmusic4j.fxviewer.view.FlyOverSheetView;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.beans.property.DoubleProperty;

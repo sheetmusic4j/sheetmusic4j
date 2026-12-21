@@ -1,4 +1,4 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.surface;
 
 import com.sheetmusic4j.engraving.layout.TextMetrics;
 import javafx.scene.text.Font;

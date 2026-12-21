@@ -62,7 +62,11 @@ GroupId `com.sheetmusic4j`, parent artifactId `sheetmusic4j-parent`.
 4. **`render-awt`** — AWT binding: `AwtRenderSurface` and `HeadlessScoreImage` (`com.sheetmusic4j.render.awt`) for
    headless rendering to images. JPMS module `com.sheetmusic4j.render.awt` (the only one that requires `java.desktop`
    besides `core`, which needs it for `javax.sound.midi`).
-5. **`fxviewer`** — JavaFX binding, JPMS module `com.sheetmusic4j.fxviewer`. `ScoreRenderer` adapts a `GraphicsContext`
+5. **`fxviewer`** — JavaFX binding, JPMS module `com.sheetmusic4j.fxviewer`, in three packages that point one way
+   (`view` → `surface` → `support`, guarded by `ArchitectureTest`): `view` holds the controls (`SheetView`,
+   `StripSheetView`, `NodeSheetView`, `FlyOverSheetView`), `surface` the drawing targets (`ScoreRenderer`,
+   `FxRenderSurface`, `NodeRenderSurface`, `FxTextMetrics`, `FontCache`) and `support` the helpers the views share
+   (`LayoutTiles`, `NoteDecorations`; not exported). `ScoreRenderer` adapts a `GraphicsContext`
    and exposes its `ScorePainter` via `painter()` for configuration. `FxRenderSurface` implements `RenderSurface` for a JavaFX `GraphicsContext`,
    `FxTextMetrics` measures text with the JavaFX font; `SheetView` (page) and `StripSheetView` (one-line, play-along)
    are the `Region`/`Canvas` controls that tie `Engraver` + `ScorePainter` + `FxRenderSurface` together, sharing their

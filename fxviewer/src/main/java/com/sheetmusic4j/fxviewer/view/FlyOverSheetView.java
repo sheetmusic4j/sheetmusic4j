@@ -1,5 +1,9 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.view;
 
+import com.sheetmusic4j.fxviewer.surface.FxRenderSurface;
+import com.sheetmusic4j.fxviewer.support.LayoutTiles;
+import com.sheetmusic4j.fxviewer.support.NoteDecorations;
+import com.sheetmusic4j.fxviewer.surface.ScoreRenderer;
 import com.sheetmusic4j.render.JumpCurve;
 import com.sheetmusic4j.render.RevealTracker;
 import com.sheetmusic4j.core.model.Chord;

@@ -1,4 +1,4 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.surface;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

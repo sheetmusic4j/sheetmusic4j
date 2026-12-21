@@ -1,4 +1,4 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -22,8 +22,8 @@ import com.sheetmusic4j.engraving.layout.LayoutResult;
 import com.sheetmusic4j.engraving.layout.MeasureLayout;
 import com.sheetmusic4j.engraving.layout.NoteAnchor;
 import com.sheetmusic4j.engraving.layout.PlaybackTimeline;
-import com.sheetmusic4j.fxviewer.FlyOverSheetView;
-import com.sheetmusic4j.fxviewer.StripSheetView;
+import com.sheetmusic4j.fxviewer.view.FlyOverSheetView;
+import com.sheetmusic4j.fxviewer.view.StripSheetView;
 
 import javafx.application.Platform;
 

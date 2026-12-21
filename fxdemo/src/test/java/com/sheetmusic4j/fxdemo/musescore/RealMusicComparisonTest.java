@@ -7,7 +7,7 @@ import com.sheetmusic4j.core.io.ScoreFile;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.engraving.Engraver;
 import com.sheetmusic4j.engraving.layout.LayoutResult;
-import com.sheetmusic4j.fxviewer.ScoreRenderer;
+import com.sheetmusic4j.fxviewer.surface.ScoreRenderer;
 import com.sheetmusic4j.render.ScorePainter;
 import com.sheetmusic4j.render.awt.AwtRenderSurface;
 import javafx.application.Platform;

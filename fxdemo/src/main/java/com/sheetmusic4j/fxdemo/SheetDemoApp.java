@@ -19,7 +19,7 @@ import com.sheetmusic4j.fxdemo.ui.ReferenceDiffPane;
 import com.sheetmusic4j.fxdemo.ui.ResourceTreePane;
 import com.sheetmusic4j.fxdemo.ui.Ui;
 import com.sheetmusic4j.fxdemo.ui.VisualIssueReporter;
-import com.sheetmusic4j.fxviewer.SheetView;
+import com.sheetmusic4j.fxviewer.view.SheetView;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;

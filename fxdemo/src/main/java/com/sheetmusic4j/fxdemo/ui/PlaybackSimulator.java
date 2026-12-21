@@ -5,7 +5,7 @@ import java.util.List;
 import com.sheetmusic4j.core.model.MusicElement;
 import com.sheetmusic4j.engraving.layout.LayoutResult;
 import com.sheetmusic4j.engraving.layout.NoteAnchor;
-import com.sheetmusic4j.fxviewer.SheetView;
+import com.sheetmusic4j.fxviewer.view.SheetView;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;

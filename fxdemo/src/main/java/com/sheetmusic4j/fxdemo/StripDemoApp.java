@@ -14,7 +14,7 @@ import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.engraving.layout.NoteAnchor;
 import com.sheetmusic4j.engraving.layout.PlaybackTimeline;
 import com.sheetmusic4j.render.NoteBackgroundStyle;
-import com.sheetmusic4j.fxviewer.StripSheetView;
+import com.sheetmusic4j.fxviewer.view.StripSheetView;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;

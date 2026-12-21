@@ -1,4 +1,4 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.fxviewer.support;
 
 import java.util.IdentityHashMap;
 import java.util.Optional;
@@ -14,14 +14,14 @@ import javafx.collections.ObservableMap;
 import javafx.scene.paint.Color;
 
 /**
- * The per-element overlays shared by {@link SheetView} and
- * {@link StripSheetView}: highlight tints, background rectangles and
+ * The per-element overlays shared by {@code SheetView} and
+ * {@code StripSheetView}: highlight tints, background rectangles and
  * accidental overlays. Keys are compared by identity, so callers use the
  * exact {@link MusicElement} instances of the displayed score. Every
  * mutation only repaints - no re-engrave - which keeps the overlays cheap
  * enough to drive from real-time MIDI events.
  */
-final class NoteDecorations {
+public final class NoteDecorations {
 
     private final ObservableMap<MusicElement, Color> highlights =
             FXCollections.observableMap(new IdentityHashMap<>());
@@ -41,7 +41,7 @@ final class NoteDecorations {
      * not once per entry, since a playback frame typically swaps several
      * highlights and each repaint redraws everything visible.
      */
-    NoteDecorations(ScorePainter painter, Runnable repaint) {
+    public NoteDecorations(ScorePainter painter, Runnable repaint) {
         this.repaint = repaint;
         painter.setNoteColorProvider(element -> toRenderColor(highlights.get(element)));
         painter.setNoteBackgroundProvider(element -> toRenderColor(backgrounds.get(element)));
@@ -62,15 +62,15 @@ final class NoteDecorations {
         });
     }
 
-    ObservableMap<MusicElement, Color> highlights() {
+    public ObservableMap<MusicElement, Color> highlights() {
         return highlights;
     }
 
-    ObservableMap<MusicElement, Color> backgrounds() {
+    public ObservableMap<MusicElement, Color> backgrounds() {
         return backgrounds;
     }
 
-    ObservableMap<MusicElement, Accidental> accidentals() {
+    public ObservableMap<MusicElement, Accidental> accidentals() {
         return accidentals;
     }
 
@@ -78,7 +78,7 @@ final class NoteDecorations {
      * Convert a JavaFX colour (including its opacity) to the toolkit-neutral
      * {@link RenderColor} the painter understands.
      */
-    static Optional<RenderColor> toRenderColor(Color c) {
+    public static Optional<RenderColor> toRenderColor(Color c) {
         if (c == null) {
             return Optional.empty();
         }

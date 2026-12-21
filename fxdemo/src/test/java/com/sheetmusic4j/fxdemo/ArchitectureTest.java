@@ -115,6 +115,24 @@ class ArchitectureTest {
     }
 
     @Test
+    void theFxViewerPackagesPointOneWay() throws IOException {
+        // The controls (view) use the surfaces and the shared helpers (support), never the other way round.
+        Map<String, Set<String>> allowed = Map.of(
+                "support", Set.of(),
+                "surface", Set.of("support"),
+                "view", Set.of("support", "surface"));
+        List<String> found = new ArrayList<>();
+        for (var entry : allowed.entrySet()) {
+            importsOf("fxviewer", "com/sheetmusic4j/fxviewer/" + entry.getKey()).forEach((file, imports) ->
+                    imports.stream().filter(i -> i.startsWith(BASE + "fxviewer."))
+                            .map(i -> i.substring((BASE + "fxviewer.").length()).split("\\.")[0])
+                            .filter(p -> !p.equals(entry.getKey()) && !entry.getValue().contains(p))
+                            .forEach(p -> found.add(entry.getKey() + ": " + file.getFileName() + " -> " + p)));
+        }
+        assertEquals(List.of(), found);
+    }
+
+    @Test
     void onlyTheEngraverLivesInTheEngravingRootPackage() throws IOException {
         try (Stream<Path> files = Files.list(ROOT.resolve("engraving/src/main/java/com/sheetmusic4j/engraving"))) {
             assertEquals(List.of("Engraver.java"), files.filter(f -> f.toString().endsWith(".java"))
