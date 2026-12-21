@@ -39,6 +39,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
+import com.sheetmusic4j.core.internal.BeamRuns;
 import com.sheetmusic4j.core.internal.BoundedRead;
 import com.sheetmusic4j.core.internal.InMemoryZip;
 import com.sheetmusic4j.core.io.ScoreReader;
@@ -637,35 +638,9 @@ public final class GuitarProImporter implements ScoreReader {
      * run when it has a predecessor, otherwise forward.
      */
     private void applyBeamRun(List<BeatItem> run) {
-        int maxLevel = 0;
-        for (BeatItem item : run) {
-            maxLevel = Math.max(maxLevel, item.beamLevels);
-        }
-        int size = run.size();
-        for (int level = 1; level <= maxLevel; level++) {
-            int k = 0;
-            while (k < size) {
-                if (run.get(k).beamLevels < level) {
-                    k++;
-                    continue;
-                }
-                int start = k;
-                int end = k;
-                while (end + 1 < size && run.get(end + 1).beamLevels >= level) {
-                    end++;
-                }
-                if (end == start) {
-                    Beam.State state = start > 0 ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK;
-                    run.get(start).beams.add(new Beam(level, state));
-                } else {
-                    run.get(start).beams.add(new Beam(level, Beam.State.BEGIN));
-                    for (int x = start + 1; x < end; x++) {
-                        run.get(x).beams.add(new Beam(level, Beam.State.CONTINUE));
-                    }
-                    run.get(end).beams.add(new Beam(level, Beam.State.END));
-                }
-                k = end + 1;
-            }
+        List<List<Beam>> beams = BeamRuns.of(run.stream().mapToInt(item -> item.beamLevels).toArray());
+        for (int k = 0; k < run.size(); k++) {
+            run.get(k).beams.addAll(beams.get(k));
         }
     }
 

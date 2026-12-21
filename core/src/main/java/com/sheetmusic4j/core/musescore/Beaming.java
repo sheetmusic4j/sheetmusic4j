@@ -3,6 +3,7 @@ package com.sheetmusic4j.core.musescore;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.sheetmusic4j.core.internal.BeamRuns;
 import com.sheetmusic4j.core.model.Beam;
 import com.sheetmusic4j.core.model.Fraction;
 import com.sheetmusic4j.core.model.NoteType;
@@ -61,45 +62,15 @@ final class Beaming {
         return value.times(Fraction.of(of.denominator(), of.numerator())).denominator() == 1;
     }
 
-    /** Gives the group's events their beams, level by level, and empties the group. */
+    /** Gives the group's events their beams and empties the group. */
     private static void flush(List<Ev> group) {
         if (group.size() >= 2) {
-            int deepest = group.stream().mapToInt(ev -> level(ev.type)).max().orElse(1);
-            for (int level = 1; level <= deepest; level++) {
-                beamLevel(group, level);
+            List<List<Beam>> beams = BeamRuns.of(group.stream().mapToInt(ev -> level(ev.type)).toArray());
+            for (int i = 0; i < group.size(); i++) {
+                group.get(i).beams.addAll(beams.get(i));
             }
         }
         group.clear();
-    }
-
-    /** Runs of consecutive events at least this deep are beamed; a lone one gets a hook. */
-    private static void beamLevel(List<Ev> group, int level) {
-        int i = 0;
-        while (i < group.size()) {
-            if (level(group.get(i).type) < level) {
-                i++;
-                continue;
-            }
-            int j = i;
-            while (j + 1 < group.size() && level(group.get(j + 1).type) >= level) {
-                j++;
-            }
-            if (j == i) {
-                group.get(i).beams.add(new Beam(level, i == 0 ? Beam.State.FORWARD_HOOK : Beam.State.BACKWARD_HOOK));
-            } else {
-                for (int k = i; k <= j; k++) {
-                    group.get(k).beams.add(new Beam(level, runState(k, i, j)));
-                }
-            }
-            i = j + 1;
-        }
-    }
-
-    private static Beam.State runState(int k, int first, int last) {
-        if (k == first) {
-            return Beam.State.BEGIN;
-        }
-        return k == last ? Beam.State.END : Beam.State.CONTINUE;
     }
 
     /** The number of beams or flags of a note value. */

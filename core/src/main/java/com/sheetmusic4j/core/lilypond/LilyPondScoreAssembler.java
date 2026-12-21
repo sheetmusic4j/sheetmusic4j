@@ -16,6 +16,7 @@ import com.sheetmusic4j.core.lilypond.LilyPondInterpreter.Global;
 import com.sheetmusic4j.core.lilypond.LilyPondInterpreter.RepeatSpan;
 import com.sheetmusic4j.core.lilypond.LilyPondInterpreter.Timed;
 import com.sheetmusic4j.core.lilypond.LilyPondInterpreter.TimedDirection;
+import com.sheetmusic4j.core.internal.BeamRuns;
 import com.sheetmusic4j.core.model.Accidental;
 import com.sheetmusic4j.core.model.Attributes;
 import com.sheetmusic4j.core.model.Barline;
@@ -1062,46 +1063,10 @@ final class LilyPondScoreAssembler {
     }
 
     private static void applyBeams(List<Piece> group) {
-        int size = group.size();
-        int[] levels = new int[size];
-        for (int i = 0; i < size; i++) {
-            levels[i] = group.get(i).type.ordinal() - NoteType.EIGHTH.ordinal() + 1;
-        }
-        List<List<Beam>> perPiece = new ArrayList<>();
-        for (int i = 0; i < size; i++) {
-            perPiece.add(new ArrayList<>());
-        }
-        int maxLevel = Arrays.stream(levels).max().orElse(0);
-        for (int level = 1; level <= maxLevel; level++) {
-            beamLevel(perPiece, levels, level);
-        }
-        for (int i = 0; i < size; i++) {
-            group.get(i).beams = perPiece.get(i);
-        }
-    }
-
-    /** A run of pieces at least this deep is beamed from end to end; a lone piece gets a hook. */
-    private static void beamLevel(List<List<Beam>> perPiece, int[] levels, int level) {
-        int i = 0;
-        while (i < levels.length) {
-            if (levels[i] < level) {
-                i++;
-                continue;
-            }
-            int to = i;
-            while (to + 1 < levels.length && levels[to + 1] >= level) {
-                to++;
-            }
-            if (to > i) {
-                perPiece.get(i).add(new Beam(level, Beam.State.BEGIN));
-                for (int k = i + 1; k < to; k++) {
-                    perPiece.get(k).add(new Beam(level, Beam.State.CONTINUE));
-                }
-                perPiece.get(to).add(new Beam(level, Beam.State.END));
-            } else {
-                perPiece.get(i).add(new Beam(level, i > 0 ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK));
-            }
-            i = to + 1;
+        int[] levels = group.stream().mapToInt(p -> p.type.ordinal() - NoteType.EIGHTH.ordinal() + 1).toArray();
+        List<List<Beam>> beams = BeamRuns.of(levels);
+        for (int i = 0; i < group.size(); i++) {
+            group.get(i).beams = beams.get(i);
         }
     }
 
