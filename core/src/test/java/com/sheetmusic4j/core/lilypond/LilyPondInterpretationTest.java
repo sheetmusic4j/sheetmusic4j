@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
@@ -125,7 +126,7 @@ class LilyPondInterpretationTest {
         List<Note> notes = notes(read("{ << { c''4 d'' } \\\\ { a'4 b' } >> }").parts().get(0));
         Note upper = notes.stream().filter(n -> n.pitch().step() == Step.C).findFirst().orElseThrow();
         Note lower = notes.stream().filter(n -> n.pitch().step() == Step.A).findFirst().orElseThrow();
-        assertTrue(upper.voice() != lower.voice());
+        assertNotEquals(upper.voice(), lower.voice());
         assertEquals(Boolean.TRUE, upper.stemUp().orElse(null));
         assertEquals(Boolean.FALSE, lower.stemUp().orElse(null));
     }

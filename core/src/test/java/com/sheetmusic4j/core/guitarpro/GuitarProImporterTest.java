@@ -105,8 +105,8 @@ class GuitarProImporterTest {
     @Test
     void rejectsInvalidData() {
         GuitarProImporter importer = new GuitarProImporter();
-        assertThrows(GuitarProException.class,
-                () -> importer.fromGuitarPro(new ByteArrayInputStream(new byte[]{0, 1, 2})));
+        ByteArrayInputStream invalid = new ByteArrayInputStream(new byte[]{0, 1, 2});
+        assertThrows(GuitarProException.class, () -> importer.fromGuitarPro(invalid));
     }
 
     private static boolean hasMusicElement(Part part) {

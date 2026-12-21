@@ -67,7 +67,7 @@ class RoundTripTest {
         for (Path root : ROOTS) {
             try (Stream<Path> files = Files.walk(root)) {
                 files.filter(f -> f.toString().matches(".*\\.(musicxml|mxl|abc|ly|mid|gp|mscz)"))
-                        .filter(f -> !f.toString().matches(".*/(formats|realmusic|unsupported)/.*"))
+                        .filter(f -> !f.toString().matches(".*/(?:formats|realmusic|unsupported)/.*"))
                         .map(f -> f.toString().replace('\\', '/'))
                         .filter(f -> !(f.endsWith(".mxl") && Files.exists(Path.of(f.replace(".mxl", ".musicxml")))))
                         .forEach(samples::add);
@@ -108,7 +108,7 @@ class RoundTripTest {
     }
 
     @AfterAll
-    static void record() throws IOException {
+    static void recordLosses() throws IOException {
         if (UPDATE) {
             Files.writeString(LOSSES, "# sample|target,aspects lost - see RoundTripTest\n" + measured.entrySet().stream()
                     .map(e -> e.getKey() + "," + e.getValue() + "\n").collect(Collectors.joining()));

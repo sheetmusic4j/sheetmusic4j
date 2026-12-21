@@ -40,10 +40,6 @@ public final class NodeRenderSurface implements RenderSurface {
     private Color fill = Color.BLACK;
     private double lineWidth = 1.0;
 
-    /** Creates an empty surface. */
-    public NodeRenderSurface() {
-    }
-
     /** The scene graph built so far; the primitives are its descendants. */
     public Group getRoot() {
         return root;

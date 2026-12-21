@@ -66,21 +66,21 @@ class ScoreFileTest {
     @Test
     void savingGuitarProIsUnsupported(@TempDir Path dir) {
         Score score = baseScore();
-        assertThrows(UnsupportedOperationException.class,
-                () -> ScoreFile.save(score, dir.resolve("out.gp")));
+        Path target = dir.resolve("out.gp");
+        assertThrows(UnsupportedOperationException.class, () -> ScoreFile.save(score, target));
     }
 
     @Test
     void unknownExtensionIsRejectedOnLoad() {
-        assertThrows(IllegalArgumentException.class,
-                () -> ScoreFile.load(Path.of("mystery.foo")));
+        Path unknown = Path.of("mystery.foo");
+        assertThrows(IllegalArgumentException.class, () -> ScoreFile.load(unknown));
     }
 
     @Test
     void unknownExtensionIsRejectedOnSave(@TempDir Path dir) {
         Score score = baseScore();
-        assertThrows(IllegalArgumentException.class,
-                () -> ScoreFile.save(score, dir.resolve("mystery.foo")));
+        Path unknown = dir.resolve("mystery.foo");
+        assertThrows(IllegalArgumentException.class, () -> ScoreFile.save(score, unknown));
     }
 
     @Test

@@ -38,7 +38,7 @@ class ScorePainterRevealTest {
 
         @Override public void setStroke(RenderColor c) { colors.add(c); }
         @Override public void setFill(RenderColor c) { colors.add(c); }
-        @Override public void setLineWidth(double w) { }
+        @Override public void setLineWidth(double w) { /* no-op */ }
         @Override public void fillRect(double x, double y, double w, double h) { primitives++; }
         @Override public void strokeLine(double a, double b, double c, double d) { primitives++; }
         @Override public void fillOval(double x, double y, double w, double h) { primitives++; }

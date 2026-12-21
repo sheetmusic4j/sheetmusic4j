@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HairpinTest {
 
     @Test
-    void hairpinStoppingAfterTheLastNoteReachesTheMeasureEnd() throws Exception {
+    void hairpinStoppingAfterTheLastNoteReachesTheMeasureEnd() {
         String half = "<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration>"
                 + "<type>half</type></note>";
         String xml = "<score-partwise><part-list><score-part id=\"P1\"><part-name/></score-part></part-list>"

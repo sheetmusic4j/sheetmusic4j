@@ -31,9 +31,9 @@ class ScorePainterRegionTest {
     private static final class Recorder implements RenderSurface {
         final List<Double> xs = new ArrayList<>();
 
-        @Override public void setStroke(RenderColor c) { }
-        @Override public void setFill(RenderColor c) { }
-        @Override public void setLineWidth(double w) { }
+        @Override public void setStroke(RenderColor c) { /* no-op */ }
+        @Override public void setFill(RenderColor c) { /* no-op */ }
+        @Override public void setLineWidth(double w) { /* no-op */ }
         @Override public void fillRect(double x, double y, double w, double h) { xs.add(x); }
         @Override public void strokeLine(double a, double b, double c, double d) { xs.add(Math.max(a, c)); }
         @Override public void fillOval(double x, double y, double w, double h) { xs.add(x); }

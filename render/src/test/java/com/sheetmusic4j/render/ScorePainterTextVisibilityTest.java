@@ -231,10 +231,10 @@ class ScorePainterTextVisibilityTest {
         boolean noteGlyphDrawn;
         boolean dynamicGlyphDrawn;
 
-        @Override public void setStroke(RenderColor color) { }
-        @Override public void setFill(RenderColor color) { }
-        @Override public void setLineWidth(double width) { }
-        @Override public void fillRect(double x, double y, double w, double h) { }
+        @Override public void setStroke(RenderColor color) { /* no-op */ }
+        @Override public void setFill(RenderColor color) { /* no-op */ }
+        @Override public void setLineWidth(double width) { /* no-op */ }
+        @Override public void fillRect(double x, double y, double w, double h) { /* no-op */ }
         @Override public void strokeLine(double x1, double y1, double x2, double y2) {
             strokeLineCount++;
         }
@@ -242,7 +242,7 @@ class ScorePainterTextVisibilityTest {
             // Notehead primitive fallback draws a filled oval.
             noteGlyphDrawn = true;
         }
-        @Override public void strokeOval(double x, double y, double w, double h) { }
+        @Override public void strokeOval(double x, double y, double w, double h) { /* no-op */ }
         @Override public void strokeRect(double x, double y, double w, double h) {
             strokeRectCount++;
         }

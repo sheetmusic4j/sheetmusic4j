@@ -17,7 +17,7 @@ class MusicXmlReaderBarlineTest {
     private static final String REST =
             "<note><rest/><duration>4</duration><voice>1</voice><type>whole</type></note>";
 
-    private static List<Measure> read(String... measureBodies) throws Exception {
+    private static List<Measure> read(String... measureBodies) {
         StringBuilder xml = new StringBuilder("<score-partwise version=\"4.0\"><part-list>"
                 + "<score-part id=\"P1\"><part-name/></score-part></part-list><part id=\"P1\">");
         for (int i = 0; i < measureBodies.length; i++) {
@@ -31,7 +31,7 @@ class MusicXmlReaderBarlineTest {
     }
 
     @Test
-    void readsSystemAndPageBreaks() throws Exception {
+    void readsSystemAndPageBreaks() {
         List<Measure> measures = read(REST,
                 "<print new-system=\"yes\"><system-layout><system-distance>90</system-distance>"
                         + "</system-layout></print>" + REST,
@@ -44,7 +44,7 @@ class MusicXmlReaderBarlineTest {
     }
 
     @Test
-    void readsBarStylesAndRepeats() throws Exception {
+    void readsBarStylesAndRepeats() {
         List<Measure> measures = read(
                 "<barline location=\"left\"><bar-style>heavy-light</bar-style>"
                         + "<repeat direction=\"forward\"/></barline>" + REST,
@@ -60,7 +60,7 @@ class MusicXmlReaderBarlineTest {
     }
 
     @Test
-    void endingCoversEveryMeasureFromStartToStop() throws Exception {
+    void endingCoversEveryMeasureFromStartToStop() {
         List<Measure> measures = read(
                 "<barline location=\"left\"><ending number=\"1\" type=\"start\"/></barline>" + REST,
                 REST,

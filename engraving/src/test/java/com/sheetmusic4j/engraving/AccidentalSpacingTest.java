@@ -1,5 +1,6 @@
 package com.sheetmusic4j.engraving;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -79,8 +80,8 @@ class AccidentalSpacingTest {
             }
         }
 
-        assertTrue(noteXs.size() == 4, "expected 4 quarter noteheads, got " + noteXs.size());
-        assertTrue(sharpXs.size() == 1, "expected exactly one displayed sharp, got " + sharpXs.size());
+        assertEquals(4, noteXs.size(), "expected 4 quarter noteheads");
+        assertEquals(1, sharpXs.size(), "expected exactly one displayed sharp");
 
         double firstNoteX = noteXs.get(0);
         double sharpX = sharpXs.get(0);

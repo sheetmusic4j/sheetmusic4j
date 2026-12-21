@@ -42,9 +42,9 @@ class ScorePainterElementGroupTest {
         }
         @Override public void endElement() { depth--; }
         private void drew() { if (depth > 0) { drawnInside++; } }
-        @Override public void setStroke(RenderColor c) { }
-        @Override public void setFill(RenderColor c) { }
-        @Override public void setLineWidth(double w) { }
+        @Override public void setStroke(RenderColor c) { /* no-op */ }
+        @Override public void setFill(RenderColor c) { /* no-op */ }
+        @Override public void setLineWidth(double w) { /* no-op */ }
         @Override public void fillRect(double x, double y, double w, double h) { drew(); }
         @Override public void strokeLine(double a, double b, double c, double d) { drew(); }
         @Override public void fillOval(double x, double y, double w, double h) { drew(); }

@@ -16,12 +16,6 @@ public final class ScoreRenderer {
     private final ScorePainter painter = new ScorePainter();
 
     /**
-     * Creates a renderer that delegates all drawing to {@link ScorePainter}.
-     */
-    public ScoreRenderer() {
-    }
-
-    /**
      * The painter this renderer draws with: hidden categories, bracket
      * visibility, page colour, per-note colours/backgrounds/accidentals and
      * text metrics are all set there.

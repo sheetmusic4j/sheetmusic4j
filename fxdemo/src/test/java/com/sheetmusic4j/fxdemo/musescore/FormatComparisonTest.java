@@ -68,12 +68,13 @@ class FormatComparisonTest {
 
     /** A note as sounded: which measure, when in it, which pitch and for how long. */
     private record Sound(int measure, Fraction onset, int midi, Fraction length) implements Comparable<Sound> {
+        private static final java.util.Comparator<Sound> ORDER = java.util.Comparator
+                .comparingInt(Sound::measure).thenComparing(Sound::onset)
+                .thenComparingInt(Sound::midi).thenComparing(Sound::length);
+
         @Override
         public int compareTo(Sound o) {
-            int c = Integer.compare(measure, o.measure);
-            c = c != 0 ? c : onset.compareTo(o.onset);
-            c = c != 0 ? c : Integer.compare(midi, o.midi);
-            return c != 0 ? c : length.compareTo(o.length);
+            return ORDER.compare(this, o);
         }
 
         @Override

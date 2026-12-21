@@ -35,21 +35,21 @@ class FermataTenutoTest {
     }
 
     @Test
-    void abcShorthandAndNamedDecorations() throws Exception {
+    void abcShorthandAndNamedDecorations() {
         String abc = "X:1\nM:2/4\nL:1/4\nK:C\nHc !tenuto!d|\n";
 
         assertEquals(FERMATA_THEN_TENUTO, articulations(new AbcReader().read(stream(abc))));
     }
 
     @Test
-    void lilyPondCommandsAndDash() throws Exception {
+    void lilyPondCommandsAndDash() {
         String ly = "\\relative c'' { c4\\fermata d4-- }";
 
         assertEquals(FERMATA_THEN_TENUTO, articulations(new LilyPondReader().read(stream(ly))));
     }
 
     @Test
-    void musicXmlReadsWhatItWrites() throws Exception {
+    void musicXmlReadsWhatItWrites() {
         String abc = "X:1\nM:2/4\nL:1/4\nK:C\nHc !tenuto!d|\n";
         ByteArrayOutputStream xml = new ByteArrayOutputStream();
         new MusicXmlWriter().write(new AbcReader().read(stream(abc)), xml);

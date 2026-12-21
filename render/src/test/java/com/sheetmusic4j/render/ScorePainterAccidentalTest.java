@@ -333,12 +333,12 @@ class ScorePainterAccidentalTest {
 
         @Override public void setStroke(RenderColor color) { strokesSet.add(color); }
         @Override public void setFill(RenderColor color) { fillsSet.add(color); }
-        @Override public void setLineWidth(double width) { }
-        @Override public void fillRect(double x, double y, double w, double h) { }
-        @Override public void strokeLine(double x1, double y1, double x2, double y2) { }
-        @Override public void fillOval(double x, double y, double w, double h) { }
-        @Override public void strokeOval(double x, double y, double w, double h) { }
-        @Override public void strokeText(String text, double x, double y) { }
+        @Override public void setLineWidth(double width) { /* no-op */ }
+        @Override public void fillRect(double x, double y, double w, double h) { /* no-op */ }
+        @Override public void strokeLine(double x1, double y1, double x2, double y2) { /* no-op */ }
+        @Override public void fillOval(double x, double y, double w, double h) { /* no-op */ }
+        @Override public void strokeOval(double x, double y, double w, double h) { /* no-op */ }
+        @Override public void strokeText(String text, double x, double y) { /* no-op */ }
         @Override public boolean drawSmuflGlyph(String glyphChars, double x, double y, double sizeHint) {
             smuflCalls.add(new SmuflCall(glyphChars, x, y, sizeHint));
             return true;

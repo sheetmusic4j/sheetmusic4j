@@ -30,18 +30,18 @@ class ScorePainterBarlineTest {
         List<Line> lines = new ArrayList<>();
         double[] width = {1.0};
         RenderSurface surface = new RenderSurface() {
-            @Override public void setStroke(RenderColor color) { }
-            @Override public void setFill(RenderColor color) { }
+            @Override public void setStroke(RenderColor color) { /* no-op */ }
+            @Override public void setFill(RenderColor color) { /* no-op */ }
             @Override public void setLineWidth(double w) { width[0] = w; }
-            @Override public void fillRect(double x, double y, double w, double h) { }
+            @Override public void fillRect(double x, double y, double w, double h) { /* no-op */ }
             @Override public void strokeLine(double x1, double y1, double x2, double y2) {
                 if (x1 == x2) {
                     lines.add(new Line(x1, width[0]));
                 }
             }
-            @Override public void fillOval(double x, double y, double w, double h) { }
-            @Override public void strokeOval(double x, double y, double w, double h) { }
-            @Override public void strokeText(String text, double x, double y) { }
+            @Override public void fillOval(double x, double y, double w, double h) { /* no-op */ }
+            @Override public void strokeOval(double x, double y, double w, double h) { /* no-op */ }
+            @Override public void strokeText(String text, double x, double y) { /* no-op */ }
         };
         new ScorePainter().paint(surface, layout, 400, 300);
         return lines;

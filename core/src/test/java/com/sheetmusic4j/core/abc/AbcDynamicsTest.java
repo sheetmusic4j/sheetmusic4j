@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AbcDynamicsTest {
 
     @Test
-    void readsDynamicsAndHairpins() throws Exception {
+    void readsDynamicsAndHairpins() {
         String abc = "X:1\nM:4/4\nL:1/4\nK:C\n!mf!c !<(!d e !<)!f|!>(!g f e !>)!d|]\n";
 
         List<DirectionType> directions = new AbcReader()
