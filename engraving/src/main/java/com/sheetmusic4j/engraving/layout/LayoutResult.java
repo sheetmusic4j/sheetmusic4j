@@ -138,7 +138,7 @@ public record LayoutResult(List<SystemLayout> systems, List<TextPlacement> texts
         if (total <= 0) {
             return primary.get(0).x();
         }
-        double clamped = Math.max(0.0, Math.min(quarters, total));
+        double clamped = Math.clamp(quarters, 0.0, total);
         for (MeasureLayout m : primary) {
             double dur = m.durationQuarters();
             if (dur <= 0) {

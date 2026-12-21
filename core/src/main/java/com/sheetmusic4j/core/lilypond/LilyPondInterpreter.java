@@ -705,8 +705,8 @@ final class LilyPondInterpreter {
             switch (p) {
                 case LyMusic.Tie tie -> tieAll = true;
                 case LyMusic.Slur slur -> slur(ev, voice, slur.start());
-                case LyMusic.Beam beam -> beam(ev, voice, beam.start());
-                case LyMusic.Artic artic -> ev.articulations.add(artic.articulation());
+                case LyMusic.Beam(boolean start) -> beam(ev, voice, start);
+                case LyMusic.Artic(Articulation articulation) -> ev.articulations.add(articulation);
                 default -> {
                     Direction d = directionFor(p);
                     if (d != null) {
@@ -889,10 +889,10 @@ final class LilyPondInterpreter {
 
     private static Direction directionFor(LyMusic.Post post) {
         return switch (post) {
-            case LyMusic.Dynamic dyn -> {
-                DynamicMark mark = DynamicMark.fromXml(dyn.mark());
+            case LyMusic.Dynamic(String name) -> {
+                DynamicMark mark = DynamicMark.fromXml(name);
                 if (mark == null) {
-                    mark = switch (dyn.mark()) {
+                    mark = switch (name) {
                         case "pppp", "ppppp" -> DynamicMark.PPP;
                         case "ffff", "fffff" -> DynamicMark.FFF;
                         default -> null;
@@ -900,9 +900,10 @@ final class LilyPondInterpreter {
                 }
                 yield mark != null
                         ? new Direction(new DirectionType.Dynamic(mark), Placement.BELOW)
-                        : new Direction(new DirectionType.Words(dyn.mark(), true, true), Placement.BELOW);
+                        : new Direction(new DirectionType.Words(name, true, true), Placement.BELOW);
             }
-            case LyMusic.Hairpin hairpin -> new Direction(new DirectionType.Wedge(hairpin.type(), 1), Placement.BELOW);
+            case LyMusic.Hairpin(DirectionType.WedgeType type) ->
+                new Direction(new DirectionType.Wedge(type, 1), Placement.BELOW);
             case LyMusic.Text text -> textDirection(text);
             default -> null;
         };
@@ -921,22 +922,19 @@ final class LilyPondInterpreter {
         }
         switch (music) {
             case LyMusic.NumericTime ignored -> global.numericTime = true;
-            case LyMusic.TimeSig ts -> {
-                if (ts.beats() > 0 && ts.beatType() > 0) {
-                    global.times.put(t, new TimeSignature(ts.beats(), ts.beatType()));
-                }
-            }
+            case LyMusic.TimeSig(int beats, int beatType) when beats > 0 && beatType > 0 ->
+                global.times.put(t, new TimeSignature(beats, beatType));
             case LyMusic.KeySig key -> keyChange(key, t, f);
             case LyMusic.ClefChange clef -> clefChange(clef, t, f);
-            case LyMusic.BarLine bar -> global.bars.put(t, bar.style());
-            case LyMusic.Partial partial -> global.partials.put(t, partial.length());
+            case LyMusic.BarLine(String style) -> global.bars.put(t, style);
+            case LyMusic.Partial(Fraction length) -> global.partials.put(t, length);
             case LyMusic.Tempo tempo -> tempoMark(tempo, t);
             case LyMusic.Mark mark -> rehearsalMark(mark, t);
-            case LyMusic.TextMark text -> global.directions.add(new TimedDirection(t, new Direction(
-                    new DirectionType.Words(text.text(), false, true), Placement.ABOVE), null));
-            case LyMusic.SetProperty set -> applyProperty(contextForSet(f.ctx(), set.context()), set.property(),
-                    set.value(), t);
-            case LyMusic.Cadenza cadenza -> global.cadenza.put(t, cadenza.on());
+            case LyMusic.TextMark(String text) -> global.directions.add(new TimedDirection(t, new Direction(
+                    new DirectionType.Words(text, false, true), Placement.ABOVE), null));
+            case LyMusic.SetProperty(String context, String property, String value) ->
+                applyProperty(contextForSet(f.ctx(), context), property, value, t);
+            case LyMusic.Cadenza(boolean on) -> global.cadenza.put(t, on);
             case LyMusic.Break ignored -> global.breaks.add(t);
             default -> {
                 // Other values need no handling.
@@ -947,21 +945,21 @@ final class LilyPondInterpreter {
     /** What a voice-level command does to the voice it applies to; null when it is not one. */
     private Consumer<Ctx> voiceAction(LyMusic music) {
         return switch (music) {
-            case LyMusic.VoiceStyle style -> voice -> voice.styleStemUp = style.voice() == 0 ? null
-                    : style.voice() % 2 == 1;
-            case LyMusic.StemDirection stem -> voice -> {
-                voice.hasStemOverride = stem.up() != null;
-                voice.stemOverride = stem.up();
+            case LyMusic.VoiceStyle(int number) -> voice -> voice.styleStemUp = number == 0 ? null
+                    : number % 2 == 1;
+            case LyMusic.StemDirection(Boolean up) -> voice -> {
+                voice.hasStemOverride = up != null;
+                voice.stemOverride = up;
             };
-            case LyMusic.ChangeStaff change -> voice -> {
-                Ctx staff = findByName(CtxKind.STAFF, change.staff());
+            case LyMusic.ChangeStaff(String name) -> voice -> {
+                Ctx staff = findByName(CtxKind.STAFF, name);
                 if (staff != null) {
                     voice.staff = staff;
                 }
             };
-            case LyMusic.AutoBeam autoBeam -> voice -> voice.autoBeam = autoBeam.on();
-            case LyMusic.HideNotes hide -> voice -> voice.hidden = hide.hide();
-            case LyMusic.Melisma melisma -> voice -> voice.manualMelisma = melisma.start();
+            case LyMusic.AutoBeam(boolean on) -> voice -> voice.autoBeam = on;
+            case LyMusic.HideNotes(boolean hide) -> voice -> voice.hidden = hide;
+            case LyMusic.Melisma(boolean start) -> voice -> voice.manualMelisma = start;
             default -> null;
         };
     }

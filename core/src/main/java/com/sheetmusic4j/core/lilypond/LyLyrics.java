@@ -51,8 +51,8 @@ final class LyLyrics {
             return lyrics;
         }
         List<LyMusic.Syllable> out = new ArrayList<>();
-        if (music instanceof LyMusic.Seq seq) {
-            for (LyMusic item : seq.items()) {
+        if (music instanceof LyMusic.Seq(List<LyMusic> items)) {
+            for (LyMusic item : items) {
                 out.addAll(lyricsOf(item).syllables());
             }
         }

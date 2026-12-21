@@ -36,6 +36,7 @@ import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Creator;
 import com.sheetmusic4j.core.model.Direction;
 import com.sheetmusic4j.core.model.DirectionType;
+import com.sheetmusic4j.core.model.DynamicMark;
 import com.sheetmusic4j.core.model.KeySignature;
 import com.sheetmusic4j.core.model.Measure;
 import com.sheetmusic4j.core.model.MusicElement;
@@ -421,19 +422,19 @@ public final class LilyPondWriter implements ScoreWriter {
     /** A dynamic, hairpin or words, attached after the note they start at. */
     private static String postEvent(Direction direction) {
         return switch (direction.type()) {
-            case DirectionType.Dynamic dynamic -> "\\" + dynamic.mark().name().toLowerCase(Locale.ROOT);
+            case DirectionType.Dynamic(DynamicMark mark) -> "\\" + mark.name().toLowerCase(Locale.ROOT);
             case DirectionType.Wedge wedge -> switch (wedge.type()) {
                 case CRESCENDO -> "\\<";
                 case DIMINUENDO -> "\\>";
                 default -> "\\!";
             };
-            case DirectionType.Words words -> {
+            case DirectionType.Words(String text, boolean italic, boolean bold) -> {
                 String side = direction.placement() == Placement.BELOW ? "_" : "^";
-                if (!words.bold() && !words.italic()) {
-                    yield side + quote(words.text());
+                if (!bold && !italic) {
+                    yield side + quote(text);
                 }
-                yield side + "\\markup { " + (words.bold() ? "\\bold " : "") + (words.italic() ? "\\italic " : "")
-                        + quote(words.text()) + " }";
+                yield side + "\\markup { " + (bold ? "\\bold " : "") + (italic ? "\\italic " : "")
+                        + quote(text) + " }";
             }
             default -> "";
         };
@@ -527,11 +528,10 @@ public final class LilyPondWriter implements ScoreWriter {
 
         /** Tempo and rehearsal marks are commands before the note, unlike dynamics and words. */
         private void addCommandDirection(Direction direction) {
-            if (direction.type() instanceof DirectionType.Metronome m) {
-                add("\\tempo " + LilyPondDuration.typeToNumber(m.beatUnit()) + (m.dotted() ? "." : "")
-                        + " = " + m.perMinute());
-            } else if (direction.type() instanceof DirectionType.Rehearsal r) {
-                add("\\mark " + quote(r.label()));
+            if (direction.type() instanceof DirectionType.Metronome(NoteType unit, boolean dotted, int perMinute)) {
+                add("\\tempo " + LilyPondDuration.typeToNumber(unit) + (dotted ? "." : "") + " = " + perMinute);
+            } else if (direction.type() instanceof DirectionType.Rehearsal(String label)) {
+                add("\\mark " + quote(label));
             }
         }
 

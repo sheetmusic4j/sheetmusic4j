@@ -10,6 +10,7 @@ import com.sheetmusic4j.core.model.Lyric;
 import com.sheetmusic4j.core.model.Syllabic;
 import com.sheetmusic4j.core.model.Harmony;
 import com.sheetmusic4j.core.model.DirectionType;
+import com.sheetmusic4j.core.model.DynamicMark;
 import com.sheetmusic4j.core.model.Direction;
 import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Beam;
@@ -415,8 +416,8 @@ public final class AbcWriter implements ScoreWriter {
 
     private static void writeDirection(StringBuilder line, Direction direction) {
         switch (direction.type()) {
-            case DirectionType.Dynamic dynamic ->
-                    line.append('!').append(dynamic.mark().name().toLowerCase(Locale.ROOT)).append('!');
+            case DirectionType.Dynamic(DynamicMark mark) ->
+                    line.append('!').append(mark.name().toLowerCase(Locale.ROOT)).append('!');
             case DirectionType.Metronome tempo -> line.append("[Q:1/4=").append(tempo.perMinute()).append(']');
             case DirectionType.Wedge wedge -> line.append(switch (wedge.type()) {
                 case CRESCENDO -> "!<(!";

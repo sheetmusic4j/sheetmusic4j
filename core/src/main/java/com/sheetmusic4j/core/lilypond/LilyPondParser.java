@@ -419,8 +419,8 @@ final class LilyPondParser {
         Map<String, String> out = new LinkedHashMap<>();
         if (s.peek() == '\\') {
             String name = s.readCommandName();
-            if (variables.get(name) instanceof WithBlock block) {
-                out.putAll(block.values());
+            if (variables.get(name) instanceof WithBlock(Map<String, String> values)) {
+                out.putAll(values);
             }
         } else if (s.peek() == '{') {
             s.pos++;

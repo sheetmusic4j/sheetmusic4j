@@ -535,11 +535,11 @@ public final class SheetView extends Region {
         double zoomFactor = Math.max(zoom.get(), 0.01);
         double contentHeightPx = layout.height() * zoomFactor;
         double contentWidthPx = layout.width() * zoomFactor;
-        double canvasWidthPx = Math.max(Math.min(contentWidthPx, MAX_CANVAS_DIMENSION), 1.0);
-        double canvasHeightPx = Math.max(Math.min(contentHeightPx, MAX_CANVAS_DIMENSION), 1.0);
+        double canvasWidthPx = Math.clamp(contentWidthPx, 1.0, MAX_CANVAS_DIMENSION);
+        double canvasHeightPx = Math.clamp(contentHeightPx, 1.0, MAX_CANVAS_DIMENSION);
 
         double viewTop = Math.max(0, viewportTop.get());
-        double viewHeight = Math.max(0, Math.min(viewportHeight.get(), contentHeightPx));
+        double viewHeight = Math.clamp(viewportHeight.get(), 0, Math.max(0, contentHeightPx));
         double viewBottom = viewTop + viewHeight;
 
         double windowStartPx = windowStartLayoutY * zoomFactor;

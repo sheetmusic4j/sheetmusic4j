@@ -179,7 +179,7 @@ public final class StaffRowEngraver {
         }
         // Notes are placed by absolute onset, independent of measure geometry, so the barline sits at the
         // midpoint of the whitespace between the system's last onset in this measure and the next downbeat.
-        double trailingQ = Math.max(0.0, Math.min(columns.trailingQuarters(), durQ));
+        double trailingQ = Math.clamp(columns.trailingQuarters(), 0.0, Math.max(0.0, durQ));
         double barlineX = timeZeroX + (startQ + durQ - trailingQ / 2.0) * row.pixelsPerQuarter();
         return Math.max(barlineX - cursorX, options.staffLineGap());
     }
@@ -558,7 +558,7 @@ public final class StaffRowEngraver {
         // The beam follows the run's direction only slightly, and every stem keeps at least the grace length.
         double stemLen = gap * GRACE_STEM_LENGTH_GAPS;
         double maxRise = gap * GRACE_BEAM_MAX_RISE_GAPS;
-        double rise = Math.max(-maxRise, Math.min(maxRise, ys.get(count - 1) - ys.get(0)));
+        double rise = Math.clamp(ys.get(count - 1) - ys.get(0), -maxRise, maxRise);
         double first = Double.MAX_VALUE;
         for (int i = 0; i < count; i++) {
             double t = count == 1 ? 0.0 : (double) i / (count - 1);

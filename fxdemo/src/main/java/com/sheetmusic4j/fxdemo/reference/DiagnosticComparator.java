@@ -110,10 +110,10 @@ public final class DiagnosticComparator {
     }
 
     private static Rectangle clip(Rectangle r, int width, int height) {
-        int x = Math.max(0, Math.min(r.x, width));
-        int y = Math.max(0, Math.min(r.y, height));
-        int right = Math.max(x, Math.min(r.x + r.width, width));
-        int bottom = Math.max(y, Math.min(r.y + r.height, height));
+        int x = Math.clamp(r.x, 0, width);
+        int y = Math.clamp(r.y, 0, height);
+        int right = Math.clamp(r.x + r.width, x, Math.max(x, width));
+        int bottom = Math.clamp(r.y + r.height, y, Math.max(y, height));
         return new Rectangle(x, y, right - x, bottom - y);
     }
 
