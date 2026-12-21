@@ -1045,23 +1045,23 @@ final class LilyPondScoreAssembler {
             return;
         }
         for (int i = 0; i + 1 < groups.size(); ) {
-            List<Piece> a = groups.get(i);
-            List<Piece> b = groups.get(i + 1);
-            Piece lastA = a.get(a.size() - 1);
-            Piece firstB = b.get(0);
-            boolean contiguous = lastA.end().equals(firstB.start);
-            boolean plainEighths = allPlainEighths(a) && allPlainEighths(b);
-            Fraction startA = metricOffset(a.get(0).start, m);
-            Fraction endB = metricOffset(b.get(b.size() - 1).end(), m);
-            long spanIndexA = floorDiv(startA, span);
-            boolean sameSpan = spanIndexA == floorDiv(endB.minus(Fraction.of(1, 1000)), span);
-            if (contiguous && plainEighths && sameSpan) {
-                a.addAll(b);
-                groups.remove(i + 1);
+            if (mergesWithNext(groups.get(i), groups.get(i + 1), span, m)) {
+                groups.get(i).addAll(groups.remove(i + 1));
             } else {
                 i++;
             }
         }
+    }
+
+    /** Whether two adjacent groups are contiguous plain eighths within one span. */
+    private boolean mergesWithNext(List<Piece> a, List<Piece> b, Fraction span, int m) {
+        boolean contiguous = a.get(a.size() - 1).end().equals(b.get(0).start);
+        if (!contiguous || !allPlainEighths(a) || !allPlainEighths(b)) {
+            return false;
+        }
+        Fraction startA = metricOffset(a.get(0).start, m);
+        Fraction endB = metricOffset(b.get(b.size() - 1).end(), m);
+        return floorDiv(startA, span) == floorDiv(endB.minus(Fraction.of(1, 1000)), span);
     }
 
     private static long floorDiv(Fraction value, Fraction unit) {
@@ -1151,26 +1151,32 @@ final class LilyPondScoreAssembler {
             nb.stemUp(ev.stemUp);
         }
         if (i == 0) {
-            nb.beams(p.beams);
-            if (ev.actualNotes != ev.normalNotes) {
-                nb.timeModification(new TimeModification(ev.actualNotes, ev.normalNotes));
-                tupletMarks(p).forEach(nb::addTuplet);
-            }
-            if (p.first) {
-                nb.lyrics(ev.lyrics);
-                nb.articulations(ev.articulations);
-                nb.graceNotes(ev.grace);
-                for (int k = 0; k < ev.slurStarts; k++) {
-                    nb.addSlur(new Slur(1, Slur.Type.START, Placement.DEFAULT));
-                }
-            }
-            if (p.last) {
-                for (int k = 0; k < ev.slurStops; k++) {
-                    nb.addSlur(new Slur(1, Slur.Type.STOP, Placement.DEFAULT));
-                }
-            }
+            addChordWideMarks(nb, p);
         }
         return nb.build();
+    }
+
+    /** Beams, tuplet marks, lyrics, articulations, grace notes and slurs, written on a chord's first note. */
+    private void addChordWideMarks(Note.Builder nb, Piece p) {
+        Ev ev = p.ev;
+        nb.beams(p.beams);
+        if (ev.actualNotes != ev.normalNotes) {
+            nb.timeModification(new TimeModification(ev.actualNotes, ev.normalNotes));
+            tupletMarks(p).forEach(nb::addTuplet);
+        }
+        if (p.first) {
+            nb.lyrics(ev.lyrics);
+            nb.articulations(ev.articulations);
+            nb.graceNotes(ev.grace);
+            for (int k = 0; k < ev.slurStarts; k++) {
+                nb.addSlur(new Slur(1, Slur.Type.START, Placement.DEFAULT));
+            }
+        }
+        if (p.last) {
+            for (int k = 0; k < ev.slurStops; k++) {
+                nb.addSlur(new Slur(1, Slur.Type.STOP, Placement.DEFAULT));
+            }
+        }
     }
 
     // ----- attributes and bar lines --------------------------------------------------------------
