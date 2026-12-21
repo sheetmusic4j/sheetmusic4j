@@ -138,32 +138,44 @@ public final class MidiImporter implements ScoreReader {
         for (int i = 0; i < track.size(); i++) {
             MidiEvent event = track.get(i);
             if (event.getMessage() instanceof MetaMessage message) {
-                byte[] data = message.getData();
-                switch (message.getType()) {
-                    case 0x03 -> name = new String(data, StandardCharsets.UTF_8).trim();
-                    case 0x51 -> {
-                        if (data.length == 3 && event.getTick() == 0) {
-                            int microseconds = (data[0] & 0xFF) << 16 | (data[1] & 0xFF) << 8 | data[2] & 0xFF;
-                            meta.tempo = microseconds == 0 ? 0 : Math.round(60_000_000f / microseconds);
-                        }
-                    }
-                    case 0x58 -> {
-                        if (data.length >= 2 && data[0] > 0 && data[1] >= 0 && data[1] <= 6) {
-                            meta.times.put(event.getTick(), new TimeSignature(data[0], 1 << data[1]));
-                        }
-                    }
-                    case 0x59 -> {
-                        if (data.length >= 1 && data[0] >= -7 && data[0] <= 7) {
-                            meta.keys.put(event.getTick(), new KeySignature(data[0]));
-                        }
-                    }
-                    default -> {
-                        // Other meta events have no counterpart in the model.
-                    }
+                if (message.getType() == META_TRACK_NAME) {
+                    name = new String(message.getData(), StandardCharsets.UTF_8).trim();
+                } else {
+                    recordMeta(message, event.getTick(), meta);
                 }
             }
         }
         return name;
+    }
+
+    private static final int META_TRACK_NAME = 0x03;
+    private static final int META_TEMPO = 0x51;
+    private static final int META_TIME_SIGNATURE = 0x58;
+    private static final int META_KEY_SIGNATURE = 0x59;
+
+    private static void recordMeta(MetaMessage message, long tick, Meta meta) {
+        byte[] data = message.getData();
+        switch (message.getType()) {
+            case META_TEMPO -> {
+                if (data.length == 3 && tick == 0) {
+                    int microseconds = (data[0] & 0xFF) << 16 | (data[1] & 0xFF) << 8 | data[2] & 0xFF;
+                    meta.tempo = microseconds == 0 ? 0 : Math.round(60_000_000f / microseconds);
+                }
+            }
+            case META_TIME_SIGNATURE -> {
+                if (data.length >= 2 && data[0] > 0 && data[1] >= 0 && data[1] <= 6) {
+                    meta.times.put(tick, new TimeSignature(data[0], 1 << data[1]));
+                }
+            }
+            case META_KEY_SIGNATURE -> {
+                if (data.length >= 1 && data[0] >= -7 && data[0] <= 7) {
+                    meta.keys.put(tick, new KeySignature(data[0]));
+                }
+            }
+            default -> {
+                // Other meta events have no counterpart in the model.
+            }
+        }
     }
 
     private List<TimedNote> collectNotes(Track track, int divisions) {
@@ -173,26 +185,30 @@ public final class MidiImporter implements ScoreReader {
         List<TimedNote> notes = new ArrayList<>();
         for (int i = 0; i < track.size(); i++) {
             MidiEvent event = track.get(i);
-            MidiMessage message = event.getMessage();
-            if (message instanceof ShortMessage sm) {
-                int command = sm.getCommand();
-                int key = sm.getData1() | sm.getChannel() << 8;
-                int velocity = sm.getData2();
-                if (command == ShortMessage.NOTE_ON && velocity > 0) {
-                    onTicks.put(key, event.getTick());
-                } else if (command == ShortMessage.NOTE_OFF
-                        || (command == ShortMessage.NOTE_ON && velocity == 0)) {
-                    Long start = onTicks.remove(key);
-                    if (start != null && event.getTick() > start) {
-                        long from = Math.round((double) start / grid) * grid;
-                        long to = Math.max(from + grid, Math.round((double) event.getTick() / grid) * grid);
-                        notes.add(new TimedNote(sm.getData1(), from, to));
-                    }
-                }
+            if (!(event.getMessage() instanceof ShortMessage sm)) {
+                continue;
+            }
+            int key = sm.getData1() | sm.getChannel() << 8;
+            boolean noteOn = sm.getCommand() == ShortMessage.NOTE_ON && sm.getData2() > 0;
+            boolean noteOff = sm.getCommand() == ShortMessage.NOTE_OFF
+                    || (sm.getCommand() == ShortMessage.NOTE_ON && sm.getData2() == 0);
+            if (noteOn) {
+                onTicks.put(key, event.getTick());
+            } else if (noteOff) {
+                addNote(notes, onTicks.remove(key), sm.getData1(), event.getTick(), grid);
             }
         }
         notes.sort(Comparator.comparingLong(TimedNote::startTick).thenComparingInt(TimedNote::key));
         return notes;
+    }
+
+    /** A note from its start to its end tick, both snapped to the grid, at least one grid step long. */
+    private static void addNote(List<TimedNote> notes, Long start, int key, long end, long grid) {
+        if (start != null && end > start) {
+            long from = Math.round((double) start / grid) * grid;
+            long to = Math.max(from + grid, Math.round((double) end / grid) * grid);
+            notes.add(new TimedNote(key, from, to));
+        }
     }
 
     /** A beam continues through the note, starts or ends at it, or is a lone hook. */
@@ -278,10 +294,9 @@ public final class MidiImporter implements ScoreReader {
         }
 
         for (int m = 0; m < bars.size(); m++) {
-            Bar bar = bars.get(m);
-            Bar previous = m == 0 ? null : bars.get(m - 1);
             Measure.Builder measure = Measure.builder(m + 1);
-            if (previous == null) {
+            Bar bar = bars.get(m);
+            if (m == 0) {
                 measure.attributes(Attributes.builder()
                         .divisions(divisions)
                         .keySignature(bar.key())
@@ -293,25 +308,27 @@ public final class MidiImporter implements ScoreReader {
                     measure.addElement(new Direction(
                             new DirectionType.Metronome(NoteType.QUARTER, false, meta.tempo), Placement.ABOVE));
                 }
-            } else if (!previous.key().equals(bar.key()) || !previous.time().equals(bar.time())) {
-                measure.attributes(Attributes.builder()
-                        .keySignature(bar.key())
-                        .timeSignature(bar.time())
-                        .build());
+            } else if (!bars.get(m - 1).key().equals(bar.key()) || !bars.get(m - 1).time().equals(bar.time())) {
+                measure.attributes(Attributes.builder().keySignature(bar.key()).timeSignature(bar.time()).build());
             }
-            for (int s = 0; s < staffVoices.size(); s++) {
-                List<List<Group>> voices = staffVoices.get(s);
-                for (int v = 0; v < Math.max(1, voices.size()); v++) {
-                    List<Group> groups = v < voices.size() ? voices.get(v) : List.of();
-                    fillVoice(measure, bar, groups, divisions, s + 1, s * 4 + v + 1, v == 0);
-                }
-            }
+            fillVoices(measure, bar, staffVoices, divisions);
             if (m == bars.size() - 1) {
                 measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
             }
             part.addMeasure(measure.build());
         }
         return part.build();
+    }
+
+    /** Every voice of every staff in the bar; a staff without notes still has its one voice of rests. */
+    private void fillVoices(Measure.Builder measure, Bar bar, List<List<List<Group>>> staffVoices, int divisions) {
+        for (int s = 0; s < staffVoices.size(); s++) {
+            List<List<Group>> voices = staffVoices.get(s);
+            for (int v = 0; v < Math.max(1, voices.size()); v++) {
+                List<Group> groups = v < voices.size() ? voices.get(v) : List.of();
+                fillVoice(measure, bar, groups, divisions, s + 1, s * 4 + v + 1, v == 0);
+            }
+        }
     }
 
     /** Writes one voice of one measure: tied values for its notes and rests for its gaps. */
