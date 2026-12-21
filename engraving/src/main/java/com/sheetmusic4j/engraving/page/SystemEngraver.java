@@ -120,70 +120,70 @@ public final class SystemEngraver {
         RowContext row = new RowContext(options, rowIdx == 0, start, endExclusive, rowWidths, rowHeader,
                 timeline, plan.pixelsPerQuarter(), columns, offsets[0], offsets[1]);
 
-        List<StaffLayout> stavesForRow = new ArrayList<>();
-        List<BracketPlacement> bracketsForRow = new ArrayList<>();
-        // Per-part first/last staff layouts for this row, indexed by
-        // score.parts() position. Used to resolve per-group bracket
-        // spans after all parts have been laid out.
-        StaffLayout[] partFirstStaves = new StaffLayout[parts.size()];
-        StaffLayout[] partLastStaves = new StaffLayout[parts.size()];
         double staffTop = TextBlockLayout.layoutSectionTitle(parts, start, y, options, texts);
-        staffTop = reserveAboveStaves(start, endExclusive, staffTop);
-        int systemStaffIndex = 0;
+        RowState state = new RowState(reserveAboveStaves(start, endExclusive, staffTop), parts.size());
         for (int partIdx = 0; partIdx < parts.size(); partIdx++) {
-            PartInfo p = parts.get(partIdx);
-            StaffLayout firstStaffOfPart = null;
-            StaffLayout lastStaffOfPart = null;
-            int firstAnchorOfPart = anchors.size();
-            for (int staffIdx = 0; staffIdx < p.staveCount(); staffIdx++) {
-                StaffLayout sl = new StaffRowEngraver(row, p, staffIdx, partIdx, systemStaffIndex,
-                        contentLeft, staffTop, texts, anchors).layout();
-                systemStaffIndex++;
-                stavesForRow.add(sl);
-                if (firstStaffOfPart == null) {
-                    firstStaffOfPart = sl;
-                }
-                lastStaffOfPart = sl;
-                staffTop += options.staffHeight() + options.staffSpacing();
-            }
-            StaffLayout lastStandardStaff = lastStaffOfPart;
-            if (p.tabStrings() > 0 && lastStaffOfPart != null) {
-                lastStaffOfPart = TablatureLayout.layout(lastStaffOfPart, p.tabStrings(), staffTop, options,
-                        anchors.subList(firstAnchorOfPart, anchors.size()), texts);
-                stavesForRow.add(lastStaffOfPart);
-                staffTop += lastStaffOfPart.bottomY() - lastStaffOfPart.y() + options.staffSpacing();
-            }
-            if (firstStaffOfPart != null) {
-                TextBlockLayout.emitPartLabel(texts, p.part(), rowIdx,
-                        firstStaffOfPart, lastStaffOfPart, options);
-                if (p.staveCount() > 1) {
-                    bracketsForRow.add(new BracketPlacement(
-                            contentLeft - options.staffLineGap() * 0.8,
-                            firstStaffOfPart.lineY(0),
-                            lastStandardStaff.bottomY(),
-                            BracketPlacement.BracketShape.BRACE));
-                }
-                partFirstStaves[partIdx] = firstStaffOfPart;
-                partLastStaves[partIdx] = lastStaffOfPart;
-            }
-            staffTop += belowStaffReserve(p);
+            layoutPart(row, state, partIdx, rowIdx);
         }
         List<SystemBarline> barlinesForRow = new ArrayList<>();
         // A system barline joins staves; a lone staff has none.
-        if (stavesForRow.size() > 1) {
-            StaffLayout firstStaff = stavesForRow.get(0);
-            StaffLayout lastStaff = stavesForRow.get(stavesForRow.size() - 1);
-            barlinesForRow.add(new SystemBarline(
-                    contentLeft,
-                    firstStaff.lineY(0),
-                    lastStaff.bottomY(),
-                    SystemBarline.LineStyle.THIN));
+        if (state.staves.size() > 1) {
+            barlinesForRow.add(new SystemBarline(contentLeft, state.staves.get(0).lineY(0),
+                    state.staves.get(state.staves.size() - 1).bottomY(), SystemBarline.LineStyle.THIN));
         }
-        partGroups.emit(partFirstStaves, partLastStaves, contentLeft, options, rowIdx,
-                new PartGroupLayout.Output(bracketsForRow, barlinesForRow, texts));
-        systems.add(new SystemLayout(0, y, plan.systemWidth(),
-                stavesForRow, barlinesForRow, bracketsForRow));
-        return staffTop;
+        partGroups.emit(state.firstStaves, state.lastStaves, contentLeft, options, rowIdx,
+                new PartGroupLayout.Output(state.brackets, barlinesForRow, texts));
+        systems.add(new SystemLayout(0, y, plan.systemWidth(), state.staves, barlinesForRow, state.brackets));
+        return state.staffTop;
+    }
+
+    /** What the parts of one row have laid out so far, and where the next staff goes. */
+    private static final class RowState {
+        final List<StaffLayout> staves = new ArrayList<>();
+        final List<BracketPlacement> brackets = new ArrayList<>();
+        /** The first and last staff of each part in this row, by part index (null when it has none). */
+        final StaffLayout[] firstStaves;
+        final StaffLayout[] lastStaves;
+        int systemStaffIndex;
+        double staffTop;
+
+        RowState(double staffTop, int partCount) {
+            this.staffTop = staffTop;
+            this.firstStaves = new StaffLayout[partCount];
+            this.lastStaves = new StaffLayout[partCount];
+        }
+    }
+
+    /** Lays out the staves of one part (and its tablature and label) below those before it. */
+    private void layoutPart(RowContext row, RowState state, int partIdx, int rowIdx) {
+        PartInfo p = parts.get(partIdx);
+        StaffLayout first = null;
+        StaffLayout last = null;
+        int firstAnchorOfPart = anchors.size();
+        for (int staffIdx = 0; staffIdx < p.staveCount(); staffIdx++) {
+            last = new StaffRowEngraver(row, p, staffIdx, partIdx, state.systemStaffIndex++, contentLeft,
+                    state.staffTop, texts, anchors).layout();
+            state.staves.add(last);
+            first = first == null ? last : first;
+            state.staffTop += options.staffHeight() + options.staffSpacing();
+        }
+        StaffLayout lastStandardStaff = last;
+        if (p.tabStrings() > 0 && last != null) {
+            last = TablatureLayout.layout(last, p.tabStrings(), state.staffTop, options,
+                    anchors.subList(firstAnchorOfPart, anchors.size()), texts);
+            state.staves.add(last);
+            state.staffTop += last.bottomY() - last.y() + options.staffSpacing();
+        }
+        if (first != null) {
+            TextBlockLayout.emitPartLabel(texts, p.part(), rowIdx, first, last, options);
+            if (p.staveCount() > 1) {
+                state.brackets.add(new BracketPlacement(contentLeft - options.staffLineGap() * 0.8,
+                        first.lineY(0), lastStandardStaff.bottomY(), BracketPlacement.BracketShape.BRACE));
+            }
+            state.firstStaves[partIdx] = first;
+            state.lastStaves[partIdx] = last;
+        }
+        state.staffTop += belowStaffReserve(p);
     }
 
     /**
