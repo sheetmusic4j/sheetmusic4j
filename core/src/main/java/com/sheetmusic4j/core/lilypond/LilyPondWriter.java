@@ -86,24 +86,7 @@ public final class LilyPondWriter implements ScoreWriter {
 
     private void writeScore(Writer w, Score score) throws IOException {
         w.write("\\version \"" + LILY_VERSION + "\"\n");
-
-        String title = score.workTitle().or(score::movementTitle).orElse(null);
-        String subtitle = score.workTitle().isPresent() ? score.movementTitle().orElse(null) : null;
-        String composer = firstCreator(score, "composer");
-        if (title != null || subtitle != null || composer != null) {
-            w.write("\\header {\n");
-            if (title != null) {
-                w.write("    title = " + quote(title) + "\n");
-            }
-            if (subtitle != null) {
-                w.write("    subtitle = " + quote(subtitle) + "\n");
-            }
-            if (composer != null) {
-                w.write("    composer = " + quote(composer) + "\n");
-            }
-            w.write("}\n");
-        }
-
+        writeHeader(w, score);
         List<Part> parts = score.parts();
         if (parts.isEmpty()) {
             w.write("\\score {\n    \\new Staff {\n        \\time 4/4\n        \\key c \\major\n        \\clef treble\n    }\n}\n");
@@ -127,13 +110,32 @@ public final class LilyPondWriter implements ScoreWriter {
         }
         w.write("  >>\n}\n");
 
-        // Post-tune text (from ABC round-trips carrying W: lines) is written
-        // as trailing block comments so the file remains valid LilyPond and
-        // the text is still preserved through another round-trip.
+        // Post-tune text (from ABC round-trips carrying W: lines) is written as trailing block comments so the
+        // file remains valid LilyPond and the text is still preserved through another round-trip.
         for (Part part : parts) {
             for (String text : part.postTuneText()) {
                 w.write("%{ " + sanitize(text) + " %}\n");
             }
+        }
+    }
+
+    private static void writeHeader(Writer w, Score score) throws IOException {
+        String title = score.workTitle().or(score::movementTitle).orElse(null);
+        String subtitle = score.workTitle().isPresent() ? score.movementTitle().orElse(null) : null;
+        String composer = firstCreator(score, "composer");
+        if (title == null && subtitle == null && composer == null) {
+            return;
+        }
+        w.write("\\header {\n");
+        writeHeaderField(w, "title", title);
+        writeHeaderField(w, "subtitle", subtitle);
+        writeHeaderField(w, "composer", composer);
+        w.write("}\n");
+    }
+
+    private static void writeHeaderField(Writer w, String field, String value) throws IOException {
+        if (value != null) {
+            w.write("    " + field + " = " + quote(value) + "\n");
         }
     }
 
@@ -200,8 +202,8 @@ public final class LilyPondWriter implements ScoreWriter {
         return Fraction.of(4L * meter.beats(), meter.beatType());
     }
 
-    private void writePart(Writer w, Part part, int partIndex, List<Fraction> lengths) throws IOException {
-        // The voices of each staff, in order; every staff has at least one.
+    /** The voices of each staff, in order; every staff has at least one. */
+    private static TreeMap<Integer, TreeSet<Integer>> voicesByStaff(Part part) {
         TreeMap<Integer, TreeSet<Integer>> staves = new TreeMap<>();
         staves.put(1, new TreeSet<>());
         for (Measure measure : part.measures()) {
@@ -212,7 +214,11 @@ public final class LilyPondWriter implements ScoreWriter {
                 }
             }
         }
+        return staves;
+    }
 
+    /** The {@code \\with} block naming the instrument, or nothing for an unnamed part. */
+    private static String nameBlock(Part part) {
         StringBuilder names = new StringBuilder();
         if (part.name() != null) {
             names.append(" instrumentName = ").append(quote(part.name()));
@@ -220,7 +226,12 @@ public final class LilyPondWriter implements ScoreWriter {
         if (part.abbreviation() != null) {
             names.append(" shortInstrumentName = ").append(quote(part.abbreviation()));
         }
-        String with = names.isEmpty() ? "" : " \\with {" + names + " }";
+        return names.isEmpty() ? "" : " \\with {" + names + " }";
+    }
+
+    private void writePart(Writer w, Part part, int partIndex, List<Fraction> lengths) throws IOException {
+        TreeMap<Integer, TreeSet<Integer>> staves = voicesByStaff(part);
+        String with = nameBlock(part);
 
         boolean grand = staves.size() > 1;
         if (grand) {
