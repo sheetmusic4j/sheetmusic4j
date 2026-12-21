@@ -286,26 +286,32 @@ public final class LilyPondWriter implements ScoreWriter {
             if (leading) {
                 writeLeadingMarks(out, measure, attributes, m, meterChanged, staff, current, lengths.get(m));
             }
-            // A bar longer than its time signature would be split up, so it is written unmetered.
-            boolean overlong = lengths.get(m).compareTo(nominalLength(current.meter)) > 0;
-            if (overlong) {
-                out.add("\\cadenzaOn");
-            }
-            writeMeasureContent(out, measure, staff, voice, leading, lengths.get(m));
-            if (overlong) {
-                if (leading && (measure == null || measure.barline().map(LilyPondWriter::barStyleFor).isEmpty())) {
-                    out.add("\\bar \"|\"");
-                }
-                out.add("\\cadenzaOff");
-            }
-            if (leading && measure != null) {
-                measure.barline().map(LilyPondWriter::barStyleFor)
-                        .ifPresent(style -> out.add("\\bar \"" + style + "\""));
-            }
+            writeBar(out, measure, staff, voice, leading, lengths.get(m), current.meter);
             out.endMeasure();
         }
         w.write(out.text());
         return out.sung;
+    }
+
+    /** One bar's music; a bar longer than its time signature is written unmetered, or LilyPond would split it. */
+    private void writeBar(VoiceWriter out, Measure measure, int staff, int voice, boolean leading, Fraction length,
+                          TimeSignature meter) {
+        Optional<String> style = measure == null ? Optional.empty()
+                : measure.barline().map(LilyPondWriter::barStyleFor);
+        boolean overlong = length.compareTo(nominalLength(meter)) > 0;
+        if (overlong) {
+            out.add("\\cadenzaOn");
+        }
+        writeMeasureContent(out, measure, staff, voice, leading, length);
+        if (overlong) {
+            if (leading && style.isEmpty()) {
+                out.add("\\bar \"|\"");
+            }
+            out.add("\\cadenzaOff");
+        }
+        if (leading) {
+            style.ifPresent(value -> out.add("\\bar \"" + value + "\""));
+        }
     }
 
     /** The time signature, key and clef last written for a voice. */
@@ -329,12 +335,7 @@ public final class LilyPondWriter implements ScoreWriter {
                 .orElse(current.clef == null ? Clef.treble() : current.clef);
         TimeSignature meter = current.meter;
         if (m == 0 || meterChanged) {
-            // LilyPond prints C and cut C by default; figures have to be asked for.
-            if (meter.symbol() == TimeSignature.Symbol.NUMBERS
-                    && (meter.beats() == 4 && meter.beatType() == 4 || meter.beats() == 2 && meter.beatType() == 2)) {
-                out.add("\\numericTimeSignature");
-            }
-            out.add("\\time " + meter.beats() + "/" + meter.beatType());
+            writeMeter(out, meter);
         }
         if (current.key == null || newKey.fifths() != current.key.fifths()) {
             out.add("\\key " + LilyPondPitch.keyString(newKey));
@@ -351,6 +352,15 @@ public final class LilyPondWriter implements ScoreWriter {
         if (length.compareTo(nominalLength(meter)) < 0) {
             out.add("\\partial " + skipDuration(length));
         }
+    }
+
+    /** LilyPond prints C and cut C by default; figures have to be asked for. */
+    private static void writeMeter(VoiceWriter out, TimeSignature meter) {
+        boolean commonOrCut = meter.beats() == 4 && meter.beatType() == 4 || meter.beats() == 2 && meter.beatType() == 2;
+        if (meter.symbol() == TimeSignature.Symbol.NUMBERS && commonOrCut) {
+            out.add("\\numericTimeSignature");
+        }
+        out.add("\\time " + meter.beats() + "/" + meter.beatType());
     }
 
     private static boolean hasBeams(Part part) {

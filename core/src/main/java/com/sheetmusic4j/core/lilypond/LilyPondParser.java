@@ -359,19 +359,23 @@ final class LilyPondParser {
         if (c == '\\') {
             parseContextCommand(s.readCommandName(), definition);
         } else if (Character.isLetter(c)) {
-            String key = s.readIdentifier();
-            s.skipWhitespace();
-            if (s.peek() == '=') {
-                s.pos++;
-                s.skipWhitespace();
-                String value = s.peek() == '#' ? s.skipSchemeAndReturn() : parseValueText();
-                if (key.equals("systemStartDelimiter") && value != null) {
-                    String style = delimiterName(value);
-                    definition.delimiter = style != null ? style : definition.delimiter;
-                }
-            }
+            parseContextAssignment(s.readIdentifier(), definition);
         } else {
             s.skipToken();
+        }
+    }
+
+    private void parseContextAssignment(String key, ContextDefinition definition) {
+        s.skipWhitespace();
+        if (s.peek() != '=') {
+            return;
+        }
+        s.pos++;
+        s.skipWhitespace();
+        String value = s.peek() == '#' ? s.skipSchemeAndReturn() : parseValueText();
+        String style = key.equals("systemStartDelimiter") && value != null ? delimiterName(value) : null;
+        if (style != null) {
+            definition.delimiter = style;
         }
     }
 
@@ -567,6 +571,24 @@ final class LilyPondParser {
      * The value of an assignment or property as plain text: a string, markup,
      * markup variable, number or word; Scheme values give {@code null}.
      */
+    /** A Scheme string without its quotes; other Scheme values come back raw (e.g. "##f", "#11"). */
+    private String schemeValueText() {
+        int start = s.pos;
+        s.skipScheme();
+        String scheme = s.src.substring(start, s.pos).trim();
+        return scheme.startsWith("#\"") && scheme.endsWith("\"")
+                ? scheme.substring(2, scheme.length() - 1) : scheme;
+    }
+
+    /** The text of a markup, or of a variable holding one. */
+    private String commandValueText() {
+        String command = s.readCommandName();
+        if (command.equals(MARKUP) || command.equals(MARKUPLIST)) {
+            return markupReader.parseMarkupArgument().text();
+        }
+        return variables.get(command) instanceof Markup m ? m.text() : null;
+    }
+
     String parseValueText() {
         s.skipWhitespace();
         char c = s.peek();
@@ -574,27 +596,10 @@ final class LilyPondParser {
             return s.readString();
         }
         if (c == '#' || c == '$') {
-            int start = s.pos;
-            s.skipScheme();
-            String scheme = s.src.substring(start, s.pos).trim();
-            if (scheme.startsWith("#\"") && scheme.endsWith("\"")) {
-                return scheme.substring(2, scheme.length() - 1);
-            }
-            // Other Scheme values come back raw (e.g. "##f", "#11").
-            return scheme;
+            return schemeValueText();
         }
         if (c == '\\') {
-            String command = s.peekCommandName();
-            if (command.equals(MARKUP) || command.equals(MARKUPLIST)) {
-                s.readCommandName();
-                return markupReader.parseMarkupArgument().text();
-            }
-            s.readCommandName();
-            Object value = variables.get(command);
-            if (value instanceof Markup m) {
-                return m.text();
-            }
-            return null;
+            return commandValueText();
         }
         if (Character.isLetterOrDigit(c) || c == '-') {
             int start = s.pos;
