@@ -1016,7 +1016,7 @@ final class LilyPondInterpreter {
             case "hide.TupletNumber" -> target.hideTupletNumber = true;
             case "hide.TupletBracket" -> target.hideTupletBracket = true;
             case "Stem.direction" -> {
-                target.stemOverride = LilyPondParser.stemDirection(text);
+                target.stemOverride = LyCommands.stemDirection(text);
                 target.hasStemOverride = target.stemOverride != null;
             }
             default -> {
