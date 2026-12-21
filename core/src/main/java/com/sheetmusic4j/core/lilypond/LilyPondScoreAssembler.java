@@ -752,31 +752,9 @@ final class LilyPondScoreAssembler {
         }
         int m = measureIndexAt(start);
         while (start.compareTo(end) < 0 && m < bars.size() - 1) {
-            Fraction barEnd = bars.get(m + 1);
-            Fraction segEnd = Fraction.min(end, barEnd);
-            Fraction segLength = segEnd.minus(start);
-            if (segLength.isPositive()) {
-                Fraction measureStart = bars.get(m);
-                boolean wholeEvent = start.equals(ev.start) && segEnd.equals(end);
-                if (ev.kind == Ev.Kind.HIDDEN) {
-                    out.add(piece(ev, start, segLength, NoteType.fromQuarterValue(segLength.toDouble()), 0, true));
-                } else if (ev.kind == Ev.Kind.MEASURE_REST && start.equals(measureStart) && segEnd.equals(barEnd)) {
-                    Piece p = piece(ev, start, segLength, NoteType.WHOLE, 0, false);
-                    p.measureRest = true;
-                    out.add(p);
-                } else if (wholeEvent && !ev.retype && ev.kind != Ev.Kind.MEASURE_REST) {
-                    out.add(piece(ev, start, segLength, ev.type, ev.dots, false));
-                } else {
-                    // Undo the tuplet scaling to find written values, then scale each back.
-                    Fraction ratio = Fraction.of(ev.actualNotes, ev.normalNotes);
-                    Fraction written = segLength.times(ratio);
-                    Fraction cursor = start;
-                    for (WrittenValue value : decompose(written)) {
-                        Fraction len = value.length().times(Fraction.of(ev.normalNotes, ev.actualNotes));
-                        out.add(piece(ev, cursor, len, value.type(), value.dots(), false));
-                        cursor = cursor.plus(len);
-                    }
-                }
+            Fraction segEnd = Fraction.min(end, bars.get(m + 1));
+            if (segEnd.minus(start).isPositive()) {
+                out.addAll(segmentPieces(ev, start, segEnd, m));
             }
             start = segEnd;
             m++;
@@ -786,6 +764,34 @@ final class LilyPondScoreAssembler {
             out.get(out.size() - 1).last = true;
         }
         return out;
+    }
+
+    /** The pieces of the part of an event inside measure {@code m}, from {@code start} to {@code segEnd}. */
+    private List<Piece> segmentPieces(Ev ev, Fraction start, Fraction segEnd, int m) {
+        Fraction segLength = segEnd.minus(start);
+        Fraction measureStart = bars.get(m);
+        boolean wholeEvent = start.equals(ev.start) && segEnd.equals(ev.end());
+        if (ev.kind == Ev.Kind.HIDDEN) {
+            return List.of(piece(ev, start, segLength, NoteType.fromQuarterValue(segLength.toDouble()), 0, true));
+        }
+        if (ev.kind == Ev.Kind.MEASURE_REST && start.equals(measureStart) && segEnd.equals(bars.get(m + 1))) {
+            Piece p = piece(ev, start, segLength, NoteType.WHOLE, 0, false);
+            p.measureRest = true;
+            return List.of(p);
+        }
+        if (wholeEvent && !ev.retype && ev.kind != Ev.Kind.MEASURE_REST) {
+            return List.of(piece(ev, start, segLength, ev.type, ev.dots, false));
+        }
+        // Undo the tuplet scaling to find written values, then scale each back.
+        List<Piece> pieces = new ArrayList<>();
+        Fraction written = segLength.times(Fraction.of(ev.actualNotes, ev.normalNotes));
+        Fraction cursor = start;
+        for (WrittenValue value : decompose(written)) {
+            Fraction len = value.length().times(Fraction.of(ev.normalNotes, ev.actualNotes));
+            pieces.add(piece(ev, cursor, len, value.type(), value.dots(), false));
+            cursor = cursor.plus(len);
+        }
+        return pieces;
     }
 
     private static Piece piece(Ev ev, Fraction start, Fraction length, NoteType type, int dots, boolean invisible) {
