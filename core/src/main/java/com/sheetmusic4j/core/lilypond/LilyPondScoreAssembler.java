@@ -163,7 +163,7 @@ final class LilyPondScoreAssembler {
                 lcm = lcm(lcm, ev.length.denominator() * Math.max(1, ev.normalNotes));
             }
         }
-        int chosen = (int) Math.clamp(lcm, 1, MAX_DIVISIONS);
+        int chosen = Math.clamp(lcm, 1, MAX_DIVISIONS);
         return chosen % 2 != 0 && chosen * 2L <= MAX_DIVISIONS ? chosen * 2 : chosen;
     }
 

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 
 import com.sheetmusic4j.core.model.Articulation;
 import com.sheetmusic4j.core.model.Chord;
@@ -133,72 +134,10 @@ public final class StaffRowEngraver {
     }
 
     /** Where one measure sits on this staff and how its onsets map to x. */
-    private static final class Frame {
-        private final int idx;
-        private final Measure measure;
-        private final Clef clef;
-        private final MeasureColumns columns;
-        private final double cursorX;
-        private final double width;
-        private final double startQ;
-        private final double durQ;
-        private final double contentStart;
-        private final double[] columnX;
-
-        Frame(int idx, Measure measure, Clef clef, MeasureColumns columns, double cursorX, double width, double startQ, double durQ, double contentStart, double[] columnX) {
-            this.idx = idx;
-            this.measure = measure;
-            this.clef = clef;
-            this.columns = columns;
-            this.cursorX = cursorX;
-            this.width = width;
-            this.startQ = startQ;
-            this.durQ = durQ;
-            this.contentStart = contentStart;
-            this.columnX = columnX;
-        }
-
-        int idx() {
-            return idx;
-        }
-
-        Measure measure() {
-            return measure;
-        }
-
-        Clef clef() {
-            return clef;
-        }
-
-        MeasureColumns columns() {
-            return columns;
-        }
-
-        double cursorX() {
-            return cursorX;
-        }
-
-        double width() {
-            return width;
-        }
-
-        double startQ() {
-            return startQ;
-        }
-
-        double durQ() {
-            return durQ;
-        }
-
-        double contentStart() {
-            return contentStart;
-        }
-
-        double[] columnX() {
-            return columnX;
-        }
+    private record Frame(int idx, Measure measure, Clef clef, double cursorX, double width, double startQ,
+                         double durQ, ToDoubleFunction<MeasureTiming.Timed> position) {
         double xAt(MeasureTiming.Timed timed) {
-            return columns.xAt(columnX, timed.onset(), contentStart);
+            return position.applyAsDouble(timed);
         }
     }
 
@@ -227,7 +166,8 @@ public final class StaffRowEngraver {
         double[] columnX = row.isStrip()
                 ? columns.stripPositions(timeZeroX, startQ, row.pixelsPerQuarter())
                 : columns.pagePositions(contentStart, (cursorX + width) - contentStart - row.trailingOffset(idx));
-        placeContents(new Frame(idx, measure, clef, columns, cursorX, width, startQ, durQ, contentStart, columnX),
+        placeContents(new Frame(idx, measure, clef, cursorX, width, startQ, durQ,
+                        timed -> columns.xAt(columnX, timed.onset(), contentStart)),
                 elementsOnThisStaff(partInfo.timing(idx)));
         return width;
     }

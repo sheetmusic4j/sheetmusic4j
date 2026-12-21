@@ -632,7 +632,7 @@ public final class AbcWriter implements ScoreWriter {
         //            = (value / divisions) / (4*UNIT_NUM/UNIT_DEN)
         //            = value * UNIT_DEN / (divisions * 4 * UNIT_NUM)
         Fraction multiplier = Fraction.of((long) duration.value() * UNIT_DEN,
-                (long) duration.divisions() * 4L * UNIT_NUM);
+                duration.divisions() * 4L * UNIT_NUM);
         long num = multiplier.numerator();
         long den = multiplier.denominator();
         if (num == 1 && den == 1) {

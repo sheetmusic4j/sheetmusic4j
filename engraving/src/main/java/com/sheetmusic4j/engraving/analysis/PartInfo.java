@@ -1,6 +1,7 @@
 package com.sheetmusic4j.engraving.analysis;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -38,53 +39,27 @@ public final class PartInfo {
     private final MeasureTiming[] timings;
 
     /** The clef, key and time signature in force at every measure. */
-    private static final class Notation {
-        private final Clef[][] clefs;
-        private final KeySignature[] keys;
-        private final TimeSignature[] times;
-
-        Notation(Clef[][] clefs, KeySignature[] keys, TimeSignature[] times) {
-            this.clefs = clefs;
-            this.keys = keys;
-            this.times = times;
-        }
-
-        Clef[][] clefs() {
-            return clefs;
-        }
-
-        KeySignature[] keys() {
-            return keys;
-        }
-
-        TimeSignature[] times() {
-            return times;
-        }
+    private record Notation(List<List<Clef>> clefs, List<KeySignature> keys, List<TimeSignature> times) {
     }
 
     /** Which measures need room for directions above the staff and chord symbols, and whether any go below. */
-    private static final class Markings {
-        private final boolean[] directionsAbove;
-        private final boolean directionsBelow;
-        private final boolean[] harmony;
+    private record Markings(List<Boolean> directionsAbove, boolean directionsBelow, List<Boolean> harmony) {
+    }
 
-        Markings(boolean[] directionsAbove, boolean directionsBelow, boolean[] harmony) {
-            this.directionsAbove = directionsAbove;
-            this.directionsBelow = directionsBelow;
-            this.harmony = harmony;
+    private static List<Boolean> toList(boolean[] flags) {
+        List<Boolean> out = new ArrayList<>(flags.length);
+        for (boolean flag : flags) {
+            out.add(flag);
         }
+        return out;
+    }
 
-        boolean[] directionsAbove() {
-            return directionsAbove;
+    private static boolean[] toArray(List<Boolean> flags) {
+        boolean[] out = new boolean[flags.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = flags.get(i);
         }
-
-        boolean directionsBelow() {
-            return directionsBelow;
-        }
-
-        boolean[] harmony() {
-            return harmony;
-        }
+        return out;
     }
 
     private PartInfo(Part part, int staveCount, int tabStrings, Notation notation, int lyricVerses,
@@ -92,13 +67,13 @@ public final class PartInfo {
         this.part = part;
         this.staveCount = staveCount;
         this.tabStrings = tabStrings;
-        this.clefsPerMeasure = notation.clefs();
-        this.keyPerMeasure = notation.keys();
-        this.timePerMeasure = notation.times();
+        this.clefsPerMeasure = notation.clefs().stream().map(c -> c.toArray(new Clef[0])).toArray(Clef[][]::new);
+        this.keyPerMeasure = notation.keys().toArray(new KeySignature[0]);
+        this.timePerMeasure = notation.times().toArray(new TimeSignature[0]);
         this.lyricVerses = lyricVerses;
-        this.hasDirectionsAbovePerMeasure = markings.directionsAbove();
+        this.hasDirectionsAbovePerMeasure = toArray(markings.directionsAbove());
         this.hasDirectionsBelow = markings.directionsBelow();
-        this.hasHarmonyPerMeasure = markings.harmony();
+        this.hasHarmonyPerMeasure = toArray(markings.harmony());
         this.timings = timings;
     }
 
@@ -236,7 +211,7 @@ public final class PartInfo {
             keys[idx] = currentKey;
             times[idx] = currentTime;
         }
-        return new Notation(clefs, keys, times);
+        return new Notation(Arrays.stream(clefs).map(List::of).toList(), Arrays.asList(keys), Arrays.asList(times));
     }
 
     /** A clef list sets the clefs of its staves; a lone clef, or one for a missing staff, sets the rest. */
@@ -272,7 +247,7 @@ public final class PartInfo {
                 }
             }
         }
-        return new Markings(above, below, harmony);
+        return new Markings(toList(above), below, toList(harmony));
     }
 
     /** Whether the element follows the last note of a bar that has chord symbols. */
