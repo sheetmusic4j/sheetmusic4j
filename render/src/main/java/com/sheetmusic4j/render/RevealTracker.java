@@ -1,10 +1,9 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.render;
 
 import java.util.List;
 
 import com.sheetmusic4j.engraving.layout.NoteAnchor;
 import com.sheetmusic4j.engraving.layout.PlaybackTimeline;
-import com.sheetmusic4j.render.ScorePainter;
 
 /**
  * Feeds a view's reveal time into its {@link ScorePainter} and works out
@@ -12,10 +11,10 @@ import com.sheetmusic4j.render.ScorePainter;
  * revealed (the reveal time usually moves every frame), otherwise just the
  * range of the elements that changed. FX thread only.
  */
-final class RevealTracker {
+public final class RevealTracker {
 
     /** Returned by {@link #apply} when everything must be repainted. */
-    static final double[] ALL = new double[0];
+    public static final double[] ALL = new double[0];
 
     /** Room around changed elements for their accidentals, flags and the spanners ending on them. */
     private static final double MARGIN = 80;
@@ -23,7 +22,7 @@ final class RevealTracker {
     private final ScorePainter painter;
     private double applied = Double.POSITIVE_INFINITY;
 
-    RevealTracker(ScorePainter painter) {
+    public RevealTracker(ScorePainter painter) {
         this.painter = painter;
     }
 
@@ -35,7 +34,7 @@ final class RevealTracker {
      * @return {@code null} when nothing changed on screen, {@link #ALL} for a full
      *         repaint, else the {@code {x0, x1}} range (layout units) to repaint
      */
-    double[] apply(PlaybackTimeline timeline, double time) {
+    public double[] apply(PlaybackTimeline timeline, double time) {
         double next = Double.isNaN(time) ? Double.POSITIVE_INFINITY : time;
         double previous = applied;
         applied = next;

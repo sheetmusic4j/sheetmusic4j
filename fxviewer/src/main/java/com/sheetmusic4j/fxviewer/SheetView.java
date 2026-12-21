@@ -1,5 +1,6 @@
 package com.sheetmusic4j.fxviewer;
 
+import com.sheetmusic4j.render.RevealTracker;
 import com.sheetmusic4j.core.model.Accidental;
 import com.sheetmusic4j.core.model.MusicElement;
 import com.sheetmusic4j.core.model.Score;

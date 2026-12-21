@@ -1,4 +1,4 @@
-package com.sheetmusic4j.fxviewer;
+package com.sheetmusic4j.render;
 
 /**
  * Timing of the bouncing balls and lit notes in {@link FlyOverSheetView}, as
@@ -9,13 +9,13 @@ package com.sheetmusic4j.fxviewer;
  * hops along a parabola to the next note of the voice. A note glows while it
  * sounds and fades out over {@link #FADE_QUARTERS} after it ends.
  */
-final class JumpCurve {
+public final class JumpCurve {
 
     /** Hops shorter than this (in quarter notes) are flattened, so fast runs don't look frantic. */
-    static final double FULL_HEIGHT_QUARTERS = 1.0;
+    public static final double FULL_HEIGHT_QUARTERS = 1.0;
 
     /** Time a note keeps glowing after it ends, in quarter notes. */
-    static final double FADE_QUARTERS = 0.25;
+    public static final double FADE_QUARTERS = 0.25;
 
     private JumpCurve() {
     }
@@ -28,7 +28,7 @@ final class JumpCurve {
      * @param to   onset of the note the hop lands on, in quarter notes
      * @return {@code 0} on the first note, {@code 1} on the next
      */
-    static double progress(double time, double from, double to) {
+    public static double progress(double time, double from, double to) {
         if (to <= from) {
             return 1;
         }
@@ -44,7 +44,7 @@ final class JumpCurve {
      * @param to   onset of the note the hop lands on, in quarter notes
      * @return {@code 0} on a note, at most {@code 1} halfway
      */
-    static double height(double time, double from, double to) {
+    public static double height(double time, double from, double to) {
         double s = progress(time, from, to);
         double scale = Math.sqrt(Math.clamp((to - from) / FULL_HEIGHT_QUARTERS, 0, 1));
         return 4 * s * (1 - s) * scale;
@@ -56,7 +56,7 @@ final class JumpCurve {
      * @param durationQuarters the note's duration in quarter notes
      * @return the glowing time in quarter notes
      */
-    static double afterglow(double durationQuarters) {
+    public static double afterglow(double durationQuarters) {
         return Math.max(durationQuarters, 0) + FADE_QUARTERS;
     }
 
@@ -69,7 +69,7 @@ final class JumpCurve {
      * @return {@code 1} while the note sounds (from the moment the ball lands),
      *         fading to {@code 0} after it ends; {@code 0} before the onset
      */
-    static double glow(double time, double onsetQuarters, double durationQuarters) {
+    public static double glow(double time, double onsetQuarters, double durationQuarters) {
         double sinceOnset = time - onsetQuarters;
         if (sinceOnset < 0 || durationQuarters <= 0) {
             return 0;
