@@ -246,135 +246,157 @@ public final class GuitarProImporter implements ScoreReader {
      * @return the imported score
      */
     Score fromGpif(Element root) {
-        Map<Integer, Element> bars = indexById(childElements(firstChild(root, "Bars"), "Bar"));
-        Map<Integer, Element> voices = indexById(childElements(firstChild(root, "Voices"), "Voice"));
-        Map<Integer, Element> beats = indexById(childElements(firstChild(root, "Beats"), "Beat"));
-        Map<Integer, Element> notes = indexById(childElements(firstChild(root, "Notes"), "Note"));
-        Map<Integer, Element> rhythms = indexById(childElements(firstChild(root, "Rhythms"), "Rhythm"));
+        Lookup lookup = new Lookup(
+                indexById(childElements(firstChild(root, "Bars"), "Bar")),
+                indexById(childElements(firstChild(root, "Voices"), "Voice")),
+                indexById(childElements(firstChild(root, "Beats"), "Beat")),
+                indexById(childElements(firstChild(root, "Notes"), "Note")),
+                indexById(childElements(firstChild(root, "Rhythms"), "Rhythm")));
         List<Element> masterBars = childElements(firstChild(root, "MasterBars"), "MasterBar");
         List<Element> tracks = childElements(firstChild(root, "Tracks"), "Track");
-
-        // Per-track staves and their offset into each MasterBar's flat bar list.
-        List<List<StaffInfo>> trackStaves = new ArrayList<>();
-        int[] barOffset = new int[tracks.size()];
-        int running = 0;
-        for (int t = 0; t < tracks.size(); t++) {
-            List<StaffInfo> staves = staffInfos(tracks.get(t));
-            trackStaves.add(staves);
-            barOffset[t] = running;
-            running += staves.size();
-        }
+        Element scoreElement = firstChild(root, "Score");
+        Layout layout = new Layout(lookup, masterBars, systemStarts(scoreElement, tracks),
+                tempos(firstChild(root, "MasterTrack")));
 
         Score.Builder score = Score.builder();
-        Element scoreElement = firstChild(root, "Score");
-        if (scoreElement != null) {
-            String title = textOf(firstChild(scoreElement, "Title"));
-            if (title != null && !title.isBlank()) {
-                score.workTitle(title);
-            }
-            score.addCreator(Creator.of("composer", textOf(firstChild(scoreElement, "Music"))));
-            score.addCreator(Creator.of("lyricist", textOf(firstChild(scoreElement, "Words"))));
-        }
-
-        Set<Integer> systemStarts = systemStarts(scoreElement, tracks);
-        Map<Integer, DirectionType.Metronome> tempos = tempos(firstChild(root, "MasterTrack"));
+        addMetadata(score, scoreElement);
+        // Each track's staves, and their offset into the flat bar list of each MasterBar.
+        int barOffset = 0;
         for (int t = 0; t < tracks.size(); t++) {
-            Element track = tracks.get(t);
-            List<StaffInfo> staves = trackStaves.get(t);
-            int numberOfStaves = staves.size();
-            Part.Builder part = Part.builder("P" + (t + 1))
-                    .name(blankToNull(textOf(firstChild(track, "Name"))))
-                    .abbreviation(blankToNull(textOf(firstChild(track, "ShortName"))));
-
-            KeySignature partKey = masterBars.isEmpty()
-                    ? KeySignature.cMajor()
-                    : keyFrom(masterBars.get(0));
-
-            // GP only stores a Time on master bars where it changes; carry the
-            // last-seen signature forward so beam grouping stays correct.
-            TimeSignature currentTime = TimeSignature.fourFour();
-
-            part.tabStrings(tabStrings(track, staves));
-            Map<String, String> chordNames = chordNames(track);
-            for (int m = 0; m < masterBars.size(); m++) {
-                Element masterBar = masterBars.get(m);
-                int[] barIds = intList(textOf(firstChild(masterBar, "Bars")));
-                Measure.Builder measure = Measure.builder(m + 1);
-
-                TimeSignature explicit = explicitTime(masterBar);
-                if (explicit != null) {
-                    currentTime = explicit;
-                }
-
-                if (m == 0) {
-                    Attributes.Builder attributes = Attributes.builder()
-                            .divisions(TICKS_PER_QUARTER)
-                            .keySignature(partKey)
-                            .timeSignature(currentTime)
-                            .staves(numberOfStaves);
-                    for (int s = 0; s < numberOfStaves; s++) {
-                        attributes.addClef(clefFrom(barAt(bars, barIds, barOffset[t] + s),
-                                transposeOctave(track)));
-                    }
-                    measure.attributes(attributes.build());
-                }
-
-                // Tempo marks and section names are printed once, over the first part.
-                if (t == 0) {
-                    String section = textOf(firstChild(firstChild(masterBar, "Section"), "Text"));
-                    if (section != null && !section.isBlank()) {
-                        measure.addElement(new Direction(new DirectionType.Words(section.trim(), false, true),
-                                Placement.ABOVE));
-                    }
-                    if (tempos.containsKey(m)) {
-                        measure.addElement(new Direction(tempos.get(m), Placement.ABOVE));
-                    }
-                }
-
-                for (int s = 0; s < numberOfStaves; s++) {
-                    Element bar = barAt(bars, barIds, barOffset[t] + s);
-                    if (bar == null) {
-                        continue;
-                    }
-                    int[] voiceIds = intList(textOf(firstChild(bar, "Voices")));
-                    for (int slot = 0; slot < voiceIds.length; slot++) {
-                        Element voice = voiceIds[slot] >= 0 ? voices.get(voiceIds[slot]) : null;
-                        if (voice == null) {
-                            continue;
-                        }
-                        List<BeatItem> items = new ArrayList<>();
-                        // The chord named at a beat, by the beat's position in the voice.
-                        Map<Integer, MusicElement> chords = new HashMap<>();
-                        for (int beatId : intList(textOf(firstChild(voice, "Beats")))) {
-                            BeatItem item = beatItem(beats.get(beatId), rhythms, notes,
-                                    staves.get(s), s + 1, partKey);
-                            if (item != null) {
-                                String chordId = textOf(firstChild(beats.get(beatId), "Chord"));
-                                if (chordId != null && chordNames.containsKey(chordId.trim())) {
-                                    chords.put(items.size(), chordSymbol(chordNames.get(chordId.trim())));
-                                }
-                                items.add(item);
-                            }
-                        }
-                        assignBeams(items, currentTime);
-                        for (int i = 0; i < items.size(); i++) {
-                            if (chords.containsKey(i)) {
-                                measure.addElement(chords.get(i));
-                            }
-                            measure.addElement(toElement(items.get(i), slot + 1));
-                        }
-                    }
-                }
-
-                measure.preferSystemBreak(systemStarts.contains(m));
-                applyBarlines(measure, masterBar, m == masterBars.size() - 1);
-                part.addMeasure(measure.build());
-            }
-
-            score.addPart(part.build());
+            List<StaffInfo> staves = staffInfos(tracks.get(t));
+            score.addPart(buildPart(t, tracks.get(t), staves, barOffset, layout));
+            barOffset += staves.size();
         }
-
         return score.build();
+    }
+
+    /** The elements of a GPIF document by id. */
+    private record Lookup(Map<Integer, Element> bars, Map<Integer, Element> voices, Map<Integer, Element> beats,
+                          Map<Integer, Element> notes, Map<Integer, Element> rhythms) {
+    }
+
+    /** What the measures of every part share: the lookups, the master bars, system breaks and tempos. */
+    private record Layout(Lookup lookup, List<Element> masterBars, Set<Integer> systemStarts,
+                          Map<Integer, DirectionType.Metronome> tempos) {
+    }
+
+    /** What changes along the measures of one part. */
+    private static final class PartState {
+        final KeySignature key;
+        final List<StaffInfo> staves;
+        final int barOffset;
+        final Map<String, String> chordNames;
+        /** GP only stores a time on master bars where it changes: the last one carries forward for beaming. */
+        TimeSignature time = TimeSignature.fourFour();
+
+        PartState(KeySignature key, List<StaffInfo> staves, int barOffset, Map<String, String> chordNames) {
+            this.key = key;
+            this.staves = staves;
+            this.barOffset = barOffset;
+            this.chordNames = chordNames;
+        }
+    }
+
+    private void addMetadata(Score.Builder score, Element scoreElement) {
+        if (scoreElement == null) {
+            return;
+        }
+        String title = textOf(firstChild(scoreElement, "Title"));
+        if (title != null && !title.isBlank()) {
+            score.workTitle(title);
+        }
+        score.addCreator(Creator.of("composer", textOf(firstChild(scoreElement, "Music"))));
+        score.addCreator(Creator.of("lyricist", textOf(firstChild(scoreElement, "Words"))));
+    }
+
+    private Part buildPart(int t, Element track, List<StaffInfo> staves, int barOffset, Layout layout) {
+        Part.Builder part = Part.builder("P" + (t + 1))
+                .name(blankToNull(textOf(firstChild(track, "Name"))))
+                .abbreviation(blankToNull(textOf(firstChild(track, "ShortName"))))
+                .tabStrings(tabStrings(track, staves));
+        List<Element> masterBars = layout.masterBars();
+        KeySignature key = masterBars.isEmpty() ? KeySignature.cMajor() : keyFrom(masterBars.get(0));
+        PartState state = new PartState(key, staves, barOffset, chordNames(track));
+        for (int m = 0; m < masterBars.size(); m++) {
+            part.addMeasure(buildMeasure(m, t == 0, track, state, layout));
+        }
+        return part.build();
+    }
+
+    private Measure buildMeasure(int m, boolean firstPart, Element track, PartState state, Layout layout) {
+        List<Element> masterBars = layout.masterBars();
+        Element masterBar = masterBars.get(m);
+        int[] barIds = intList(textOf(firstChild(masterBar, "Bars")));
+        Measure.Builder measure = Measure.builder(m + 1);
+        TimeSignature explicit = explicitTime(masterBar);
+        if (explicit != null) {
+            state.time = explicit;
+        }
+        if (m == 0) {
+            Attributes.Builder attributes = Attributes.builder()
+                    .divisions(TICKS_PER_QUARTER)
+                    .keySignature(state.key)
+                    .timeSignature(state.time)
+                    .staves(state.staves.size());
+            for (int s = 0; s < state.staves.size(); s++) {
+                attributes.addClef(clefFrom(barAt(layout.lookup().bars(), barIds, state.barOffset + s),
+                        transposeOctave(track)));
+            }
+            measure.attributes(attributes.build());
+        }
+        // Tempo marks and section names are printed once, over the first part.
+        if (firstPart) {
+            String section = textOf(firstChild(firstChild(masterBar, "Section"), "Text"));
+            if (section != null && !section.isBlank()) {
+                measure.addElement(new Direction(new DirectionType.Words(section.trim(), false, true),
+                        Placement.ABOVE));
+            }
+            if (layout.tempos().containsKey(m)) {
+                measure.addElement(new Direction(layout.tempos().get(m), Placement.ABOVE));
+            }
+        }
+        for (int s = 0; s < state.staves.size(); s++) {
+            Element bar = barAt(layout.lookup().bars(), barIds, state.barOffset + s);
+            if (bar != null) {
+                addVoices(measure, bar, s, state, layout.lookup());
+            }
+        }
+        measure.preferSystemBreak(layout.systemStarts().contains(m));
+        applyBarlines(measure, masterBar, m == masterBars.size() - 1);
+        return measure.build();
+    }
+
+    /** The voices of one staff's bar; each voice slot becomes a voice of the measure. */
+    private void addVoices(Measure.Builder measure, Element bar, int staffIndex, PartState state, Lookup lookup) {
+        int[] voiceIds = intList(textOf(firstChild(bar, "Voices")));
+        for (int slot = 0; slot < voiceIds.length; slot++) {
+            Element voice = voiceIds[slot] >= 0 ? lookup.voices().get(voiceIds[slot]) : null;
+            if (voice == null) {
+                continue;
+            }
+            List<BeatItem> items = new ArrayList<>();
+            // The chord named at a beat, by the beat's position in the voice.
+            Map<Integer, MusicElement> chords = new HashMap<>();
+            for (int beatId : intList(textOf(firstChild(voice, "Beats")))) {
+                Element beat = lookup.beats().get(beatId);
+                BeatItem item = beatItem(beat, lookup.rhythms(), lookup.notes(), state.staves.get(staffIndex),
+                        staffIndex + 1, state.key);
+                if (item != null) {
+                    String chordId = textOf(firstChild(beat, "Chord"));
+                    if (chordId != null && state.chordNames.containsKey(chordId.trim())) {
+                        chords.put(items.size(), chordSymbol(state.chordNames.get(chordId.trim())));
+                    }
+                    items.add(item);
+                }
+            }
+            assignBeams(items, state.time);
+            for (int i = 0; i < items.size(); i++) {
+                if (chords.containsKey(i)) {
+                    measure.addElement(chords.get(i));
+                }
+                measure.addElement(toElement(items.get(i), slot + 1));
+            }
+        }
     }
 
     /** The names of a track's chord diagrams by the id its beats refer to. */
