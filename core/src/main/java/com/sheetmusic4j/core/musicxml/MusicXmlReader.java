@@ -77,6 +77,12 @@ public final class MusicXmlReader implements ScoreReader {
      * fall back to {@code <credit>} elements (only used if the corresponding
      * role is not already in {@code <identification>}).
      */
+    private static final String MEASURE = "measure";
+    private static final String NUMBER = "number";
+    private static final String NOTE = "note";
+    private static final String FORWARD = "forward";
+    private static final String DIRECTION = "direction";
+
     private static final Set<String> KNOWN_CREATOR_ROLES = Set.of(
             "composer", "lyricist", "arranger", "poet", "translator", "transcriber");
 
@@ -484,121 +490,140 @@ public final class MusicXmlReader implements ScoreReader {
     }
 
     private Measure readMeasure(XMLStreamReader reader, int number, int[] divisions,
-                                 Map<Integer, Clef> clefsByStaff, String[] openEnding) throws XMLStreamException {
-        Measure.Builder measure = Measure.builder(number);
-        measure.ending(openEnding[0]);
-        List<Note> pendingChord = new ArrayList<>();
-        // A measure can legally carry more than one <attributes> block (most
-        // commonly a mid-measure clef change on one staff of a multi-staff
-        // part). Each subsequent block only states what changed, so its
-        // fields must be merged onto what came before it rather than
-        // replacing it wholesale - otherwise a later, partial block (e.g.
-        // just a staff-2 clef change) would wipe out earlier fields it
-        // never mentioned, like <staves>. clefsByStaff (shared across the
-        // whole part, see readPart) carries clef state across measures and
-        // across blocks within one measure, keyed by <clef number="...">,
-        // so a partial block correctly updates just its own staff's entry
-        // and every other staff's clef is carried forward positionally
-        // correct instead of shifting to whatever index the partial
-        // block's shorter list alone would occupy.
-        Attributes currentAttributes = null;
-        // Current time position within the measure, moved by notes and by
-        // <backup>/<forward>, and the end of what each voice has written so
-        // far. A voice that resumes later than its own end (e.g. a second
-        // voice entering mid-measure after a <backup>) gets an invisible
-        // rest for the gap, so every voice reads as one gap-free timeline
-        // (see MeasureTiming).
-        Fraction position = Fraction.ZERO;
-        Map<MeasureTiming.VoiceKey, Fraction> voiceEnds = new HashMap<>();
-        // <grace/> notes take no time of their own; they are attached to the
-        // next real note as its grace-note run.
-        List<Pitch> pendingGrace = new ArrayList<>();
-        // Chord symbols with a positive <offset> belong later in the bar than where they are written.
-        List<OffsetHarmony> delayed = new ArrayList<>();
-
+                                Map<Integer, Clef> clefsByStaff, String[] openEnding) throws XMLStreamException {
+        MeasureParse parse = new MeasureParse(number, divisions, clefsByStaff, openEnding);
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "print" -> {
-                        if ("yes".equals(reader.getAttributeValue(null, "new-system"))
-                                || "yes".equals(reader.getAttributeValue(null, "new-page"))) {
-                            measure.preferSystemBreak(true);
-                        }
-                        skipElement(reader);
-                    }
-                    case "barline" -> readBarline(reader, measure, openEnding);
-                    case "attributes" -> {
-                        Attributes attributes = readAttributes(reader, divisions, currentAttributes, clefsByStaff);
-                        if (!attributes.isEmpty()) {
-                            currentAttributes = attributes;
-                            measure.attributes(attributes);
-                        }
-                    }
-                    case "note" -> {
-                        ParsedNote parsed = readNote(reader, divisions[0], pendingGrace);
-                        if (parsed.grace) {
-                            if (!parsed.rest && !parsed.chord) {
-                                pendingGrace.add(parsed.note.pitch());
-                            }
-                            continue;
-                        }
-                        if (!parsed.rest) {
-                            pendingGrace.clear();
-                        }
-                        if (parsed.chord && !pendingChord.isEmpty()) {
-                            pendingChord.add(parsed.note);
-                        } else {
-                            flushChord(measure, pendingChord);
-                            MusicElement element = parsed.rest ? parsed.restElement : parsed.note;
-                            MeasureTiming.VoiceKey key = MeasureTiming.voiceKey(element);
-                            Fraction voiceEnd = voiceEnds.getOrDefault(key, Fraction.ZERO);
-                            if (voiceEnd.compareTo(position) < 0) {
-                                measure.addElement(spacerRest(position.minus(voiceEnd), key));
-                            }
-                            releaseHarmonies(measure, delayed, position);
-                            if (parsed.rest) {
-                                addRest(measure, parsed.restElement, position, delayed, divisions[0]);
-                            } else {
-                                pendingChord.add(parsed.note);
-                            }
-                            position = position.plus(element.duration().quarters());
-                            voiceEnds.put(key, Fraction.max(voiceEnd, position));
-                        }
-                    }
-                    case "backup" -> position = Fraction.max(Fraction.ZERO,
-                            position.minus(Fraction.of(readDuration(reader, "backup"), divisions[0])));
-                    case "forward" -> position = position.plus(
-                            Fraction.of(readDuration(reader, "forward"), divisions[0]));
-                    case "direction" -> {
-                        Direction direction = readDirection(reader);
-                        if (direction != null) {
-                            flushChord(measure, pendingChord);
-                            measure.addElement(direction);
-                        }
-                    }
-                    case "harmony" -> {
-                        int[] offset = {0};
-                        Harmony harmony = readHarmony(reader, offset);
-                        if (harmony != null) {
-                            flushChord(measure, pendingChord);
-                            if (offset[0] > 0) {
-                                delayed.add(new OffsetHarmony(harmony,
-                                        position.plus(Fraction.of(offset[0], divisions[0]))));
-                            } else {
-                                measure.addElement(harmony);
-                            }
-                        }
-                    }
-                    default -> { /* other children ignored */ }
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "measure".equals(reader.getLocalName())) {
+                parse.element(reader);
+            } else if (event == XMLStreamConstants.END_ELEMENT && MEASURE.equals(reader.getLocalName())) {
                 break;
             }
         }
-        flushChord(measure, pendingChord);
-        delayed.forEach(d -> measure.addElement(d.harmony()));
-        return measure.build();
+        return parse.finish();
+    }
+
+    /**
+     * The state of reading one measure. The time position moves with notes and with {@code <backup>} and
+     * {@code <forward>}; a voice that resumes later than its own end (a second voice entering after a backup) gets
+     * an invisible rest for the gap, so every voice reads as one gap-free timeline (see {@link MeasureTiming}).
+     */
+    private final class MeasureParse {
+        private final Measure.Builder measure;
+        private final int[] divisions;
+        private final Map<Integer, Clef> clefsByStaff;
+        private final String[] openEnding;
+        private final List<Note> pendingChord = new ArrayList<>();
+        private final Map<MeasureTiming.VoiceKey, Fraction> voiceEnds = new HashMap<>();
+        /** Grace notes take no time; they are attached to the next real note. */
+        private final List<Pitch> pendingGrace = new ArrayList<>();
+        /** Chord symbols with a positive {@code <offset>} belong later in the bar than where they are written. */
+        private final List<OffsetHarmony> delayed = new ArrayList<>();
+        /**
+         * A measure can carry several {@code <attributes>} blocks (a mid-measure clef change on one staff of a
+         * multi-staff part, say); each states only what changed, so its fields merge onto the ones before it.
+         */
+        private Attributes currentAttributes;
+        private Fraction position = Fraction.ZERO;
+
+        MeasureParse(int number, int[] divisions, Map<Integer, Clef> clefsByStaff, String[] openEnding) {
+            this.measure = Measure.builder(number);
+            this.divisions = divisions;
+            this.clefsByStaff = clefsByStaff;
+            this.openEnding = openEnding;
+            measure.ending(openEnding[0]);
+        }
+
+        void element(XMLStreamReader reader) throws XMLStreamException {
+            switch (reader.getLocalName()) {
+                case "print" -> print(reader);
+                case "barline" -> readBarline(reader, measure, openEnding);
+                case "attributes" -> attributes(reader);
+                case NOTE -> note(reader);
+                case "backup" -> position = Fraction.max(Fraction.ZERO,
+                        position.minus(Fraction.of(readDuration(reader, "backup"), divisions[0])));
+                case FORWARD -> position = position.plus(Fraction.of(readDuration(reader, FORWARD), divisions[0]));
+                case DIRECTION -> direction(reader);
+                case "harmony" -> harmony(reader);
+                default -> { /* other children ignored */ }
+            }
+        }
+
+        Measure finish() {
+            flushChord(measure, pendingChord);
+            delayed.forEach(d -> measure.addElement(d.harmony()));
+            return measure.build();
+        }
+
+        private void print(XMLStreamReader reader) throws XMLStreamException {
+            if ("yes".equals(reader.getAttributeValue(null, "new-system"))
+                    || "yes".equals(reader.getAttributeValue(null, "new-page"))) {
+                measure.preferSystemBreak(true);
+            }
+            skipElement(reader);
+        }
+
+        private void attributes(XMLStreamReader reader) throws XMLStreamException {
+            Attributes attributes = readAttributes(reader, divisions, currentAttributes, clefsByStaff);
+            if (!attributes.isEmpty()) {
+                currentAttributes = attributes;
+                measure.attributes(attributes);
+            }
+        }
+
+        private void note(XMLStreamReader reader) throws XMLStreamException {
+            ParsedNote parsed = readNote(reader, divisions[0], pendingGrace);
+            if (parsed.grace) {
+                if (!parsed.rest && !parsed.chord) {
+                    pendingGrace.add(parsed.note.pitch());
+                }
+                return;
+            }
+            if (!parsed.rest) {
+                pendingGrace.clear();
+            }
+            if (parsed.chord && !pendingChord.isEmpty()) {
+                pendingChord.add(parsed.note);
+                return;
+            }
+            flushChord(measure, pendingChord);
+            MusicElement element = parsed.rest ? parsed.restElement : parsed.note;
+            MeasureTiming.VoiceKey key = MeasureTiming.voiceKey(element);
+            Fraction voiceEnd = voiceEnds.getOrDefault(key, Fraction.ZERO);
+            if (voiceEnd.compareTo(position) < 0) {
+                measure.addElement(spacerRest(position.minus(voiceEnd), key));
+            }
+            releaseHarmonies(measure, delayed, position);
+            if (parsed.rest) {
+                addRest(measure, parsed.restElement, position, delayed, divisions[0]);
+            } else {
+                pendingChord.add(parsed.note);
+            }
+            position = position.plus(element.duration().quarters());
+            voiceEnds.put(key, Fraction.max(voiceEnd, position));
+        }
+
+        private void direction(XMLStreamReader reader) throws XMLStreamException {
+            Direction direction = readDirection(reader);
+            if (direction != null) {
+                flushChord(measure, pendingChord);
+                measure.addElement(direction);
+            }
+        }
+
+        private void harmony(XMLStreamReader reader) throws XMLStreamException {
+            int[] offset = {0};
+            Harmony harmony = readHarmony(reader, offset);
+            if (harmony == null) {
+                return;
+            }
+            flushChord(measure, pendingChord);
+            if (offset[0] > 0) {
+                delayed.add(new OffsetHarmony(harmony, position.plus(Fraction.of(offset[0], divisions[0]))));
+            } else {
+                measure.addElement(harmony);
+            }
+        }
     }
 
     /** A chord symbol waiting for the point in the bar its {@code <offset>} puts it at (in quarters). */
@@ -955,79 +980,76 @@ public final class MusicXmlReader implements ScoreReader {
         return new Direction(type, placement);
     }
 
+    /** The {@code <words>} of a direction-type, which may come in several pieces. */
+    private static final class Words {
+        private StringBuilder text;
+        private boolean italic;
+        private boolean bold;
+
+        void add(String fontStyle, String fontWeight, String chunk) {
+            italic |= "italic".equalsIgnoreCase(fontStyle);
+            bold |= "bold".equalsIgnoreCase(fontWeight);
+            if (chunk == null) {
+                return;
+            }
+            if (text == null) {
+                text = new StringBuilder();
+            } else if (!text.isEmpty() && !chunk.isEmpty()) {
+                text.append(' ');
+            }
+            text.append(chunk);
+        }
+
+        DirectionType toDirectionType() {
+            return text == null || text.isEmpty() ? null : new DirectionType.Words(text.toString(), italic, bold);
+        }
+    }
+
+    /** The first recognised direction of a {@code <direction-type>}; words count only when it has nothing else. */
     private DirectionType readDirectionType(XMLStreamReader reader) throws XMLStreamException {
         DirectionType result = null;
-        StringBuilder wordsText = null;
-        boolean italic = false;
-        boolean bold = false;
+        Words words = new Words();
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
+                DirectionType parsed = switch (reader.getLocalName()) {
                     case "words" -> {
-                        String fontStyle = reader.getAttributeValue(null, "font-style");
-                        String fontWeight = reader.getAttributeValue(null, "font-weight");
-                        if ("italic".equalsIgnoreCase(fontStyle)) {
-                            italic = true;
-                        }
-                        if ("bold".equalsIgnoreCase(fontWeight)) {
-                            bold = true;
-                        }
-                        String chunk = readText(reader);
-                        if (chunk != null) {
-                            if (wordsText == null) {
-                                wordsText = new StringBuilder();
-                            } else if (wordsText.length() > 0 && !chunk.isEmpty()) {
-                                wordsText.append(' ');
-                            }
-                            wordsText.append(chunk);
-                        }
+                        words.add(reader.getAttributeValue(null, "font-style"),
+                                reader.getAttributeValue(null, "font-weight"), readText(reader));
+                        yield null;
                     }
-                    case "metronome" -> {
-                        DirectionType metronome = readMetronome(reader);
-                        if (metronome != null && result == null) {
-                            result = metronome;
-                        }
+                    case "metronome" -> readMetronome(reader);
+                    case "dynamics" -> readDynamics(reader);
+                    case "rehearsal" -> rehearsal(readText(reader));
+                    case "wedge" -> readWedge(reader);
+                    default -> {
+                        skipElement(reader);
+                        yield null;
                     }
-                    case "dynamics" -> {
-                        DirectionType dynamic = readDynamics(reader);
-                        if (dynamic != null && result == null) {
-                            result = dynamic;
-                        }
-                    }
-                    case "rehearsal" -> {
-                        String label = readText(reader);
-                        if (label != null && !label.isEmpty() && result == null) {
-                            result = new DirectionType.Rehearsal(label);
-                        }
-                    }
-                    case "wedge" -> {
-                        String wedgeTypeAttr = reader.getAttributeValue(null, "type");
-                        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
-                        DirectionType.WedgeType wedgeType = switch (wedgeTypeAttr == null ? "" : wedgeTypeAttr) {
-                            case "crescendo" -> DirectionType.WedgeType.CRESCENDO;
-                            case "diminuendo" -> DirectionType.WedgeType.DIMINUENDO;
-                            case "stop" -> DirectionType.WedgeType.STOP;
-                            default -> null;
-                        };
-                        if (wedgeType != null && result == null) {
-                            result = new DirectionType.Wedge(wedgeType, number);
-                        }
-                    }
-                    default -> skipElement(reader);
-                }
+                };
+                result = result == null ? parsed : result;
             } else if (event == XMLStreamConstants.END_ELEMENT
                     && "direction-type".equals(reader.getLocalName())) {
                 break;
             }
         }
-        if (result != null) {
-            return result;
-        }
-        if (wordsText != null && wordsText.length() > 0) {
-            return new DirectionType.Words(wordsText.toString(), italic, bold);
-        }
-        return null;
+        return result != null ? result : words.toDirectionType();
+    }
+
+    private static DirectionType rehearsal(String label) {
+        return label == null || label.isEmpty() ? null : new DirectionType.Rehearsal(label);
+    }
+
+    private DirectionType readWedge(XMLStreamReader reader) {
+        String type = reader.getAttributeValue(null, "type");
+        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
+        DirectionType.WedgeType wedgeType = switch (type == null ? "" : type) {
+            case "crescendo" -> DirectionType.WedgeType.CRESCENDO;
+            case "diminuendo" -> DirectionType.WedgeType.DIMINUENDO;
+            case "stop" -> DirectionType.WedgeType.STOP;
+            default -> null;
+        };
+        return wedgeType == null ? null : new DirectionType.Wedge(wedgeType, number);
     }
 
     private DirectionType readMetronome(XMLStreamReader reader) throws XMLStreamException {
@@ -1202,151 +1224,164 @@ public final class MusicXmlReader implements ScoreReader {
 
     private ParsedNote readNote(XMLStreamReader reader, int divisions, List<Pitch> graceNotes)
             throws XMLStreamException {
-        boolean grace = false;
-        boolean printed = !"no".equals(reader.getAttributeValue(null, "print-object"));
-        int voice = 1;
-        boolean rest = false;
-        boolean chord = false;
-        Step step = null;
-        int octave = 4;
-        int alter = 0;
-        int duration = 0;
-        NoteType type = null;
-        int dots = 0;
-        boolean tieStart = false;
-        boolean tieStop = false;
-        Accidental accidental = null;
-        int staff = 1;
-        Boolean stemUp = null;
-        java.util.List<Beam> beams = new ArrayList<>();
-        java.util.List<Lyric> lyrics = new ArrayList<>();
-        java.util.List<Articulation> articulations = new ArrayList<>();
-        java.util.List<Slur> slurs = new ArrayList<>();
-        java.util.List<Tuplet> tuplets = new ArrayList<>();
-        int actualNotes = 0;
-        int normalNotes = 0;
-
+        NoteParse parse = new NoteParse(!"no".equals(reader.getAttributeValue(null, "print-object")));
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "chord" -> chord = true;
-                    case "grace" -> grace = true;
-                    case "rest" -> rest = true;
-                    case "step" -> step = Step.valueOf(readText(reader).trim().toUpperCase());
-                    case "octave" -> octave = parseIntOr(readText(reader), 4);
-                    case "alter" -> alter = parseIntOr(readText(reader), 0);
-                    case "duration" -> duration = parseIntOr(readText(reader), 0);
-                    case "type" -> type = NoteType.fromXml(readText(reader).trim());
-                    case "dot" -> dots++;
-                    case "staff" -> staff = parseIntOr(readText(reader), 1);
-                    case "voice" -> voice = Math.max(1, parseIntOr(readText(reader), 1));
-                    case "accidental" -> accidental = parseAccidental(readText(reader));
-                    case "beam" -> {
-                        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
-                        Beam.State state = Beam.State.fromXml(readText(reader));
-                        beams.add(new Beam(number, state));
-                    }
-                    case "lyric" -> {
-                        Lyric lyric = readLyric(reader);
-                        if (lyric != null) {
-                            lyrics.add(lyric);
-                        }
-                    }
-                    case "tie" -> {
-                        String tieType = reader.getAttributeValue(null, "type");
-                        if ("start".equals(tieType)) {
-                            tieStart = true;
-                        } else if ("stop".equals(tieType)) {
-                            tieStop = true;
-                        }
-                    }
-                    case "stem" -> {
-                        String stemText = readText(reader);
-                        if ("up".equalsIgnoreCase(stemText)) {
-                            stemUp = Boolean.TRUE;
-                        } else if ("down".equalsIgnoreCase(stemText)) {
-                            stemUp = Boolean.FALSE;
-                        }
-                    }
-                    case "staccato" -> articulations.add(Articulation.STACCATO);
-                    case "accent" -> articulations.add(Articulation.ACCENT);
-                    case "staccatissimo" -> articulations.add(Articulation.STACCATISSIMO);
-                    case "strong-accent" -> articulations.add(Articulation.MARCATO);
-                    case "tenuto" -> articulations.add(Articulation.TENUTO);
-                    case "fermata" -> articulations.add(Articulation.FERMATA);
-                    case "down-bow" -> articulations.add(Articulation.DOWN_BOW);
-                    case "up-bow" -> articulations.add(Articulation.UP_BOW);
-                    case "turn" -> articulations.add(Articulation.ROLL);
-                    case "slur" -> {
-                        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
-                        String slurType = reader.getAttributeValue(null, "type");
-                        Placement slurPlacement = Placement.fromXml(reader.getAttributeValue(null, "placement"));
-                        if ("start".equals(slurType)) {
-                            slurs.add(new Slur(number, Slur.Type.START, slurPlacement));
-                        } else if ("stop".equals(slurType)) {
-                            slurs.add(new Slur(number, Slur.Type.STOP, slurPlacement));
-                        }
-                    }
-                    case "tuplet" -> {
-                        Tuplet tuplet = readTuplet(reader);
-                        if (tuplet != null) {
-                            tuplets.add(tuplet);
-                        }
-                    }
-                    case "actual-notes" -> actualNotes = parseIntOr(readText(reader), 0);
-                    case "normal-notes" -> normalNotes = parseIntOr(readText(reader), 0);
-                    default -> { /* ignore */ }
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "note".equals(reader.getLocalName())) {
+                parse.element(reader);
+            } else if (event == XMLStreamConstants.END_ELEMENT && NOTE.equals(reader.getLocalName())) {
                 break;
             }
         }
+        return parse.build(divisions, graceNotes);
+    }
 
-        TimeModification timeModification = (actualNotes > 0 && normalNotes > 0)
-                ? new TimeModification(actualNotes, normalNotes)
-                : null;
+    private static final Map<String, Articulation> ARTICULATION_ELEMENTS = Map.of(
+            "staccato", Articulation.STACCATO,
+            "accent", Articulation.ACCENT,
+            "staccatissimo", Articulation.STACCATISSIMO,
+            "strong-accent", Articulation.MARCATO,
+            "tenuto", Articulation.TENUTO,
+            "fermata", Articulation.FERMATA,
+            "down-bow", Articulation.DOWN_BOW,
+            "up-bow", Articulation.UP_BOW,
+            "turn", Articulation.ROLL);
 
-        Duration dur = new Duration(Math.max(duration, 0), divisions);
-        if (rest) {
-            Rest.Builder rb = Rest.builder().duration(dur).dots(dots).tuplets(tuplets).staff(staff)
-                    .voice(voice).visible(printed);
+    /** What a {@code <note>} says, collected element by element, and the model note or rest made from it. */
+    private final class NoteParse {
+        private final boolean printed;
+        private boolean grace;
+        private boolean rest;
+        private boolean chord;
+        private Step step;
+        private int octave = 4;
+        private int alter;
+        private int duration;
+        private NoteType type;
+        private int dots;
+        private boolean tieStart;
+        private boolean tieStop;
+        private Accidental accidental;
+        private int staff = 1;
+        private int voice = 1;
+        private Boolean stemUp;
+        private int actualNotes;
+        private int normalNotes;
+        private final List<Beam> beams = new ArrayList<>();
+        private final List<Lyric> lyrics = new ArrayList<>();
+        private final List<Articulation> articulations = new ArrayList<>();
+        private final List<Slur> slurs = new ArrayList<>();
+        private final List<Tuplet> tuplets = new ArrayList<>();
+
+        NoteParse(boolean printed) {
+            this.printed = printed;
+        }
+
+        void element(XMLStreamReader reader) throws XMLStreamException {
+            String name = reader.getLocalName();
+            Articulation articulation = ARTICULATION_ELEMENTS.get(name);
+            if (articulation != null) {
+                articulations.add(articulation);
+                return;
+            }
+            switch (name) {
+                case "chord" -> chord = true;
+                case "grace" -> grace = true;
+                case "rest" -> rest = true;
+                case "step" -> step = Step.valueOf(readText(reader).trim().toUpperCase());
+                case "octave" -> octave = parseIntOr(readText(reader), 4);
+                case "alter" -> alter = parseIntOr(readText(reader), 0);
+                case "duration" -> duration = parseIntOr(readText(reader), 0);
+                case "type" -> type = NoteType.fromXml(readText(reader).trim());
+                case "dot" -> dots++;
+                case "staff" -> staff = parseIntOr(readText(reader), 1);
+                case "voice" -> voice = Math.max(1, parseIntOr(readText(reader), 1));
+                case "accidental" -> accidental = parseAccidental(readText(reader));
+                case "beam" -> beams.add(new Beam(parseIntOr(reader.getAttributeValue(null, NUMBER), 1),
+                        Beam.State.fromXml(readText(reader))));
+                case "lyric" -> addIfPresent(lyrics, readLyric(reader));
+                case "tie" -> tie(reader.getAttributeValue(null, "type"));
+                case "stem" -> stemUp = stemDirection(readText(reader));
+                case "slur" -> slur(reader);
+                case "tuplet" -> addIfPresent(tuplets, readTuplet(reader));
+                case "actual-notes" -> actualNotes = parseIntOr(readText(reader), 0);
+                case "normal-notes" -> normalNotes = parseIntOr(readText(reader), 0);
+                default -> { /* ignore */ }
+            }
+        }
+
+        private <T> void addIfPresent(List<T> list, T value) {
+            if (value != null) {
+                list.add(value);
+            }
+        }
+
+        private void tie(String tieType) {
+            tieStart |= "start".equals(tieType);
+            tieStop |= "stop".equals(tieType);
+        }
+
+        private Boolean stemDirection(String value) {
+            if ("up".equalsIgnoreCase(value)) {
+                return Boolean.TRUE;
+            }
+            return "down".equalsIgnoreCase(value) ? Boolean.FALSE : stemUp;
+        }
+
+        private void slur(XMLStreamReader reader) {
+            int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
+            Placement placement = Placement.fromXml(reader.getAttributeValue(null, "placement"));
+            String slurType = reader.getAttributeValue(null, "type");
+            if ("start".equals(slurType)) {
+                slurs.add(new Slur(number, Slur.Type.START, placement));
+            } else if ("stop".equals(slurType)) {
+                slurs.add(new Slur(number, Slur.Type.STOP, placement));
+            }
+        }
+
+        ParsedNote build(int divisions, List<Pitch> graceNotes) {
+            TimeModification timeModification = actualNotes > 0 && normalNotes > 0
+                    ? new TimeModification(actualNotes, normalNotes) : null;
+            Duration dur = new Duration(Math.max(duration, 0), divisions);
+            if (rest) {
+                Rest.Builder rb = Rest.builder().duration(dur).dots(dots).tuplets(tuplets).staff(staff)
+                        .voice(voice).visible(printed);
+                if (type != null) {
+                    rb.type(type);
+                }
+                if (timeModification != null) {
+                    rb.timeModification(timeModification);
+                }
+                return ParsedNote.rest(rb.build(), grace);
+            }
+            Note.Builder nb = Note.builder()
+                    .pitch(new Pitch(step != null ? step : Step.C, octave, alter))
+                    .duration(dur)
+                    .dots(dots)
+                    .tieStart(tieStart)
+                    .tieStop(tieStop)
+                    .staff(staff)
+                    .voice(voice)
+                    .beams(beams)
+                    .lyrics(lyrics)
+                    .articulations(articulations)
+                    .slurs(slurs)
+                    .tuplets(tuplets)
+                    .stemUp(stemUp);
+            if (!grace && !chord) {
+                nb.graceNotes(graceNotes);
+            }
+            if (accidental != null) {
+                nb.displayedAccidental(accidental);
+            }
             if (type != null) {
-                rb.type(type);
+                nb.type(type);
             }
             if (timeModification != null) {
-                rb.timeModification(timeModification);
+                nb.timeModification(timeModification);
             }
-            return ParsedNote.rest(rb.build(), grace);
+            return ParsedNote.note(nb.build(), chord, grace);
         }
-
-        Note.Builder nb = Note.builder()
-                .pitch(new Pitch(step != null ? step : Step.C, octave, alter))
-                .duration(dur)
-                .dots(dots)
-                .tieStart(tieStart)
-                .tieStop(tieStop)
-                .staff(staff)
-                .voice(voice)
-                .beams(beams)
-                .lyrics(lyrics)
-                .articulations(articulations)
-                .slurs(slurs)
-                .tuplets(tuplets)
-                .stemUp(stemUp);
-        if (!grace && !chord) {
-            nb.graceNotes(graceNotes);
-        }
-        if (accidental != null) {
-            nb.displayedAccidental(accidental);
-        }
-        if (type != null) {
-            nb.type(type);
-        }
-        if (timeModification != null) {
-            nb.timeModification(timeModification);
-        }
-        return ParsedNote.note(nb.build(), chord, grace);
     }
 
     /**
