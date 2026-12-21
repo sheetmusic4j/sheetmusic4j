@@ -1,5 +1,6 @@
 package com.sheetmusic4j.core.lilypond;
 
+import java.util.Map;
 import java.util.Set;
 import com.sheetmusic4j.core.lilypond.LilyPondParser.Markup;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.MARKUP;
@@ -54,110 +55,98 @@ final class LyMarkupReader {
 
     private void parseMarkup(MarkupBuilder b, int depth) {
         s.skipWhitespace();
-        if (s.atEnd() || depth > 64) {
+        if (s.atEnd() || depth > MAX_DEPTH) {
             return;
         }
         char c = s.peek();
-        if (c == '{') {
-            s.pos++;
-            while (true) {
+        switch (c) {
+            case '{' -> {
+                s.pos++;
+                s.eachInBlock(() -> parseMarkup(b, depth + 1));
+            }
+            case '"' -> b.add(s.readString());
+            case '#', '$' -> {
+                String scheme = s.skipSchemeAndReturn().trim();
+                if (scheme.startsWith("#\"") && scheme.endsWith("\"")) {
+                    b.add(scheme.substring(2, scheme.length() - 1));
+                }
+            }
+            case '\\' -> parseMarkupCommand(b, depth);
+            case '}' -> {
+                // The end of the enclosing block: nothing to read here.
+            }
+            default -> {
+                int start = s.pos;
+                while (!s.atEnd() && !Character.isWhitespace(s.peek()) && "{}\\\"#".indexOf(s.peek()) < 0) {
+                    s.pos++;
+                }
+                b.add(s.src.substring(start, s.pos));
+            }
+        }
+    }
+
+    private static final int MAX_DEPTH = 64;
+
+    /** Accidental names that stand for a single sign. */
+    private static final Map<String, Character> SIGNS = Map.of("flat", '\u266d', SHARP, '\u266f', "natural", '\u266e');
+
+    private void parseMarkupCommand(MarkupBuilder b, int depth) {
+        String command = s.readCommandName();
+        if (p.variables.get(command) instanceof Markup(String text, boolean bold, boolean italic)) {
+            b.add(text);
+            b.bold |= bold;
+            b.italic |= italic;
+            return;
+        }
+        Character sign = SIGNS.get(command);
+        if (sign != null) {
+            b.text.append(sign.charValue());
+            return;
+        }
+        switch (command) {
+            case "bold" -> b.bold = true;
+            case "italic" -> b.italic = true;
+            case "score", "score-lines" -> {
                 s.skipWhitespace();
-                if (s.atEnd()) {
-                    return;
+                if (s.peek() == '{') {
+                    s.skipBalancedBlock();
                 }
-                if (s.peek() == '}') {
-                    s.pos++;
-                    return;
-                }
-                int before = s.pos;
-                parseMarkup(b, depth + 1);
-                if (s.pos == before) {
-                    s.pos++;
-                }
-            }
-        }
-        if (c == '"') {
-            b.add(s.readString());
-            return;
-        }
-        if (c == '#' || c == '$') {
-            String scheme = s.skipSchemeAndReturn().trim();
-            if (scheme.startsWith("#\"") && scheme.endsWith("\"")) {
-                b.add(scheme.substring(2, scheme.length() - 1));
-            }
-            return;
-        }
-        if (c == '\\') {
-            String command = s.readCommandName();
-            Object value = p.variables.get(command);
-            if (value instanceof Markup m) {
-                b.add(m.text());
-                b.bold |= m.bold();
-                b.italic |= m.italic();
                 return;
             }
-            switch (command) {
-                case "bold" -> b.bold = true;
-                case "italic" -> b.italic = true;
-                case "flat" -> {
-                    b.text.append('♭');
-                    return;
-                }
-                case SHARP -> {
-                    b.text.append('♯');
-                    return;
-                }
-                case "natural" -> {
-                    b.text.append('♮');
-                    return;
-                }
-                case "score", "score-lines" -> {
-                    s.skipWhitespace();
-                    if (s.peek() == '{') {
-                        s.skipBalancedBlock();
-                    }
-                    return;
-                }
-                case MARKUP, MARKUPLIST -> {
-                    parseMarkup(b, depth + 1);
-                    return;
-                }
-                default -> {
-                    // Other values need no handling.
-                }
+            case MARKUP, MARKUPLIST -> {
+                parseMarkup(b, depth + 1);
+                return;
             }
-            // Scheme / string arguments first.
+            default -> {
+                // Other commands only differ in the arguments they take.
+            }
+        }
+        parseMarkupArguments(b, command, depth);
+    }
+
+    /** The arguments of a markup command: Scheme and string values first, then one or two markups. */
+    private void parseMarkupArguments(MarkupBuilder b, String command, int depth) {
+        s.skipWhitespace();
+        while (s.peek() == '#' || s.peek() == '$') {
+            s.skipScheme();
             s.skipWhitespace();
-            while (s.peek() == '#' || s.peek() == '$') {
-                s.skipScheme();
-                s.skipWhitespace();
+        }
+        if (command.equals("with-url") || command.equals("harp-pedal") || command.equals("with-link")
+                || command.equals("fromproperty")) {
+            if (s.peek() == '"') {
+                s.readString();
             }
-            if (command.equals("with-url") || command.equals("harp-pedal") || command.equals("with-link")
-                    || command.equals("fromproperty")) {
-                if (s.peek() == '"') {
-                    s.readString();
-                }
-                if (!command.equals("with-url")) {
-                    return;
-                }
-                s.skipWhitespace();
-            }
-            if (MARKUP_TERMINALS.contains(command)) {
+            if (!command.equals("with-url")) {
                 return;
             }
+            s.skipWhitespace();
+        }
+        if (MARKUP_TERMINALS.contains(command)) {
+            return;
+        }
+        parseMarkup(b, depth + 1);
+        if (command.equals("combine") || command.equals("overlay_") || command.equals("fraction")) {
             parseMarkup(b, depth + 1);
-            if (command.equals("combine") || command.equals("overlay_") || command.equals("fraction")) {
-                parseMarkup(b, depth + 1);
-            }
-            return;
         }
-        if (c == '}') {
-            return;
-        }
-        int start = s.pos;
-        while (!s.atEnd() && !Character.isWhitespace(s.peek()) && "{}\\\"#".indexOf(s.peek()) < 0) {
-            s.pos++;
-        }
-        b.add(s.src.substring(start, s.pos));
     }
 }

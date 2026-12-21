@@ -266,103 +266,108 @@ final class LyEvents {
             if (s.atEnd()) {
                 break;
             }
-            char c = s.peek();
-            if (c == '~') {
-                s.pos++;
-                out.add(new LyMusic.Tie());
-                continue;
+            if (!readPostEvent(out)) {
+                s.pos = save;
+                break;
             }
-            if (c == '(' || c == ')') {
-                s.pos++;
-                out.add(new LyMusic.Slur(c == '(', false));
-                continue;
-            }
-            if (c == '[' || c == ']') {
-                s.pos++;
-                out.add(new LyMusic.Beam(c == '['));
-                continue;
-            }
-            if (c == ':' ) {
-                skipTremolo();
-                continue;
-            }
-            if (c == '-' || c == '^' || c == '_') {
-                Placement placement = c == '^' ? Placement.ABOVE : c == '_' ? Placement.BELOW : Placement.DEFAULT;
-                s.pos++;
-                LyMusic.Post p = parseDirectionalPost(placement);
-                if (p != null) {
-                    out.add(p);
-                }
-                continue;
-            }
-            if (c == '\\') {
-                char next = s.peek(1);
-                if (next == '<' || next == '>' || next == '!') {
-                    s.pos += 2;
-                    out.add(new LyMusic.Hairpin(next == '<' ? DirectionType.WedgeType.CRESCENDO
-                            : next == '>' ? DirectionType.WedgeType.DIMINUENDO : DirectionType.WedgeType.STOP));
-                    continue;
-                }
-                if (next == '(' || next == ')') {
-                    s.pos += 2;
-                    out.add(new LyMusic.Slur(next == '(', true));
-                    continue;
-                }
-                String name = s.peekCommandName();
-                if (name.equals(TWEAK) || name.equals(OFFSET)) {
-                    s.readCommandName();
-                    p.commandReader.skipCommandArguments(name);
-                    continue;
-                }
-                if (p.variables.get(name) instanceof MusicFunction function && function.event()) {
-                    s.readCommandName();
-                    p.skipFunctionArguments(function);
-                    continue;
-                }
-                if (name.equals("rest")) {
-                    s.readCommandName();
-                    out.add(new LyMusic.PitchedRest());
-                    continue;
-                }
-                if (isPostEventCommand(name)) {
-                    s.readCommandName();
-                    LyMusic.Post p = postEventFor(name, Placement.DEFAULT);
-                    if (p != null) {
-                        out.add(p);
-                    }
-                    continue;
-                }
-            }
-            s.pos = save;
-            break;
         }
         return out;
+    }
+
+    /** Reads the post-event starting here onto {@code out}; false when none does. */
+    private boolean readPostEvent(List<LyMusic.Post> out) {
+        char c = s.peek();
+        switch (c) {
+            case '~' -> {
+                s.pos++;
+                out.add(new LyMusic.Tie());
+            }
+            case '(', ')' -> {
+                s.pos++;
+                out.add(new LyMusic.Slur(c == '(', false));
+            }
+            case '[', ']' -> {
+                s.pos++;
+                out.add(new LyMusic.Beam(c == '['));
+            }
+            case ':' -> skipTremolo();
+            case '-', '^', '_' -> {
+                s.pos++;
+                LyMusic.Post post = parseDirectionalPost(placementOf(c));
+                if (post != null) {
+                    out.add(post);
+                }
+            }
+            case '\\' -> {
+                return readCommandPostEvent(out);
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Placement placementOf(char direction) {
+        return switch (direction) {
+            case '^' -> Placement.ABOVE;
+            case '_' -> Placement.BELOW;
+            default -> Placement.DEFAULT;
+        };
+    }
+
+    /** A post-event written as a backslash command: hairpins, phrasing slurs, named articulations. */
+    private boolean readCommandPostEvent(List<LyMusic.Post> out) {
+        char next = s.peek(1);
+        if (next == '<' || next == '>' || next == '!') {
+            s.pos += 2;
+            out.add(new LyMusic.Hairpin(hairpinType(next)));
+            return true;
+        }
+        if (next == '(' || next == ')') {
+            s.pos += 2;
+            out.add(new LyMusic.Slur(next == '(', true));
+            return true;
+        }
+        String name = s.peekCommandName();
+        if (name.equals(TWEAK) || name.equals(OFFSET)) {
+            s.readCommandName();
+            p.commandReader.skipCommandArguments(name);
+        } else if (p.variables.get(name) instanceof MusicFunction function && function.event()) {
+            s.readCommandName();
+            p.skipFunctionArguments(function);
+        } else if (name.equals("rest")) {
+            s.readCommandName();
+            out.add(new LyMusic.PitchedRest());
+        } else if (isPostEventCommand(name)) {
+            s.readCommandName();
+            LyMusic.Post post = postEventFor(name, Placement.DEFAULT);
+            if (post != null) {
+                out.add(post);
+            }
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    private static DirectionType.WedgeType hairpinType(char mark) {
+        return switch (mark) {
+            case '<' -> DirectionType.WedgeType.CRESCENDO;
+            case '>' -> DirectionType.WedgeType.DIMINUENDO;
+            default -> DirectionType.WedgeType.STOP;
+        };
     }
 
     /** After {@code -}, {@code ^} or {@code _}: the post-event it introduces. */
     private LyMusic.Post parseDirectionalPost(Placement placement) {
         char c = s.peek();
+        Articulation articulation = ARTICULATION_MARKS.get(c);
+        if (articulation != null) {
+            s.pos++;
+            return new LyMusic.Artic(articulation);
+        }
         switch (c) {
-            case '.' -> {
-                s.pos++;
-                return new LyMusic.Artic(Articulation.STACCATO);
-            }
-            case '!' -> {
-                s.pos++;
-                return new LyMusic.Artic(Articulation.STACCATISSIMO);
-            }
-            case '>' -> {
-                s.pos++;
-                return new LyMusic.Artic(Articulation.ACCENT);
-            }
-            case '^' -> {
-                s.pos++;
-                return new LyMusic.Artic(Articulation.MARCATO);
-            }
-            case '-' -> {
-                s.pos++;
-                return new LyMusic.Artic(Articulation.TENUTO);
-            }
             case '_', '+' -> {
                 s.pos++;
                 return null;
@@ -371,7 +376,7 @@ final class LyEvents {
                 s.pos++;
                 return new LyMusic.Tie();
             }
-            case '(' , ')' -> {
+            case '(', ')' -> {
                 s.pos++;
                 return new LyMusic.Slur(c == '(', false);
             }
@@ -379,55 +384,73 @@ final class LyEvents {
                 return new LyMusic.Text(s.readString(), placement, false, false);
             }
             case '#', '$' -> {
-                int start = s.pos;
-                s.skipScheme();
-                String scheme = s.src.substring(start, s.pos);
-                if (scheme.startsWith("#\"") && scheme.endsWith("\"")) {
-                    return new LyMusic.Text(scheme.substring(2, scheme.length() - 1), placement, false, false);
+                return schemeText(placement);
+            }
+            case '\\' -> {
+                return parseDirectionalCommand(placement);
+            }
+            default -> {
+                if (Character.isDigit(c)) {
+                    // A finger number: read and dropped.
+                    while (!s.atEnd() && Character.isDigit(s.peek())) {
+                        s.pos++;
+                    }
                 }
                 return null;
             }
-            default -> {
-                // Other values need no handling.
-            }
         }
-        if (Character.isDigit(c)) {
-            while (!s.atEnd() && Character.isDigit(s.peek())) {
-                s.pos++;
-            }
-            return null;
-        }
-        if (c == '\\') {
-            char next = s.peek(1);
-            if (next == '<' || next == '>' || next == '!') {
-                s.pos += 2;
-                return new LyMusic.Hairpin(next == '<' ? DirectionType.WedgeType.CRESCENDO
-                        : next == '>' ? DirectionType.WedgeType.DIMINUENDO : DirectionType.WedgeType.STOP);
-            }
-            if (next == '(' || next == ')') {
-                s.pos += 2;
-                return new LyMusic.Slur(next == '(', true);
-            }
-            String name = s.readCommandName();
-            if (name.equals(MARKUP)) {
-                Markup m = p.markupReader.parseMarkupArgument();
-                return new LyMusic.Text(m.text(), placement, m.bold(), m.italic());
-            }
-            if (name.equals(TWEAK) || name.equals(OFFSET)) {
-                p.commandReader.skipCommandArguments(name);
-                s.skipWhitespace();
-                if (s.peek() == '-' || s.peek() == '^' || s.peek() == '_') {
-                    s.pos++;
-                }
-                return parseDirectionalPost(placement);
-            }
-            Object value = p.variables.get(name);
-            if (value instanceof Markup m) {
-                return new LyMusic.Text(m.text(), placement, m.bold(), m.italic());
-            }
-            return postEventFor(name, placement);
+    }
+
+    /** The marks written right after {@code -}, {@code ^} or {@code _} that are articulations. */
+    private static final Map<Character, Articulation> ARTICULATION_MARKS = Map.of(
+            '.', Articulation.STACCATO,
+            '!', Articulation.STACCATISSIMO,
+            '>', Articulation.ACCENT,
+            '^', Articulation.MARCATO,
+            '-', Articulation.TENUTO);
+
+    /** A Scheme string such as {@code #"text"} becomes text; any other Scheme value is dropped. */
+    private LyMusic.Post schemeText(Placement placement) {
+        int start = s.pos;
+        s.skipScheme();
+        String scheme = s.src.substring(start, s.pos);
+        if (scheme.startsWith("#\"") && scheme.endsWith("\"")) {
+            return new LyMusic.Text(scheme.substring(2, scheme.length() - 1), placement, false, false);
         }
         return null;
+    }
+
+    /** A backslash command after {@code -}, {@code ^} or {@code _}: hairpin, markup, tweak, or a named mark. */
+    private LyMusic.Post parseDirectionalCommand(Placement placement) {
+        char next = s.peek(1);
+        if (next == '<' || next == '>' || next == '!') {
+            s.pos += 2;
+            return new LyMusic.Hairpin(hairpinType(next));
+        }
+        if (next == '(' || next == ')') {
+            s.pos += 2;
+            return new LyMusic.Slur(next == '(', true);
+        }
+        String name = s.readCommandName();
+        if (name.equals(MARKUP)) {
+            return text(p.markupReader.parseMarkupArgument(), placement);
+        }
+        if (name.equals(TWEAK) || name.equals(OFFSET)) {
+            p.commandReader.skipCommandArguments(name);
+            s.skipWhitespace();
+            if (s.peek() == '-' || s.peek() == '^' || s.peek() == '_') {
+                s.pos++;
+            }
+            return parseDirectionalPost(placement);
+        }
+        if (p.variables.get(name) instanceof Markup markup) {
+            return text(markup, placement);
+        }
+        return postEventFor(name, placement);
+    }
+
+    private static LyMusic.Text text(Markup markup, Placement placement) {
+        return new LyMusic.Text(markup.text(), placement, markup.bold(), markup.italic());
     }
 
     private static boolean isPostEventCommand(String name) {

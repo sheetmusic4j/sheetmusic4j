@@ -67,111 +67,97 @@ final class LyLyrics {
 
     private void parseLyricsInto(List<LyMusic.Syllable> out) {
         s.pos++; // '{'
-        while (true) {
-            s.skipWhitespace();
-            if (s.atEnd()) {
-                return;
-            }
-            char c = s.peek();
-            if (c == '}') {
-                s.pos++;
-                return;
-            }
-            if (c == '{') {
-                parseLyricsInto(out);
-                continue;
-            }
-            if (c == '<' && s.peek(1) == '<') {
-                s.pos += 2;
-                continue;
-            }
-            if (c == '>' && s.peek(1) == '>') {
-                s.pos += 2;
-                continue;
-            }
-            if (c == '"') {
-                out.add(LyMusic.Syllable.of(s.readString()));
-                skipLyricDuration();
-                continue;
-            }
-            if (c == '#' || c == '$') {
-                s.skipScheme();
-                continue;
-            }
-            if (c == '\\') {
-                String command = s.readCommandName();
-                switch (command) {
-                    case MARKUP -> out.add(LyMusic.Syllable.of(p.markupReader.parseMarkupArgument().text()));
-                    case "skip" -> {
-                        s.skipWhitespace();
-                        Duration d = p.eventReader.parseDuration();
-                        out.add(LyMusic.Syllable.skipped());
-                        if (d == null) {
-                            s.readWordToken();
-                        }
-                    }
-                    case "set", OVERRIDE, UNSET, REVERT -> p.commandReader.skipPropertySetting(command);
-                    case "repeat" -> {
-                        s.skipWhitespace();
-                        String type = s.readIdentifier();
-                        s.skipWhitespace();
-                        int count = (int) Math.max(1, s.readInt(2));
-                        s.skipWhitespace();
-                        if (s.peek() == '{') {
-                            List<LyMusic.Syllable> body = new ArrayList<>();
-                            parseLyricsInto(body);
-                            int times = type.equals("unfold") ? count : 1;
-                            for (int i = 0; i < times; i++) {
-                                out.addAll(body);
-                            }
-                        }
-                    }
-                    case LYRICMODE, LYRICS -> {
-                        s.skipWhitespace();
-                        if (s.peek() == '{') {
-                            parseLyricsInto(out);
-                        }
-                    }
-                    case TWEAK, OFFSET, "once" -> p.commandReader.skipCommandArguments(command);
-                    default -> {
-                        Object value = p.variables.get(command);
-                        if (value instanceof LyMusic.Lyrics lyrics) {
-                            out.addAll(lyrics.syllables());
-                        } else if (value instanceof Markup m) {
-                            out.add(LyMusic.Syllable.of(m.text()));
-                        }
-                    }
+        s.eachInBlock(() -> parseLyricsItem(out));
+    }
+
+    private void parseLyricsItem(List<LyMusic.Syllable> out) {
+        char c = s.peek();
+        if (c == '{') {
+            parseLyricsInto(out);
+        } else if ((c == '<' || c == '>') && s.peek(1) == c) {
+            s.pos += 2;
+        } else if (c == '"') {
+            out.add(LyMusic.Syllable.of(s.readString()));
+            skipLyricDuration();
+        } else if (c == '#' || c == '$') {
+            s.skipScheme();
+        } else if (c == '\\') {
+            parseLyricsCommand(s.readCommandName(), out);
+        } else {
+            parseLyricsWord(out);
+        }
+    }
+
+    private void parseLyricsCommand(String command, List<LyMusic.Syllable> out) {
+        switch (command) {
+            case MARKUP -> out.add(LyMusic.Syllable.of(p.markupReader.parseMarkupArgument().text()));
+            case "skip" -> {
+                s.skipWhitespace();
+                Duration d = p.eventReader.parseDuration();
+                out.add(LyMusic.Syllable.skipped());
+                if (d == null) {
+                    s.readWordToken();
                 }
-                continue;
             }
-            int start = s.pos;
-            while (!s.atEnd() && !Character.isWhitespace(s.peek()) && s.peek() != '{' && s.peek() != '}'
-                    && !(s.peek() == '"' && s.pos > start)) {
-                s.pos++;
+            case "set", OVERRIDE, UNSET, REVERT -> p.commandReader.skipPropertySetting(command);
+            case "repeat" -> parseLyricsRepeat(out);
+            case LYRICMODE, LYRICS -> {
+                s.skipWhitespace();
+                if (s.peek() == '{') {
+                    parseLyricsInto(out);
+                }
             }
-            String word = s.src.substring(start, s.pos);
-            switch (word) {
-                case "--" -> {
-                    if (!out.isEmpty()) {
-                        out.set(out.size() - 1, out.get(out.size() - 1).withHyphen());
-                    }
-                }
-                case "__" -> {
-                    // Extender: the previous syllable lasts over a melisma.
-                }
-                case "_" -> out.add(LyMusic.Syllable.skipped());
-                case "|" -> {
-                }
-                default -> {
-                    String text = word.replaceAll("(?<=\\D)\\d+\\.*(\\*\\d+(/\\d+)?)?$", "");
-                    if (text.isEmpty() || text.matches("\\d+\\.*")) {
-                        continue;
-                    }
-                    text = text.replace('_', ' ');
-                    if (text.contains("~")) {
-                        text = text.replace("~", "‿");
-                    }
+            case TWEAK, OFFSET, "once" -> p.commandReader.skipCommandArguments(command);
+            default -> {
+                Object value = p.variables.get(command);
+                if (value instanceof LyMusic.Lyrics(List<LyMusic.Syllable> syllables)) {
+                    out.addAll(syllables);
+                } else if (value instanceof Markup(String text, boolean bold, boolean italic)) {
                     out.add(LyMusic.Syllable.of(text));
+                }
+            }
+        }
+    }
+
+    /** {@code \repeat unfold n { ... }} repeats its syllables; any other repeat type plays them once. */
+    private void parseLyricsRepeat(List<LyMusic.Syllable> out) {
+        s.skipWhitespace();
+        String type = s.readIdentifier();
+        s.skipWhitespace();
+        int count = (int) Math.max(1, s.readInt(2));
+        s.skipWhitespace();
+        if (s.peek() == '{') {
+            List<LyMusic.Syllable> body = new ArrayList<>();
+            parseLyricsInto(body);
+            int times = type.equals("unfold") ? count : 1;
+            for (int i = 0; i < times; i++) {
+                out.addAll(body);
+            }
+        }
+    }
+
+    /** A plain word: a syllable, or {@code --} (hyphen), {@code __} (extender), {@code _} (skip), {@code |}. */
+    private void parseLyricsWord(List<LyMusic.Syllable> out) {
+        int start = s.pos;
+        while (!s.atEnd() && !Character.isWhitespace(s.peek()) && s.peek() != '{' && s.peek() != '}'
+                && !(s.peek() == '"' && s.pos > start)) {
+            s.pos++;
+        }
+        String word = s.src.substring(start, s.pos);
+        switch (word) {
+            case "--" -> {
+                if (!out.isEmpty()) {
+                    out.set(out.size() - 1, out.get(out.size() - 1).withHyphen());
+                }
+            }
+            case "_" -> out.add(LyMusic.Syllable.skipped());
+            case "__", "|" -> {
+                // An extender (the previous syllable lasts over a melisma) or a bar check: no syllable.
+            }
+            default -> {
+                String text = word.replaceAll("(?<=\\D)\\d+\\.*(\\*\\d+(/\\d+)?)?$", "");
+                if (!text.isEmpty() && !text.matches("\\d+\\.*")) {
+                    out.add(LyMusic.Syllable.of(text.replace('_', ' ').replace("~", "\u203f")));
                 }
             }
         }
