@@ -2,6 +2,7 @@ package com.sheetmusic4j.engraving.page;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import com.sheetmusic4j.core.model.Creator;
 import com.sheetmusic4j.core.model.Measure;
@@ -33,111 +34,111 @@ public final class TextBlockLayout {
      */
     private static final double PART_LABEL_TRAILING_PAD_GAPS = 1.2;
 
+    private static final Set<String> RIGHT_ROLES = Set.of("composer", "arranger", "transcriber");
+
     private TextBlockLayout() {
     }
 
+    /** The vertical position of the next row of the title block and the space used so far. */
+    private static final class Cursor {
+        private double y;
+        private double consumed;
+
+        Cursor(double y) {
+            this.y = y;
+        }
+
+        void advance(double amount) {
+            y += amount;
+            consumed += amount;
+        }
+    }
+
     /**
-     * Emit the score-level title / subtitle text placements at the top of the
-     * page and return the total vertical space they consume (0 when the
-     * score carries no metadata).
-     *
-     * <p>Titles are centered horizontally on the system. The block sits above
-     * the first system's staves and pushes them down by the returned height.
+     * Places the title, subtitle and creators at the top of the page, centred on the system, and returns the
+     * vertical space they take, which pushes the first staves down (0 without metadata).
      */
     public static double layoutTitleBlock(Score score, LayoutOptions options, List<TextPlacement> texts) {
         if (!options.showTitleTexts()) {
             return 0.0;
         }
         double gap = options.staffLineGap();
-        double centerX = options.systemWidth() / 2.0;
-        double y = options.topMargin();
-        double consumed = 0.0;
-
+        Cursor cursor = new Cursor(options.topMargin());
         String workTitle = score.workTitle().orElse(null);
-        if (workTitle != null && !workTitle.isBlank() && options.isVisible(MarkingCategory.TITLE)) {
-            double fontSize = gap * 2.4;
-            texts.add(new TextPlacement(workTitle, centerX, y + fontSize,
-                    fontSize, TextPlacement.Align.CENTER, MarkingCategory.TITLE));
-            double advance = fontSize * 1.2;
-            y += advance;
-            consumed += advance;
+        if (isShown(workTitle) && options.isVisible(MarkingCategory.TITLE)) {
+            addCentered(texts, workTitle, options, cursor, gap * 2.4, 1.2, MarkingCategory.TITLE);
         }
         String movement = score.movementTitle().orElse(null);
-        if (movement != null && !movement.isBlank() && !movement.equals(workTitle)
-                && options.isVisible(MarkingCategory.SUBTITLE)) {
-            double fontSize = gap * 1.6;
-            texts.add(new TextPlacement(movement, centerX, y + fontSize,
-                    fontSize, TextPlacement.Align.CENTER, MarkingCategory.SUBTITLE));
-            double advance = fontSize * 1.4;
-            y += advance;
-            consumed += advance;
+        if (isShown(movement) && !movement.equals(workTitle) && options.isVisible(MarkingCategory.SUBTITLE)) {
+            addCentered(texts, movement, options, cursor, gap * 1.6, 1.4, MarkingCategory.SUBTITLE);
         }
+        if (options.isVisible(MarkingCategory.CREATOR)) {
+            addCreators(score.creators(), options, texts, cursor);
+        }
+        return cursor.consumed > 0 ? cursor.consumed + breathingSpace(score, gap) : cursor.consumed;
+    }
 
-        // Creator rows: composer/arranger/transcriber to the right, lyricist/
-        // poet/translator to the left; any other role stacks left below.
-        List<Creator> creators = score.creators();
-        if (!creators.isEmpty() && options.isVisible(MarkingCategory.CREATOR)) {
-            List<Creator> rightColumn = new ArrayList<>();
-            List<Creator> leftColumn = new ArrayList<>();
-            for (Creator creator : creators) {
-                switch (creator.role()) {
-                    case "composer", "arranger", "transcriber" -> rightColumn.add(creator);
-                    case "lyricist", "poet", "translator" -> leftColumn.add(creator);
-                    default -> leftColumn.add(creator);
-                }
-            }
-            double fontSize = gap * 1.1;
-            double leftX = options.leftMargin();
-            double rightX = options.systemWidth() - options.rightMargin();
-            int rowCount = Math.max(rightColumn.size(), leftColumn.size());
-            for (int i = 0; i < rowCount; i++) {
-                double baselineY = y + fontSize;
-                if (i < rightColumn.size()) {
-                    texts.add(new TextPlacement(rightColumn.get(i).name(), rightX, baselineY,
-                            fontSize, TextPlacement.Align.RIGHT, MarkingCategory.CREATOR));
-                }
-                if (i < leftColumn.size()) {
-                    texts.add(new TextPlacement(leftColumn.get(i).name(), leftX, baselineY,
-                            fontSize, TextPlacement.Align.LEFT, MarkingCategory.CREATOR));
-                }
-                double advance = fontSize * 1.4;
-                y += advance;
-                consumed += advance;
-            }
-        }
+    private static boolean isShown(String text) {
+        return text != null && !text.isBlank();
+    }
 
-        if (consumed > 0) {
-            // A little breathing space between the title block and the first
-            // staff; more when the score carries marks drawn above the staff
-            // (bowings, ornaments) or chord symbols, so they don't collide
-            // with the title text. Chord symbols sit further from the staff
-            // than the reserve added for them at row layout time accounts
-            // for (see AnnotationLayout.HARMONY_OFFSET_GAPS vs.
-            // Engraver.HARMONY_ABOVE_RESERVE_GAPS), so the first row needs
-            // its own, larger, clearance. Even the baseline (no special
-            // markings) case needs more than a single gap: an ordinary high
-            // note's stem - more so with multiple flags (sixteenth/thirty-
-            // second/...) - can reach close enough to the staff top to
-            // collide with the title text otherwise.
-            double breathing = gap * 2.2;
-            if (ScoreAnalysis.hasAboveStaffArticulation(score)) {
-                breathing = Math.max(breathing, gap * 2.5);
+    private static void addCentered(List<TextPlacement> texts, String text, LayoutOptions options, Cursor cursor,
+                                    double fontSize, double advance, MarkingCategory category) {
+        texts.add(new TextPlacement(text, options.systemWidth() / 2.0, cursor.y + fontSize, fontSize,
+                TextPlacement.Align.CENTER, category));
+        cursor.advance(fontSize * advance);
+    }
+
+    /** Composer, arranger and transcriber to the right; lyricist, poet, translator and others to the left. */
+    private static void addCreators(List<Creator> creators, LayoutOptions options, List<TextPlacement> texts,
+                                    Cursor cursor) {
+        List<Creator> rightColumn = new ArrayList<>();
+        List<Creator> leftColumn = new ArrayList<>();
+        for (Creator creator : creators) {
+            if (RIGHT_ROLES.contains(creator.role())) {
+                rightColumn.add(creator);
+            } else {
+                leftColumn.add(creator);
             }
-            if (ScoreAnalysis.hasHarmony(score)) {
-                breathing = Math.max(breathing, gap * 2.7);
-            }
-            if (ScoreAnalysis.hasGraceNotes(score)) {
-                breathing = Math.max(breathing, gap * 3.2);
-            }
-            if (ScoreAnalysis.hasTuplets(score)) {
-                breathing = Math.max(breathing, gap * 3.0);
-            }
-            if (ScoreAnalysis.hasEndings(score)) {
-                breathing = Math.max(breathing, gap * 4.0);
-            }
-            consumed += breathing;
         }
-        return consumed;
+        double fontSize = options.staffLineGap() * 1.1;
+        double rightX = options.systemWidth() - options.rightMargin();
+        for (int i = 0; i < Math.max(rightColumn.size(), leftColumn.size()); i++) {
+            double baselineY = cursor.y + fontSize;
+            if (i < rightColumn.size()) {
+                texts.add(new TextPlacement(rightColumn.get(i).name(), rightX, baselineY, fontSize,
+                        TextPlacement.Align.RIGHT, MarkingCategory.CREATOR));
+            }
+            if (i < leftColumn.size()) {
+                texts.add(new TextPlacement(leftColumn.get(i).name(), options.leftMargin(), baselineY, fontSize,
+                        TextPlacement.Align.LEFT, MarkingCategory.CREATOR));
+            }
+            cursor.advance(fontSize * 1.4);
+        }
+    }
+
+    /**
+     * The space between the title block and the first staff. Even a plain score needs more than one gap, since a
+     * high note's stem can reach the title; marks above the staff, chord symbols and tuplet numbers need more.
+     */
+    private static double breathingSpace(Score score, double gap) {
+        double breathing = 2.2;
+        if (ScoreAnalysis.hasAboveStaffArticulation(score)) {
+            breathing = Math.max(breathing, 2.5);
+        }
+        if (ScoreAnalysis.hasHarmony(score)) {
+            breathing = Math.max(breathing, 2.7);
+        }
+        if (ScoreAnalysis.hasGraceNotes(score)) {
+            breathing = Math.max(breathing, 3.2);
+        }
+        if (ScoreAnalysis.hasTuplets(score)) {
+            breathing = Math.max(breathing, 3.0);
+        }
+        if (ScoreAnalysis.hasEndings(score)) {
+            breathing = Math.max(breathing, 4.0);
+        }
+        return gap * breathing;
     }
 
     /**

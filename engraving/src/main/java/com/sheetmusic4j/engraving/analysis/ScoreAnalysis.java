@@ -1,6 +1,7 @@
 package com.sheetmusic4j.engraving.analysis;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.sheetmusic4j.core.model.Articulation;
 import com.sheetmusic4j.core.model.Chord;
@@ -85,33 +86,11 @@ public final class ScoreAnalysis {
         return false;
     }
 
-    /**
-     * Whether any note/rest in the score carries a tuplet marking - its
-     * number is drawn above the tuplet run's highest stem (see
-     * {@code SpanTracker.TUPLET_ABOVE_GAP}), which needs its own clearance
-     * below the title block just like the other above-staff marks.
-     */
+    /** Whether any note or rest carries a tuplet marking (its number needs clearance above the staff). */
     public static boolean hasTuplets(Score score) {
-        for (Part part : score.parts()) {
-            for (Measure measure : part.measures()) {
-                for (MusicElement element : measure.elements()) {
-                    if (element instanceof Note note && !note.tuplets().isEmpty()) {
-                        return true;
-                    }
-                    if (element instanceof Rest rest && !rest.tuplets().isEmpty()) {
-                        return true;
-                    }
-                    if (element instanceof Chord chord) {
-                        for (Note note : chord.notes()) {
-                            if (!note.tuplets().isEmpty()) {
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return false;
+        return elementsOf(score).anyMatch(e -> e instanceof Rest rest
+                ? !rest.tuplets().isEmpty()
+                : notesOf(e).anyMatch(note -> !note.tuplets().isEmpty()));
     }
 
     /**
@@ -123,44 +102,28 @@ public final class ScoreAnalysis {
                 .anyMatch(part -> part.measures().stream().anyMatch(measure -> measure.ending().isPresent()));
     }
 
-    /**
-     * Whether any measure in the score carries a chord-symbol annotation.
-     */
+    /** Whether any measure carries a chord symbol. */
     public static boolean hasHarmony(Score score) {
-        for (Part part : score.parts()) {
-            for (Measure measure : part.measures()) {
-                for (MusicElement element : measure.elements()) {
-                    if (element instanceof Harmony) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return elementsOf(score).anyMatch(Harmony.class::isInstance);
     }
 
-    /**
-     * Whether any note in the score carries an articulation that is always
-     * drawn above the staff (see {@link #isAlwaysAbove}), regardless of stem
-     * direction — such marks need extra clearance below the title block.
-     */
+    /** Whether any note has an articulation drawn above the staff whatever the stem ({@link #isAlwaysAbove}). */
     public static boolean hasAboveStaffArticulation(Score score) {
-        for (Part part : score.parts()) {
-            for (Measure measure : part.measures()) {
-                for (MusicElement element : measure.elements()) {
-                    List<Note> notes = element instanceof Chord chord ? chord.notes()
-                            : element instanceof Note note ? List.of(note) : List.of();
-                    for (Note note : notes) {
-                        for (Articulation articulation : note.articulations()) {
-                            if (isAlwaysAbove(articulation)) {
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return false;
+        return elementsOf(score).flatMap(ScoreAnalysis::notesOf)
+                .anyMatch(note -> note.articulations().stream().anyMatch(ScoreAnalysis::isAlwaysAbove));
+    }
+
+    private static Stream<MusicElement> elementsOf(Score score) {
+        return score.parts().stream().flatMap(part -> part.measures().stream())
+                .flatMap(measure -> measure.elements().stream());
+    }
+
+    private static Stream<Note> notesOf(MusicElement element) {
+        return switch (element) {
+            case Chord chord -> chord.notes().stream();
+            case Note note -> Stream.of(note);
+            default -> Stream.empty();
+        };
     }
 
     /**
