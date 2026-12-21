@@ -1,5 +1,11 @@
 package com.sheetmusic4j.core.musicxml;
 
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.DIRECTION;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.NUMBER;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.PLACEMENT;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.START;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.STOP;
+
 import java.util.ArrayList;
 import com.sheetmusic4j.core.model.Barline;
 import java.io.BufferedOutputStream;
@@ -52,17 +58,12 @@ import com.sheetmusic4j.core.model.Tuplet;
  * read/write/read round-trip is structurally stable.
  */
 public final class MusicXmlWriter implements ScoreWriter {
-    private static final String START = "start";
-    private static final String STOP = "stop";
 
     private static final String BARLINE = "barline";
-    private static final String DIRECTION = "direction";
     private static final String DURATION = "duration";
     private static final String ENDING = "ending";
-    private static final String NUMBER = "number";
     private static final String PART_GROUP = "part-group";
     private static final String PITCH = "pitch";
-    private static final String PLACEMENT = "placement";
     private static final String REPEAT = "repeat";
     private static final String STAFF = "staff";
     private static final String TUPLET = "tuplet";

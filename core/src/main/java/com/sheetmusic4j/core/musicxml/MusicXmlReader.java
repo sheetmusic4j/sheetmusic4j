@@ -1,5 +1,11 @@
 package com.sheetmusic4j.core.musicxml;
 
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.DIRECTION;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.NUMBER;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.PLACEMENT;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.START;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.STOP;
+
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -72,7 +78,6 @@ import com.sheetmusic4j.core.model.Tuplet;
  * dots, ties). Unknown elements are ignored leniently.
  */
 public final class MusicXmlReader implements ScoreReader {
-    private static final String PLACEMENT = "placement";
     private static final String PRINT_OBJECT = "print-object";
 
     /**
@@ -80,13 +85,9 @@ public final class MusicXmlReader implements ScoreReader {
      * fall back to {@code <credit>} elements (only used if the corresponding
      * role is not already in {@code <identification>}).
      */
-    private static final String START = "start";
-    private static final String STOP = "stop";
     private static final String MEASURE = "measure";
-    private static final String NUMBER = "number";
     private static final String NOTE = "note";
     private static final String FORWARD = "forward";
-    private static final String DIRECTION = "direction";
 
     private static final Set<String> KNOWN_CREATOR_ROLES = Set.of(
             "composer", "lyricist", "arranger", "poet", "translator", "transcriber");
