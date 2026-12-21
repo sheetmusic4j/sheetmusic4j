@@ -267,51 +267,48 @@ final class LyScanner {
         }
         char c = peek();
         if (c == '(') {
-            int depth = 0;
-            while (!atEnd()) {
-                char d = peek();
-                if (d == '"') {
-                    readString();
-                    continue;
-                }
-                if (d == ';') {
-                    skipToLineEnd();
-                    continue;
-                }
-                if (d == '#' && peek(1) == '\\') {
-                    pos += 3;
-                    continue;
-                }
+            skipSchemeList();
+        } else if (c == '"') {
+            readString();
+        } else if (c == '#') {
+            skipSchemeHash();
+        } else {
+            while (!atEnd() && !Character.isWhitespace(peek()) && "{}()\"\\".indexOf(peek()) < 0) {
+                pos++;
+            }
+        }
+    }
+
+    /** A parenthesised list, up to its closing parenthesis; strings, comments and characters are stepped over. */
+    private void skipSchemeList() {
+        int depth = 0;
+        while (!atEnd()) {
+            char d = peek();
+            if (d == '"') {
+                readString();
+            } else if (d == ';') {
+                skipToLineEnd();
+            } else if (d == '#' && peek(1) == '\\') {
+                pos += 3;
+            } else {
+                pos++;
                 if (d == '(') {
                     depth++;
-                } else if (d == ')') {
-                    depth--;
-                    if (depth == 0) {
-                        pos++;
-                        return;
-                    }
+                } else if (d == ')' && --depth == 0) {
+                    return;
                 }
-                pos++;
             }
+        }
+    }
+
+    /** {@code ##t}, {@code ##f} or {@code #\a}. */
+    private void skipSchemeHash() {
+        pos++;
+        if (peek() == '\\') {
+            pos += 2;
             return;
         }
-        if (c == '"') {
-            readString();
-            return;
-        }
-        if (c == '#') {
-            // ##t, ##f, #\a
-            pos++;
-            if (peek() == '\\') {
-                pos += 2;
-                return;
-            }
-            while (!atEnd() && Character.isLetterOrDigit(peek())) {
-                pos++;
-            }
-            return;
-        }
-        while (!atEnd() && !Character.isWhitespace(peek()) && "{}()\"\\".indexOf(peek()) < 0) {
+        while (!atEnd() && Character.isLetterOrDigit(peek())) {
             pos++;
         }
     }
