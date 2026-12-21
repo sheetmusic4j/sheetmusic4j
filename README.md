@@ -34,6 +34,25 @@ renders, so you can point at something in a screenshot and know exactly which cl
   `.xml`, `.mxl`, `.mid`, `.midi`, `.abc`)
 * Testfiles from https://www.musicxml.com/music-in-musicxml/example-set/
 
+#### Format fidelity
+
+The formats do not all carry the same information, so saving a score and loading it again is **not lossless**
+everywhere. MusicXML is the reference format: use it when you need to keep everything. The other formats are
+best-effort:
+
+| Format     | Round-trip fidelity | Typically lost or changed                                                                                 |
+|------------|---------------------|-----------------------------------------------------------------------------------------------------------|
+| MusicXML   | Highest             | Part names in some cases, a few tuplets and barline styles                                                |
+| LilyPond   | Good for notes      | Beams, part names, directions, tuplets, lyrics, chord symbols, ties and endings in some scores            |
+| ABC        | Moderate            | Part names, beams, directions, creators, clefs, tuplets, lyrics, slurs and ties in some scores            |
+| MIDI       | Lowest              | MIDI has no notation data: beams, barline styles, system breaks, creators, lyrics, directions and ties are lost; note and rest spelling and time-signature symbols may change |
+
+Guitar Pro (`.gp`) and MuseScore (`.mscz`) files are import only.
+
+The exact losses per sample file and target format are recorded in
+[`core/src/test/resources/roundtrip/losses.csv`](core/src/test/resources/roundtrip/losses.csv). `RoundTripTest`
+fails when a new loss appears, so this list only shrinks over time.
+
 ### Engraving
 
 * Pure layout math (no JavaFX) that positions staves, measures, clefs, and notes from a `Score`, so it can be
