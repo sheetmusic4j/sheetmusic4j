@@ -47,3 +47,9 @@ jobs:
 
       - name: Build & test
         run: mvn -B -ntp verify ${{ matrix.maven-args }}
+
+      # The release builds the Javadoc jars (-Prelease) and fails on a broken {@link}, so check it on every
+      # push instead of finding out while releasing. The same goal as the release, without the tests.
+      - name: Check Javadoc
+        if: matrix.java == 26
+        run: mvn -B -ntp -DskipTests package javadoc:jar

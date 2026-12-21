@@ -1,7 +1,7 @@
 package com.sheetmusic4j.render;
 
 /**
- * Timing of the bouncing balls and lit notes in {@link FlyOverSheetView}, as
+ * Timing of the bouncing balls and lit notes in {@code FlyOverSheetView}, as
  * pure functions of musical time so playback can be scrubbed backwards and
  * forwards and the curves can be tested without a display.
  *
