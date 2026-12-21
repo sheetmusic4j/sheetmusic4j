@@ -81,6 +81,7 @@ public final class MusicXmlReader implements ScoreReader {
      * role is not already in {@code <identification>}).
      */
     private static final String START = "start";
+    private static final String STOP = "stop";
     private static final String MEASURE = "measure";
     private static final String NUMBER = "number";
     private static final String NOTE = "note";
@@ -286,7 +287,7 @@ public final class MusicXmlReader implements ScoreReader {
             openGroups.put(number, new PendingGroup(
                     number, currentIndex, parsed.symbol, parsed.barline,
                     parsed.name, parsed.abbreviation));
-        } else if ("stop".equalsIgnoreCase(type)) {
+        } else if (STOP.equalsIgnoreCase(type)) {
             PendingGroup pending = openGroups.remove(number);
             if (pending == null) {
                 // Malformed input — drop silently.
@@ -753,7 +754,7 @@ public final class MusicXmlReader implements ScoreReader {
         if (START.equals(type)) {
             return new Tuplet(number, Tuplet.Type.START, bracket, actual, normal, placement);
         }
-        return "stop".equals(type) ? new Tuplet(number, Tuplet.Type.STOP, bracket) : null;
+        return STOP.equals(type) ? new Tuplet(number, Tuplet.Type.STOP, bracket) : null;
     }
 
     /**
@@ -1083,7 +1084,7 @@ public final class MusicXmlReader implements ScoreReader {
         DirectionType.WedgeType wedgeType = switch (type == null ? "" : type) {
             case "crescendo" -> DirectionType.WedgeType.CRESCENDO;
             case "diminuendo" -> DirectionType.WedgeType.DIMINUENDO;
-            case "stop" -> DirectionType.WedgeType.STOP;
+            case STOP -> DirectionType.WedgeType.STOP;
             default -> null;
         };
         return wedgeType == null ? null : new DirectionType.Wedge(wedgeType, number);
@@ -1342,7 +1343,7 @@ public final class MusicXmlReader implements ScoreReader {
 
         private void tie(String tieType) {
             tieStart |= START.equals(tieType);
-            tieStop |= "stop".equals(tieType);
+            tieStop |= STOP.equals(tieType);
         }
 
         private Boolean stemDirection(String value) {
@@ -1358,7 +1359,7 @@ public final class MusicXmlReader implements ScoreReader {
             String slurType = reader.getAttributeValue(null, "type");
             if (START.equals(slurType)) {
                 slurs.add(new Slur(number, Slur.Type.START, placement));
-            } else if ("stop".equals(slurType)) {
+            } else if (STOP.equals(slurType)) {
                 slurs.add(new Slur(number, Slur.Type.STOP, placement));
             }
         }

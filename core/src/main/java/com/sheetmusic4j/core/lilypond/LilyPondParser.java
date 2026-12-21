@@ -677,27 +677,33 @@ final class LilyPondParser {
             return new LyMusic.Empty();
         }
         if ((c == '-' || c == '+') && (Character.isDigit(s.peek(1)) || s.peek(1) == '.')) {
-            // A number argument of a function we don't know: not music.
-            s.pos++;
-            while (!s.atEnd() && (Character.isDigit(s.peek()) || s.peek() == '.')) {
-                s.pos++;
-            }
+            skipNumberArgument();
             return new LyMusic.Empty();
         }
         if (Character.isDigit(c)) {
-            if (mode == Mode.CHORDS) {
-                Duration d = eventReader.parseDuration();
-                return d == null ? skipChar() : new LyMusic.ChordSymbol(null, d.length());
-            }
-            return eventReader.parseEvent(LyMusic.Event.Kind.REPEAT_NOTE, List.of());
+            return digitMusic(mode);
         }
         if (Character.isLetter(c)) {
-            if (mode == Mode.CHORDS) {
-                return eventReader.parseChordModeEvent();
-            }
-            return eventReader.parseNoteOrRest(mode);
+            return mode == Mode.CHORDS ? eventReader.parseChordModeEvent() : eventReader.parseNoteOrRest(mode);
         }
         return skipChar();
+    }
+
+    /** A number argument of a function we don't know: not music. */
+    private void skipNumberArgument() {
+        s.pos++;
+        while (!s.atEnd() && (Character.isDigit(s.peek()) || s.peek() == '.')) {
+            s.pos++;
+        }
+    }
+
+    /** A chord-mode duration alone, or a repeated note in note mode. */
+    private LyMusic digitMusic(Mode mode) {
+        if (mode != Mode.CHORDS) {
+            return eventReader.parseEvent(LyMusic.Event.Kind.REPEAT_NOTE, List.of());
+        }
+        Duration d = eventReader.parseDuration();
+        return d == null ? skipChar() : new LyMusic.ChordSymbol(null, d.length());
     }
 
     LyMusic skipChar() {
