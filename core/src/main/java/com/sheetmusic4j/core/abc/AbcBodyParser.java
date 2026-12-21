@@ -990,37 +990,38 @@ final class AbcBodyParser {
      */
     private static boolean tupletRunBeamsCleanly(String line, int from, int count) {
         int i = from;
-        int n = line.length();
         int found = 0;
-        while (i < n && found < count) {
+        while (i < line.length() && found < count) {
             char c = line.charAt(i);
-            if (c == ' ' || c == '\t' || c == '|' || c == ':' || c == '[' || c == ']'
-                    || c == 'z' || c == 'x' || c == 'Z' || c == 'X') {
+            if (" \t|:[]zxZX".indexOf(c) >= 0) {
                 return false;
             }
             if (isNoteStartChar(c)) {
-                int consumed = skipNoteToken(line, i);
-                if (consumed == i) {
+                int end = skipNoteToken(line, i);
+                if (end == i) {
                     return false;
                 }
-                i = consumed;
+                i = end;
                 found++;
-                continue;
-            }
-            if (c == '{') {
-                int close = line.indexOf('}', i);
-                i = close < 0 ? n : close + 1;
-            } else if (c == '"') {
-                int close = line.indexOf('"', i + 1);
-                i = close < 0 ? n : close + 1;
-            } else if (c == '!' || c == '+') {
-                int close = line.indexOf(c, i + 1);
-                i = close < 0 ? n : close + 1;
             } else {
-                i++;
+                i = skipAnnotation(line, i, c);
             }
         }
         return found >= count;
+    }
+
+    /** Past a grace group, chord symbol or decoration that starts at {@code i} (one character otherwise). */
+    private static int skipAnnotation(String line, int i, char c) {
+        int close = switch (c) {
+            case '{' -> line.indexOf('}', i);
+            case '"' -> line.indexOf('"', i + 1);
+            case '!', '+' -> line.indexOf(c, i + 1);
+            default -> i;
+        };
+        if (close == i) {
+            return i + 1;
+        }
+        return close < 0 ? line.length() : close + 1;
     }
 
     /** Side-effect-free scan over one note token's accidental/letter/octave/length span. */
