@@ -61,10 +61,10 @@ public final class DiagnosticComparator {
         if (sourceBox.width <= 0 || sourceBox.height <= 0) {
             return clip(new Rectangle(0, 0, targetImage.getWidth(), targetImage.getHeight()), targetImage);
         }
-        double sx = (sourceRect.x - sourceBox.x) / sourceBox.width;
-        double sy = (sourceRect.y - sourceBox.y) / sourceBox.height;
-        double sw = sourceRect.width / sourceBox.width;
-        double sh = sourceRect.height / sourceBox.height;
+        double sx = (sourceRect.x - sourceBox.x) / (double) sourceBox.width;
+        double sy = (sourceRect.y - sourceBox.y) / (double) sourceBox.height;
+        double sw = sourceRect.width / (double) sourceBox.width;
+        double sh = sourceRect.height / (double) sourceBox.height;
         int x = targetBox.x + (int) Math.round(sx * targetBox.width);
         int y = targetBox.y + (int) Math.round(sy * targetBox.height);
         int w = (int) Math.round(sw * targetBox.width);
