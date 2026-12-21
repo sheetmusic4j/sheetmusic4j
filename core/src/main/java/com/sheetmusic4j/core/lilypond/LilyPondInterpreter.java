@@ -1136,49 +1136,51 @@ final class LilyPondInterpreter {
 
     private void applyLyrics() {
         for (LyricRequest request : lyricRequests) {
-            Ctx voice = request.voice();
-            if (request.voiceName() != null) {
-                Ctx named = findByName(CtxKind.VOICE, request.voiceName());
-                if (named != null) {
-                    voice = named;
-                }
-            }
-            if (voice == null || voice.kind != CtxKind.VOICE) {
-                continue;
-            }
-            int verse = ++voice.verses;
-            List<Ev> events = new ArrayList<>(voice.events);
-            events.sort((a, b) -> a.start.compareTo(b.start));
-            List<LyMusic.Syllable> syllables = request.lyrics().syllables();
-            int s = 0;
-            boolean previousHyphen = false;
-            for (Ev ev : events) {
-                if (s >= syllables.size()) {
-                    break;
-                }
-                if (ev.kind != Ev.Kind.NOTE && ev.kind != Ev.Kind.HIDDEN) {
-                    continue;
-                }
-                if (ev.melisma || isTieContinuation(ev)) {
-                    continue;
-                }
-                LyMusic.Syllable syllable = syllables.get(s++);
-                if (syllable.skip()) {
-                    previousHyphen = false;
-                    continue;
-                }
-                Syllabic syllabic;
-                if (previousHyphen) {
-                    syllabic = syllable.hyphen() ? Syllabic.MIDDLE : Syllabic.END;
-                } else {
-                    syllabic = syllable.hyphen() ? Syllabic.BEGIN : Syllabic.SINGLE;
-                }
-                previousHyphen = syllable.hyphen();
-                if (ev.kind == Ev.Kind.NOTE) {
-                    ev.lyrics.add(new Lyric(syllable.text(), syllabic, verse));
-                }
+            Ctx voice = request.voiceName() == null ? request.voice() : namedVoice(request);
+            if (voice != null && voice.kind == CtxKind.VOICE) {
+                setLyrics(voice, request.lyrics().syllables(), ++voice.verses);
             }
         }
+    }
+
+    /** The voice a lyrics block names, or else the one it was written for. */
+    private Ctx namedVoice(LyricRequest request) {
+        Ctx named = findByName(CtxKind.VOICE, request.voiceName());
+        return named != null ? named : request.voice();
+    }
+
+    /** One syllable under each note of the voice that is not a melisma or the end of a tie; hyphens join. */
+    private static void setLyrics(Ctx voice, List<LyMusic.Syllable> syllables, int verse) {
+        List<Ev> events = new ArrayList<>(voice.events);
+        events.sort((a, b) -> a.start.compareTo(b.start));
+        int next = 0;
+        boolean previousHyphen = false;
+        for (Ev ev : events) {
+            if (next >= syllables.size()) {
+                break;
+            }
+            boolean carriesSyllable = (ev.kind == Ev.Kind.NOTE || ev.kind == Ev.Kind.HIDDEN)
+                    && !ev.melisma && !isTieContinuation(ev);
+            if (!carriesSyllable) {
+                continue;
+            }
+            LyMusic.Syllable syllable = syllables.get(next++);
+            if (syllable.skip()) {
+                previousHyphen = false;
+                continue;
+            }
+            if (ev.kind == Ev.Kind.NOTE) {
+                ev.lyrics.add(new Lyric(syllable.text(), syllabic(previousHyphen, syllable.hyphen()), verse));
+            }
+            previousHyphen = syllable.hyphen();
+        }
+    }
+
+    private static Syllabic syllabic(boolean afterHyphen, boolean hyphenated) {
+        if (afterHyphen) {
+            return hyphenated ? Syllabic.MIDDLE : Syllabic.END;
+        }
+        return hyphenated ? Syllabic.BEGIN : Syllabic.SINGLE;
     }
 
     private static boolean isTieContinuation(Ev ev) {
