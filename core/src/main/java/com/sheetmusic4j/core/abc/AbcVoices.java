@@ -147,7 +147,7 @@ final class AbcVoices {
             lines.removeIf(l -> l.startsWith("Q:"));
         }
         lines.add(voice.clef == null ? split.key
-                : CLEF_PARAMETER.matcher(split.key).replaceAll("") + " clef=" + clefName(voice.clef));
+                : CLEF_PARAMETER.matcher(split.key).replaceAll("") + " clef=" + AbcClef.name(voice.clef));
         lines.addAll(split.shared);
         lines.addAll(voice.lines);
         Score.Builder single = Score.builder();
@@ -172,14 +172,6 @@ final class AbcVoices {
             score.addPartGroup(new PartGroup(1, firstBracketed, lastBracketed, GroupSymbol.BRACKET, true,
                     null, null));
         }
-    }
-
-    private static String clefName(Clef clef) {
-        return switch (clef.sign()) {
-            case F -> "bass";
-            case C -> clef.line() == 4 ? "tenor" : "alto";
-            default -> "treble";
-        };
     }
 
     /** The parts of a {@code %%score} line; voices it does not name get a part of their own. */

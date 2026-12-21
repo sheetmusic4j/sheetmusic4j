@@ -1,5 +1,8 @@
 package com.sheetmusic4j.core.lilypond;
 
+import static com.sheetmusic4j.core.lilypond.LyKeywords.ALTO;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.COMPOSER;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.PERCUSSION;
 import com.sheetmusic4j.core.model.Placement;
 import com.sheetmusic4j.core.model.PartGroup;
 import com.sheetmusic4j.core.model.GroupSymbol;
@@ -125,14 +128,14 @@ public final class LilyPondWriter implements ScoreWriter {
     private static void writeHeader(Writer w, Score score) throws IOException {
         String title = score.workTitle().or(score::movementTitle).orElse(null);
         String subtitle = score.workTitle().isPresent() ? score.movementTitle().orElse(null) : null;
-        String composer = firstCreator(score, "composer");
+        String composer = firstCreator(score, COMPOSER);
         if (title == null && subtitle == null && composer == null) {
             return;
         }
         w.write("\\header {\n");
         writeHeaderField(w, "title", title);
         writeHeaderField(w, "subtitle", subtitle);
-        writeHeaderField(w, "composer", composer);
+        writeHeaderField(w, COMPOSER, composer);
         w.write("}\n");
     }
 
@@ -765,12 +768,12 @@ public final class LilyPondWriter implements ScoreWriter {
             case C -> switch (clef.line()) {
                 case 1 -> "soprano";
                 case 2 -> "mezzosoprano";
-                case 3 -> "alto";
+                case 3 -> ALTO;
                 case 4 -> "tenor";
                 case 5 -> "baritone";
-                default -> "alto";
+                default -> ALTO;
             };
-            case PERCUSSION -> "percussion";
+            case PERCUSSION -> PERCUSSION;
             case TAB -> "tab";
             case NONE -> TREBLE;
         };

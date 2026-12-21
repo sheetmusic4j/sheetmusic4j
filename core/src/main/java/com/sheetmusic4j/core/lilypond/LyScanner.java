@@ -1,5 +1,6 @@
 package com.sheetmusic4j.core.lilypond;
 
+import static com.sheetmusic4j.core.lilypond.LyKeywords.FLAT;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.SHARP;
 
 /** The character-level reading of LilyPond source: position, words, strings, and skipping blocks and Scheme. */
@@ -140,7 +141,7 @@ final class LyScanner {
         while (!atEnd() && Character.isLetter(peek())) {
             pos++;
         }
-        while (peek() == '-' && (src.startsWith(SHARP, pos + 1) || src.startsWith("flat", pos + 1))) {
+        while (peek() == '-' && (src.startsWith(SHARP, pos + 1) || src.startsWith(FLAT, pos + 1))) {
             pos++;
             while (!atEnd() && Character.isLetter(peek())) {
                 pos++;

@@ -16,6 +16,7 @@ import com.sheetmusic4j.core.model.Step;
 import com.sheetmusic4j.core.lilypond.LilyPondParser.Markup;
 import com.sheetmusic4j.core.lilypond.LilyPondParser.Mode;
 import com.sheetmusic4j.core.lilypond.LilyPondParser.MusicFunction;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.FERMATA;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.MARKUP;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.OFFSET;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.TWEAK;
@@ -447,7 +448,7 @@ final class LyEvents {
 
     private static boolean isPostEventCommand(String name) {
         return DYNAMICS.contains(name) || IGNORED_POST_EVENTS.contains(name) || switch (name) {
-            case "staccato", "staccatissimo", "accent", "marcato", "tenuto", "fermata", "upbow", "downbow", "arpeggio", "trill",
+            case "staccato", "staccatissimo", "accent", "marcato", "tenuto", FERMATA, "upbow", "downbow", "arpeggio", "trill",
                  "cresc", "crescTextCresc", "decresc", "dim", "cr", "decr", "enddecr", "endcresc", "crescHairpin",
                  "dimHairpin", "fermataMarkup" -> true;
             default -> false;
@@ -464,7 +465,7 @@ final class LyEvents {
             case "accent" -> new LyMusic.Artic(Articulation.ACCENT);
             case "marcato" -> new LyMusic.Artic(Articulation.MARCATO);
             case "tenuto" -> new LyMusic.Artic(Articulation.TENUTO);
-            case "fermata" -> new LyMusic.Artic(Articulation.FERMATA);
+            case FERMATA -> new LyMusic.Artic(Articulation.FERMATA);
             case "upbow" -> new LyMusic.Artic(Articulation.UP_BOW);
             case "downbow" -> new LyMusic.Artic(Articulation.DOWN_BOW);
             case "arpeggio" -> new LyMusic.Artic(Articulation.ROLL);

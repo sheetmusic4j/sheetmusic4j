@@ -1,5 +1,8 @@
 package com.sheetmusic4j.core.lilypond;
 
+import static com.sheetmusic4j.core.lilypond.LyKeywords.CHORDNAMES;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.DRUMSTAFF;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.PERCUSSION;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -535,8 +538,8 @@ final class LilyPondInterpreter {
             if (isUnmetered(declared) && !global.cadenza.containsKey(Fraction.ZERO)) {
                 global.cadenza.put(Fraction.ZERO, true);
             }
-            if (kind == CtxKind.STAFF && (base.equals("DrumStaff") || base.equals("RhythmicStaff"))) {
-                ctx.clefs.put(Fraction.ZERO, "percussion");
+            if (kind == CtxKind.STAFF && (base.equals(DRUMSTAFF) || base.equals("RhythmicStaff"))) {
+                ctx.clefs.put(Fraction.ZERO, PERCUSSION);
             }
         }
         for (Map.Entry<String, String> e : context.with().entrySet()) {
@@ -1236,10 +1239,10 @@ final class LilyPondInterpreter {
             case SCORE -> CtxKind.SCORE;
             case "StaffGroup", "ChoirStaff", "Engraver_group_", "OneStaff" -> CtxKind.GROUP;
             case "PianoStaff", "GrandStaff" -> CtxKind.PIANO_STAFF;
-            case STAFF, "DrumStaff", "RhythmicStaff" -> CtxKind.STAFF;
+            case STAFF, DRUMSTAFF, "RhythmicStaff" -> CtxKind.STAFF;
             case VOICE, "DrumVoice", "CueVoice", "NullVoice" -> CtxKind.VOICE;
             case "Lyrics" -> CtxKind.LYRICS;
-            case "ChordNames" -> CtxKind.CHORD_NAMES;
+            case CHORDNAMES -> CtxKind.CHORD_NAMES;
             case "Dynamics", "Engraver_group", "NoteNames" -> CtxKind.DYNAMICS;
             default -> CtxKind.IGNORED;
         };

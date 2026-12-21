@@ -53,6 +53,16 @@ final class LyKeywords {
             "ltoe", "rtoe", "halfopen", "startGroup", "stopGroup", BENDAFTER, "noBeam",
             "staccatissimo_", "ictus", "accentus", "circulus", "semicirculus", "augmentum");
 
+    static final String DRUMSTAFF = "DrumStaff";
+    static final String CHORDNAMES = "ChordNames";
+    static final String OMIT = "omit";
+    static final String HIDE = "hide";
+    static final String FERMATA = "fermata";
+    static final String FLAT = "flat";
+    static final String COMPOSER = "composer";
+    static final String PERCUSSION = "percussion";
+    static final String ALTO = "alto";
+
     private LyKeywords() {
     }
 }

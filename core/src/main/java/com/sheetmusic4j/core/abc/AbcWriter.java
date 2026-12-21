@@ -192,7 +192,7 @@ public final class AbcWriter implements ScoreWriter {
             String id = Integer.toString(nextId++);
             partIds.add(id);
             staves.computeIfAbsent(voice.staff(), staff -> new ArrayList<>()).add(id);
-            declarations.append("V:").append(id).append(' ').append(clefName(firstClef(part, voice.staff())));
+            declarations.append("V:").append(id).append(' ').append("clef=").append(AbcClef.name(firstClef(part, voice.staff())));
             if (part.name() != null && partIds.size() == 1) {
                 declarations.append(" name=\"").append(sanitize(part.name()).replace("\"", "'")).append('"');
             }
@@ -467,14 +467,6 @@ public final class AbcWriter implements ScoreWriter {
             case COMMON -> "C";
             case CUT -> "C|";
             case NUMBERS -> meter.beats() + "/" + meter.beatType();
-        };
-    }
-
-    private static String clefName(Clef clef) {
-        return "clef=" + switch (clef.sign()) {
-            case F -> "bass";
-            case C -> clef.line() == 4 ? "tenor" : "alto";
-            default -> "treble";
         };
     }
 

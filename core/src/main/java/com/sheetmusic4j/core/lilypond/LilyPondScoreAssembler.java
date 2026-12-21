@@ -1,5 +1,7 @@
 package com.sheetmusic4j.core.lilypond;
 
+import static com.sheetmusic4j.core.lilypond.LyKeywords.ALTO;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.PERCUSSION;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -1207,13 +1209,13 @@ final class LilyPondScoreAssembler {
             case "french" -> new Clef(ClefSign.G, 1);
             case "soprano" -> new Clef(ClefSign.C, 1);
             case "mezzosoprano" -> new Clef(ClefSign.C, 2);
-            case "alto", "c" -> new Clef(ClefSign.C, 3);
+            case ALTO, "c" -> new Clef(ClefSign.C, 3);
             case "tenor" -> new Clef(ClefSign.C, 4);
             case "baritone" -> new Clef(ClefSign.C, 5);
             case "varbaritone" -> new Clef(ClefSign.F, 3);
             case "bass", "f" -> Clef.bass();
             case "subbass" -> new Clef(ClefSign.F, 5);
-            case "percussion" -> new Clef(ClefSign.PERCUSSION, 3);
+            case PERCUSSION -> new Clef(ClefSign.PERCUSSION, 3);
             case "tab", "moderntab" -> new Clef(ClefSign.TAB, 3);
             default -> null;
         };

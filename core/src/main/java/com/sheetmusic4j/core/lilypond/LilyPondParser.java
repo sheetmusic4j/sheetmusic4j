@@ -1,5 +1,7 @@
 package com.sheetmusic4j.core.lilypond;
 
+import static com.sheetmusic4j.core.lilypond.LyKeywords.HIDE;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.OMIT;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.HEADER;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.LAYOUT;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.MARKUP;
@@ -396,7 +398,7 @@ final class LilyPondParser {
                 }
             }
             case OVERRIDE, "set", REVERT, UNSET -> commandReader.skipPropertySetting(command);
-            case "omit" -> {
+            case OMIT -> {
                 s.skipWhitespace();
                 if (s.readPropertyPath().endsWith("TimeSignature")) {
                     timeSignaturesHidden = true;
@@ -462,7 +464,7 @@ final class LilyPondParser {
                 }
             }
             case "set", REVERT, UNSET -> commandReader.skipPropertySetting(command);
-            case "hide", "omit" -> {
+            case HIDE, OMIT -> {
                 s.skipWhitespace();
                 String path = s.readPropertyPath();
                 out.put("hide." + path.substring(path.lastIndexOf('.') + 1), "##t");

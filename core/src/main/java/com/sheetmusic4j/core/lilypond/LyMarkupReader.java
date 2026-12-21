@@ -3,6 +3,8 @@ package com.sheetmusic4j.core.lilypond;
 import java.util.Map;
 import java.util.Set;
 import com.sheetmusic4j.core.lilypond.LilyPondParser.Markup;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.FERMATA;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.FLAT;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.MARKUP;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.MARKUPLIST;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.SHARP;
@@ -24,9 +26,9 @@ final class LyMarkupReader {
             "draw-circle", "draw-dashed-line", "draw-dotted-line", "epsfile", "musicglyph", "note",
             "note-by-number", "rest", "rest-by-number", "char", "page-ref", "page-link", "strut",
             "fret-diagram", "fret-diagram-terse", "fret-diagram-verbose", "harp-pedal", "woodwind-diagram",
-            "doubleflat", "flat", "natural", SHARP, "doublesharp", "semiflat", "semisharp", "sesquiflat",
+            "doubleflat", FLAT, "natural", SHARP, "doublesharp", "semiflat", "semisharp", "sesquiflat",
             "sesquisharp", "triangle", "arrow-head", "beam", "path", "postscript", "stencil", "verbatim-file",
-            "eyeglasses", "left-brace", "right-brace", "segno", "coda", "varcoda", "fermata", "tie", "undertie",
+            "eyeglasses", "left-brace", "right-brace", "segno", "coda", "varcoda", FERMATA, "tie", "undertie",
             "overtie", "parenthesize_", "tied-lyric", "first-visible", "wordwrap-field", "justify-field",
             "auto-footnote", "with-link", "lookup", "fraction_", "polygon", "ellipse", "oval_", "general-align_");
 
@@ -88,7 +90,7 @@ final class LyMarkupReader {
     private static final int MAX_DEPTH = 64;
 
     /** Accidental names that stand for a single sign. */
-    private static final Map<String, Character> SIGNS = Map.of("flat", '\u266d', SHARP, '\u266f', "natural", '\u266e');
+    private static final Map<String, Character> SIGNS = Map.of(FLAT, '\u266d', SHARP, '\u266f', "natural", '\u266e');
 
     private void parseMarkupCommand(MarkupBuilder b, int depth) {
         String command = s.readCommandName();

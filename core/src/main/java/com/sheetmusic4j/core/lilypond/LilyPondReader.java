@@ -1,5 +1,6 @@
 package com.sheetmusic4j.core.lilypond;
 
+import static com.sheetmusic4j.core.lilypond.LyKeywords.COMPOSER;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -94,7 +95,7 @@ public final class LilyPondReader implements ScoreReader {
         if (subtitle != null) {
             score.movementTitle(subtitle);
         }
-        for (String role : new String[]{"composer", "arranger", "poet", "lyricist"}) {
+        for (String role : new String[]{COMPOSER, "arranger", "poet", "lyricist"}) {
             Creator creator = Creator.of(role, header.get(role));
             if (creator != null) {
                 score.addCreator(creator);

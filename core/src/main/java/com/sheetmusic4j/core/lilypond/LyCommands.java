@@ -14,6 +14,10 @@ import com.sheetmusic4j.core.lilypond.LilyPondParser.Markup;
 import com.sheetmusic4j.core.lilypond.LilyPondParser.Mode;
 import com.sheetmusic4j.core.lilypond.LilyPondParser.MusicFunction;
 import com.sheetmusic4j.core.lilypond.LyEvents.Duration;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.CHORDNAMES;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.DRUMSTAFF;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.HIDE;
+import static com.sheetmusic4j.core.lilypond.LyKeywords.OMIT;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.BENDAFTER;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.LYRICMODE;
 import static com.sheetmusic4j.core.lilypond.LyKeywords.LYRICS;
@@ -117,9 +121,9 @@ final class LyCommands {
             }
             case "addlyrics", LYRICMODE, LYRICS -> p.lyricReader.parseLyricsArgument();
             case "chordmode" -> wrapped(Mode.CHORDS, body -> body);
-            case "chords" -> wrapped(Mode.CHORDS, body -> new LyMusic.Context("ChordNames", null, true, Map.of(), body));
+            case "chords" -> wrapped(Mode.CHORDS, body -> new LyMusic.Context(CHORDNAMES, null, true, Map.of(), body));
             case "drummode" -> wrapped(Mode.DRUMS, body -> body);
-            case "drums" -> wrapped(Mode.DRUMS, body -> new LyMusic.Context("DrumStaff", null, true, Map.of(), body));
+            case "drums" -> wrapped(Mode.DRUMS, body -> new LyMusic.Context(DRUMSTAFF, null, true, Map.of(), body));
             case "notemode" -> wrapped(Mode.NOTES, body -> body);
             case "figuremode", "figures" -> {
                 s.skipWhitespace();
@@ -301,7 +305,7 @@ final class LyCommands {
         return switch (name) {
             case "set", OVERRIDE, UNSET, REVERT -> parsePropertyCommand(name);
             case "once", "temporary", "undo", "single" -> new LyMusic.Empty();
-            case "hide", "omit" -> parseHide();
+            case HIDE, OMIT -> parseHide();
             case TWEAK, OFFSET, "accidentalStyle", "transposition", "instrumentSwitch",
                  "ottava", "label", BENDAFTER, "footnote", "parenthesize", "shape", "unfolded",
                  "keepWithTag_", "displayLilyMusic", "void", "harmonicByFret", "harmonicByRatio" -> {
@@ -433,9 +437,9 @@ final class LyCommands {
         }
         Mode bodyMode = mode;
         String base = baseType(type);
-        if (base.equals("ChordNames")) {
+        if (base.equals(CHORDNAMES)) {
             bodyMode = Mode.CHORDS;
-        } else if (base.equals("DrumStaff") || base.equals("DrumVoice")) {
+        } else if (base.equals(DRUMSTAFF) || base.equals("DrumVoice")) {
             bodyMode = Mode.DRUMS;
         }
         LyMusic body;
@@ -652,7 +656,7 @@ final class LyCommands {
                 s.skipWhitespace();
                 skipValue();
             }
-            case "hide", "omit", "accidentalStyle" -> {
+            case HIDE, OMIT, "accidentalStyle" -> {
                 s.skipWhitespace();
                 if (s.peek() == '#') {
                     s.skipScheme();
