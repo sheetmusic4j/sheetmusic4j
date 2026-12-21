@@ -435,33 +435,30 @@ final class LyCommands {
             s.readCommandName();
             with.putAll(p.parseWithBlock());
         }
+        LyMusic body = parseContextBody(baseType(type), mode);
+        return new LyMusic.Context(type, name, create, with, body == null ? new LyMusic.Empty() : body);
+    }
+
+    /** The music of a context: chord, drum or lyric content as its type calls for. */
+    private LyMusic parseContextBody(String base, Mode mode) {
+        if (base.equals("Lyrics") || base.equals("FiguredBass")) {
+            s.skipWhitespace();
+            if (s.peek() != '{') {
+                return p.parseMusic(mode);
+            }
+            if (base.equals("Lyrics")) {
+                return p.lyricReader.parseLyricsBlock();
+            }
+            s.skipBalancedBlock();
+            return new LyMusic.Empty();
+        }
         Mode bodyMode = mode;
-        String base = baseType(type);
         if (base.equals(CHORDNAMES)) {
             bodyMode = Mode.CHORDS;
         } else if (base.equals(DRUMSTAFF) || base.equals("DrumVoice")) {
             bodyMode = Mode.DRUMS;
         }
-        LyMusic body;
-        if (base.equals("Lyrics")) {
-            s.skipWhitespace();
-            if (s.peek() == '{') {
-                body = p.lyricReader.parseLyricsBlock();
-            } else {
-                body = p.parseMusic(mode);
-            }
-        } else if (base.equals("FiguredBass")) {
-            s.skipWhitespace();
-            if (s.peek() == '{') {
-                s.skipBalancedBlock();
-                body = new LyMusic.Empty();
-            } else {
-                body = p.parseMusic(mode);
-            }
-        } else {
-            body = p.parseMusicWithLyrics(bodyMode);
-        }
-        return new LyMusic.Context(type, name, create, with, body == null ? new LyMusic.Empty() : body);
+        return p.parseMusicWithLyrics(bodyMode);
     }
 
     private String baseType(String type) {
@@ -474,21 +471,7 @@ final class LyCommands {
 
     private LyMusic parseTempo() {
         s.skipWhitespace();
-        String text = null;
-        if (s.peek() == '"') {
-            text = s.readString();
-        } else if (s.peek() == '\\') {
-            String command = s.peekCommandName();
-            if (command.equals(MARKUP)) {
-                s.readCommandName();
-                text = p.markupReader.parseMarkupArgument().text();
-            } else if (p.variables.get(command) instanceof Markup m) {
-                s.readCommandName();
-                text = m.text();
-            }
-        } else if (Character.isLetter(s.peek())) {
-            text = s.readWordToken();
-        }
+        String text = tempoText();
         s.skipWhitespace();
         NoteType unit = null;
         int dots = 0;
@@ -502,15 +485,7 @@ final class LyCommands {
             }
             s.skipWhitespace();
             if (s.peek() == '=') {
-                s.pos++;
-                s.skipWhitespace();
-                perMinute = (int) s.readInt(0);
-                s.skipWhitespace();
-                if (s.peek() == '-' || s.peek() == '~') {
-                    s.pos++;
-                    s.skipWhitespace();
-                    s.readInt(0);
-                }
+                perMinute = tempoRate();
                 unit = LilyPondDuration.typeForNumber((int) number);
             } else {
                 s.pos = save;
@@ -521,6 +496,40 @@ final class LyCommands {
             return new LyMusic.Empty();
         }
         return new LyMusic.Tempo(text, unit, dots, perMinute);
+    }
+
+    /** The words before a tempo's beat unit: a string, a markup, a markup variable or a word. */
+    private String tempoText() {
+        if (s.peek() == '"') {
+            return s.readString();
+        }
+        if (s.peek() == '\\') {
+            String command = s.peekCommandName();
+            if (command.equals(MARKUP)) {
+                s.readCommandName();
+                return p.markupReader.parseMarkupArgument().text();
+            }
+            if (p.variables.get(command) instanceof Markup m) {
+                s.readCommandName();
+                return m.text();
+            }
+            return null;
+        }
+        return Character.isLetter(s.peek()) ? s.readWordToken() : null;
+    }
+
+    /** The beats per minute after '='; a range such as {@code 60-72} keeps its first value. */
+    private int tempoRate() {
+        s.pos++; // '='
+        s.skipWhitespace();
+        int perMinute = (int) s.readInt(0);
+        s.skipWhitespace();
+        if (s.peek() == '-' || s.peek() == '~') {
+            s.pos++;
+            s.skipWhitespace();
+            s.readInt(0);
+        }
+        return perMinute;
     }
 
     private LyMusic parsePropertyCommand(String command) {
