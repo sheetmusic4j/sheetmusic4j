@@ -12,10 +12,13 @@ import com.sheetmusic4j.engraving.placement.*;
 
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.ToDoubleFunction;
+import java.util.function.Consumer;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -112,6 +115,7 @@ public final class ScorePainter {
      * Creates a painter for rendering a layout onto any {@link RenderSurface}.
      */
     public ScorePainter() {
+        // Every setting has a default; nothing to initialise.
     }
 
     /**
@@ -190,6 +194,7 @@ public final class ScorePainter {
                         glyph.x() + w / 2, glyph.y() + headH / 2 + tick);
             }
             default -> {
+                // Other glyphs have no primitive stand-in.
             }
         }
     }
@@ -432,21 +437,6 @@ public final class ScorePainter {
     }
 
     /**
-     * Draw a tie as a shallow curve approximated with two lines meeting at
-     * the peak. Callers that need a real curve should override this via a
-     * dedicated surface primitive; the two-segment approximation is enough
-     * for the diagnostic comparator's window-level similarity check.
-     */
-
-    /**
-     * Paints the given layout onto the provided surface.
-     *
-     * @param surface       surface abstraction to draw on
-     * @param layout        engraved score layout to paint
-     * @param surfaceWidth  available surface width
-     * @param surfaceHeight available surface height
-     */
-    /**
      * How text is measured for alignment. Should match the
      * {@link LayoutOptions#textMetrics()} the layout was produced with.
      * Defaults to {@link TextMetrics#estimate()}.
@@ -664,17 +654,16 @@ public final class ScorePainter {
                 continue;
             }
             double width = textMetrics.width(text.text().isEmpty() ? " " : text.text(), text.fontSize());
-            if (!inRegion(text.x() - width, text.x() + width, text.fontSize()) || !revealedText(layout, text)) {
-                continue;
+            if (inRegion(text.x() - width, text.x() + width, text.fontSize()) && revealedText(layout, text)) {
+                // A fret number interrupts the string line it sits on.
+                if (tablature && pageColor != null) {
+                    surface.setFill(pageColor);
+                    surface.fillRect(text.x() - width / 2 - 1, text.y() - text.fontSize() * 0.75, width + 2,
+                            text.fontSize() * 0.8);
+                    surface.setFill(inkColor);
+                }
+                drawText(surface, text);
             }
-            // A fret number interrupts the string line it sits on.
-            if (tablature && pageColor != null) {
-                surface.setFill(pageColor);
-                surface.fillRect(text.x() - width / 2 - 1, text.y() - text.fontSize() * 0.75, width + 2,
-                        text.fontSize() * 0.8);
-                surface.setFill(inkColor);
-            }
-            drawText(surface, text);
         }
     }
 
@@ -705,10 +694,8 @@ public final class ScorePainter {
         // box also includes its long stem doesn't produce a hugely tall rect.
         double maxContentHeight = gap * backgroundStyle.maxHeightGaps();
         for (NoteAnchor anchor : layout.noteAnchors()) {
-            if (!inRegion(anchor.x(), anchor.x(), anchor.width() + gap * CULL_MARGIN_GAPS)) {
-                continue;
-            }
-            RenderColor bg = backgroundFor(anchor.elementRef());
+            RenderColor bg = inRegion(anchor.x(), anchor.x(), anchor.width() + gap * CULL_MARGIN_GAPS)
+                    ? backgroundFor(anchor.elementRef()) : null;
             if (bg == null || (revealing() && anchor.onsetQuarters() > revealTime)) {
                 continue;
             }
@@ -763,15 +750,40 @@ public final class ScorePainter {
 
     private void drawStaffContent(RenderSurface surface, StaffLayout staff) {
         double margin = staff.lineGap() * CULL_MARGIN_GAPS;
-        double lineX0 = Math.max(staff.x(), regionX0 - margin);
-        double lineX1 = Math.min(staff.x() + staff.width(), regionX1 + margin);
-        if (lineX0 <= lineX1) {
-            for (int line = 0; line < staff.lines(); line++) {
-                double y = staff.lineY(line);
-                surface.strokeLine(lineX0, y, lineX1, y);
+        drawStaffLines(surface, staff, margin);
+        drawBarlines(surface, staff, margin);
+        drawEndingBrackets(surface, staff);
+        drawGlyphs(surface, staff, margin);
+        drawSpans(staff.beams(), BeamPlacement::x1, BeamPlacement::x2, margin, beam -> drawBeam(surface, staff, beam));
+        drawSpans(staff.ties(), TiePlacement::x1, TiePlacement::x2, margin, tie -> drawTie(surface, staff, tie));
+        drawSpans(staff.slurs(), SlurPlacement::x1, SlurPlacement::x2, margin,
+                slur -> drawSlur(surface, staff, slur));
+        drawSpans(staff.tuplets(), TupletPlacement::x1, TupletPlacement::x2, margin,
+                tuplet -> drawTuplet(surface, staff, tuplet));
+        drawSpans(staff.hairpins(), HairpinPlacement::x1, HairpinPlacement::x2, margin,
+                hairpin -> drawHairpin(surface, hairpin));
+        drawSpans(staff.graceNotes(), grace -> grace.noteX().get(0), GraceNotePlacement::mainNoteX, margin,
+                grace -> drawGraceNotes(surface, staff, grace));
+        for (StemPlacement stem : staff.stems()) {
+            if (inRegion(stem.x(), stem.x(), margin) && revealed(stem.elementRef(), stem.x())) {
+                drawStem(surface, stem);
             }
         }
+    }
 
+    private void drawStaffLines(RenderSurface surface, StaffLayout staff, double margin) {
+        double lineX0 = Math.max(staff.x(), regionX0 - margin);
+        double lineX1 = Math.min(staff.x() + staff.width(), regionX1 + margin);
+        if (lineX0 > lineX1) {
+            return;
+        }
+        for (int line = 0; line < staff.lines(); line++) {
+            double y = staff.lineY(line);
+            surface.strokeLine(lineX0, y, lineX1, y);
+        }
+    }
+
+    private void drawBarlines(RenderSurface surface, StaffLayout staff, double margin) {
         List<MeasureLayout> measures = staff.measures();
         for (int i = 0; i < measures.size(); i++) {
             MeasureLayout measure = measures.get(i);
@@ -782,72 +794,48 @@ public final class ScorePainter {
                 drawOpeningBarline(surface, staff, measure.leadingBarlineX(), measure.leadingBarline());
             }
             MeasureLayout next = i + 1 < measures.size() ? measures.get(i + 1) : null;
-            // A plain line on the same boundary as the next measure's opening
-            // barline ("| |:" is just "|:") would only add a stray thin line.
-            boolean replacedByNextOpening = isPlain(measure.barline()) && next != null
-                    && next.leadingBarline() != null
-                    && Math.abs(next.leadingBarlineX() - measure.right()) < 1e-6;
-            if (!replacedByNextOpening) {
+            if (!replacedByNextOpening(measure, next)) {
                 drawClosingBarline(surface, staff, measure.right(), measure.barline());
             }
         }
-        drawEndingBrackets(surface, staff);
+    }
 
+    /**
+     * A plain line on the same boundary as the next measure's opening barline ("| |:" is just "|:") would only
+     * add a stray thin line.
+     */
+    private static boolean replacedByNextOpening(MeasureLayout measure, MeasureLayout next) {
+        return isPlain(measure.barline()) && next != null && next.leadingBarline() != null
+                && Math.abs(next.leadingBarlineX() - measure.right()) < 1e-6;
+    }
+
+    private void drawGlyphs(RenderSurface surface, StaffLayout staff, double margin) {
         for (GlyphPlacement glyph : staff.glyphs()) {
             if (hiddenCategories.contains(glyph.category()) || !inRegion(glyph.x(), glyph.x(), margin)
                     || !revealed(glyph.elementRef(), glyph.x())) {
                 continue;
             }
-            MusicElement element = glyph.elementRef();
-            if (isAccidentalGlyph(glyph.glyph()) && accidentalOverrideFor(element) != null) {
-                // An override is active for this element - suppress the
-                // engraved accidental, the overlay drawn alongside the
-                // notehead below replaces it.
+            Accidental override = accidentalOverrideFor(glyph.elementRef());
+            if (isAccidentalGlyph(glyph.glyph()) && override != null) {
+                // An override is active for this element - suppress the engraved accidental, the overlay
+                // drawn alongside the notehead below replaces it.
                 continue;
             }
             drawGlyph(surface, staff, glyph);
-            if (isNoteheadGlyph(glyph.glyph())) {
-                Accidental overlay = accidentalOverrideFor(element);
-                if (overlay != null) {
-                    drawOverlayAccidental(surface, staff, glyph, overlay);
-                }
+            if (isNoteheadGlyph(glyph.glyph()) && override != null) {
+                drawOverlayAccidental(surface, staff, glyph, override);
             }
         }
+    }
 
-        for (BeamPlacement beam : staff.beams()) {
-            if (inRegion(beam.x1(), beam.x2(), margin) && revealedSpan(beam.x1(), beam.x2())) {
-                drawBeam(surface, staff, beam);
-            }
-        }
-        for (TiePlacement tie : staff.ties()) {
-            if (inRegion(tie.x1(), tie.x2(), margin) && revealedSpan(tie.x1(), tie.x2())) {
-                drawTie(surface, staff, tie);
-            }
-        }
-        for (SlurPlacement slur : staff.slurs()) {
-            if (inRegion(slur.x1(), slur.x2(), margin) && revealedSpan(slur.x1(), slur.x2())) {
-                drawSlur(surface, staff, slur);
-            }
-        }
-        for (TupletPlacement tuplet : staff.tuplets()) {
-            if (inRegion(tuplet.x1(), tuplet.x2(), margin) && revealedSpan(tuplet.x1(), tuplet.x2())) {
-                drawTuplet(surface, staff, tuplet);
-            }
-        }
-        for (HairpinPlacement hairpin : staff.hairpins()) {
-            if (inRegion(hairpin.x1(), hairpin.x2(), margin) && revealedSpan(hairpin.x1(), hairpin.x2())) {
-                drawHairpin(surface, hairpin);
-            }
-        }
-        for (GraceNotePlacement grace : staff.graceNotes()) {
-            if (inRegion(grace.noteX().get(0), grace.mainNoteX(), margin)
-                    && revealedSpan(grace.noteX().get(0), grace.mainNoteX())) {
-                drawGraceNotes(surface, staff, grace);
-            }
-        }
-        for (StemPlacement stem : staff.stems()) {
-            if (inRegion(stem.x(), stem.x(), margin) && revealed(stem.elementRef(), stem.x())) {
-                drawStem(surface, stem);
+    /** Draws the items that lie in the painted region and are revealed (see {@link #revealedSpan}). */
+    private <T> void drawSpans(List<T> items, ToDoubleFunction<T> x1, ToDoubleFunction<T> x2, double margin,
+                               Consumer<T> draw) {
+        for (T item : items) {
+            double from = x1.applyAsDouble(item);
+            double to = x2.applyAsDouble(item);
+            if (inRegion(from, to, margin) && revealedSpan(from, to)) {
+                draw.accept(item);
             }
         }
     }
@@ -889,10 +877,7 @@ public final class ScorePainter {
     }
 
     private void drawGlyph(RenderSurface surface, StaffLayout staff, GlyphPlacement glyph) {
-        double gap = staff.lineGap();
-        double headW = gap * 1.2;
-        double headH = gap * 0.9;
-        double sizeHint = gap * 4;
+        double sizeHint = staff.lineGap() * 4;
         Glyph g = glyph.glyph();
         RenderColor override = colorFor(glyph.elementRef());
         if (override != null) {
@@ -901,7 +886,7 @@ public final class ScorePainter {
         }
         beginElement(surface, glyph.elementRef());
         try {
-            drawGlyphInner(surface, staff, glyph, gap, headW, headH, sizeHint, g);
+            drawGlyphInner(surface, staff, glyph, sizeHint, g);
         } finally {
             endElement(surface, glyph.elementRef());
             if (override != null) {
@@ -911,8 +896,11 @@ public final class ScorePainter {
         }
     }
 
-    private void drawGlyphInner(RenderSurface surface, StaffLayout staff, GlyphPlacement glyph,
-                                double gap, double headW, double headH, double sizeHint, Glyph g) {
+    private void drawGlyphInner(RenderSurface surface, StaffLayout staff, GlyphPlacement glyph, double sizeHint,
+                                Glyph g) {
+        double gap = staff.lineGap();
+        double headW = gap * 1.2;
+        double headH = gap * 0.9;
         switch (g) {
             case NOTEHEAD_BLACK, NOTEHEAD_HALF, NOTEHEAD_WHOLE, NOTEHEAD_BREVE -> {
                 if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
@@ -930,132 +918,105 @@ public final class ScorePainter {
             }
             case FLAG_8TH_UP, FLAG_8TH_DOWN, FLAG_16TH_UP, FLAG_16TH_DOWN,
                  FLAG_32ND_UP, FLAG_32ND_DOWN, FLAG_64TH_UP, FLAG_64TH_DOWN,
-                 FLAG_128TH_UP, FLAG_128TH_DOWN -> {
+                 FLAG_128TH_UP, FLAG_128TH_DOWN ->
                 // Flags rely on the SMuFL font; when absent we draw nothing
                 // (a missing flag is preferable to an incorrect primitive).
                 drawSmuflIfAvailable(surface, g, glyph, sizeHint);
-            }
-            case ACCIDENTAL_SHARP, ACCIDENTAL_FLAT, ACCIDENTAL_NATURAL,
-                 ACCIDENTAL_DOUBLE_SHARP, ACCIDENTAL_DOUBLE_FLAT -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText(accidentalFallback(g), glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case AUG_DOT -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    double d = gap * 0.4;
-                    surface.fillOval(glyph.x() - d / 2, glyph.y() - d / 2, d, d);
-                }
-            }
-            case ARTICULATION_STACCATO -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    double d = gap * 0.35;
-                    surface.fillOval(glyph.x() - d / 2, glyph.y() - d / 2, d, d);
-                }
-            }
-            case ARTICULATION_ACCENT -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText(">", glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case ARTICULATION_STACCATISSIMO, ARTICULATION_STACCATISSIMO_BELOW -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText("'", glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case ARTICULATION_MARCATO -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText("^", glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case ARTICULATION_TENUTO -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText("-", glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case ARTICULATION_FERMATA -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText("^", glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case ARTICULATION_DOWN_BOW -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText("⊓", glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case ARTICULATION_UP_BOW -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText("V", glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
+            case AUG_DOT -> drawCenteredOrDot(surface, g, glyph, sizeHint, gap * 0.4);
+            case ARTICULATION_STACCATO -> drawCenteredOrDot(surface, g, glyph, sizeHint, gap * 0.35);
             case ARTICULATION_ROLL -> surface.strokeText("~", glyph.x(), glyph.y() + gap * 0.4);
-            case DYNAMIC_PPP, DYNAMIC_PP, DYNAMIC_P, DYNAMIC_MP, DYNAMIC_MF,
-                 DYNAMIC_F, DYNAMIC_FF, DYNAMIC_FFF, DYNAMIC_SF, DYNAMIC_SFZ,
-                 DYNAMIC_FZ, DYNAMIC_FP, DYNAMIC_RF, DYNAMIC_RFZ, DYNAMIC_NIENTE -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
-                    surface.strokeText(dynamicFallback(g), glyph.x(), glyph.y() + gap * 0.4);
-                }
-            }
-            case CLEF_G, CLEF_F, CLEF_C, CLEF_G_8VB, CLEF_G_8VA, CLEF_F_8VB, CLEF_C_8VB, CLEF_PERCUSSION -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawClefFallback(surface, staff, glyph, clefLetter(g));
-                }
-            }
-            case REST_WHOLE -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawWholeRest(surface, staff, glyph);
-                }
-            }
-            case REST_HALF -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawHalfRest(surface, staff, glyph);
-                }
-            }
-            case REST_QUARTER -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawQuarterRest(surface, staff, glyph);
-                }
-            }
-            case REST_EIGHTH -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawFlaggedRestFallback(surface, staff, glyph, 1);
-                }
-            }
-            case REST_SIXTEENTH -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawFlaggedRestFallback(surface, staff, glyph, 2);
-                }
-            }
-            case REST_THIRTY_SECOND -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawFlaggedRestFallback(surface, staff, glyph, 3);
-                }
-            }
-            case REST_SIXTY_FOURTH -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawFlaggedRestFallback(surface, staff, glyph, 4);
-                }
-            }
-            case REST_128TH -> {
-                if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
-                    drawFlaggedRestFallback(surface, staff, glyph, 5);
-                }
-            }
-            case TIME_COMMON, TIME_CUT -> {
-                if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), gap * 4)) {
-                    surface.strokeText(g == Glyph.TIME_CUT ? "\u00a2" : "C", glyph.x(), glyph.y());
-                }
-            }
-            default -> {
-                if (g.timeDigitChar() != null) {
-                    if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), gap * 4)) {
-                        surface.strokeText(g.timeDigitChar().toString(), glyph.x(), glyph.y());
-                    }
-                }
-                // STAFF_LINE / LEDGER_LINE / legacy STEM / BEAM handled elsewhere.
-            }
+            case TIME_COMMON, TIME_CUT ->
+                drawCenteredOrText(surface, g, glyph, sizeHint, g == Glyph.TIME_CUT ? "\u00a2" : "C", 0);
+            default -> drawOtherGlyph(surface, staff, glyph, gap, sizeHint, g);
         }
     }
+
+    /** Glyphs drawn from the font, or, without it, as a plain-text stand-in or a simple shape. */
+    private void drawOtherGlyph(RenderSurface surface, StaffLayout staff, GlyphPlacement glyph, double gap,
+                                double sizeHint, Glyph g) {
+        String text = fallbackText(g);
+        if (text != null) {
+            drawCenteredOrText(surface, g, glyph, sizeHint, text, gap * 0.4);
+        } else if (isClef(g)) {
+            if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
+                drawClefFallback(surface, staff, glyph, clefLetter(g));
+            }
+        } else if (REST_FLAGS.containsKey(g)) {
+            if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
+                drawFlaggedRestFallback(surface, staff, glyph, REST_FLAGS.get(g));
+            }
+        } else if (isPlainRest(g)) {
+            if (!drawSmuflIfAvailable(surface, g, glyph, sizeHint)) {
+                drawPlainRestFallback(surface, staff, glyph, g);
+            }
+        } else if (g.timeDigitChar() != null) {
+            drawCenteredOrText(surface, g, glyph, sizeHint, g.timeDigitChar().toString(), 0);
+        }
+        // STAFF_LINE / LEDGER_LINE / legacy STEM / BEAM handled elsewhere.
+    }
+
+    private void drawCenteredOrDot(RenderSurface surface, Glyph g, GlyphPlacement glyph, double sizeHint,
+                                   double diameter) {
+        if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
+            surface.fillOval(glyph.x() - diameter / 2, glyph.y() - diameter / 2, diameter, diameter);
+        }
+    }
+
+    private void drawCenteredOrText(RenderSurface surface, Glyph g, GlyphPlacement glyph, double sizeHint,
+                                    String text, double textDy) {
+        if (!drawSmuflCentered(surface, g, glyph.x(), glyph.y(), sizeHint)) {
+            surface.strokeText(text, glyph.x(), glyph.y() + textDy);
+        }
+    }
+
+    private void drawPlainRestFallback(RenderSurface surface, StaffLayout staff, GlyphPlacement glyph, Glyph g) {
+        switch (g) {
+            case REST_WHOLE -> drawWholeRest(surface, staff, glyph);
+            case REST_HALF -> drawHalfRest(surface, staff, glyph);
+            default -> drawQuarterRest(surface, staff, glyph);
+        }
+    }
+
+    private static boolean isPlainRest(Glyph g) {
+        return g == Glyph.REST_WHOLE || g == Glyph.REST_HALF || g == Glyph.REST_QUARTER;
+    }
+
+    private static boolean isClef(Glyph g) {
+        return switch (g) {
+            case CLEF_G, CLEF_F, CLEF_C, CLEF_G_8VB, CLEF_G_8VA, CLEF_F_8VB, CLEF_C_8VB, CLEF_PERCUSSION -> true;
+            default -> false;
+        };
+    }
+
+    /** Plain text drawn in place of a glyph the font lacks: articulations, accidentals and dynamics. */
+    private static String fallbackText(Glyph g) {
+        String text = ARTICULATION_TEXT.get(g);
+        if (text != null) {
+            return text;
+        }
+        if (isAccidentalGlyph(g)) {
+            return accidentalFallback(g);
+        }
+        return g.name().startsWith("DYNAMIC_") ? dynamicFallback(g) : null;
+    }
+
+    private static final Map<Glyph, String> ARTICULATION_TEXT = new EnumMap<>(Map.of(
+            Glyph.ARTICULATION_ACCENT, ">",
+            Glyph.ARTICULATION_STACCATISSIMO, "'",
+            Glyph.ARTICULATION_STACCATISSIMO_BELOW, "'",
+            Glyph.ARTICULATION_MARCATO, "^",
+            Glyph.ARTICULATION_TENUTO, "-",
+            Glyph.ARTICULATION_FERMATA, "^",
+            Glyph.ARTICULATION_DOWN_BOW, "\u2293",
+            Glyph.ARTICULATION_UP_BOW, "V"));
+
+    /** Number of flags of each flagged rest. */
+    private static final Map<Glyph, Integer> REST_FLAGS = new EnumMap<>(Map.of(
+            Glyph.REST_EIGHTH, 1,
+            Glyph.REST_SIXTEENTH, 2,
+            Glyph.REST_THIRTY_SECOND, 3,
+            Glyph.REST_SIXTY_FOURTH, 4,
+            Glyph.REST_128TH, 5));
 
     /**
      * Draw a beam segment as a thick bar from one stem tip to the other. Higher levels stack toward
