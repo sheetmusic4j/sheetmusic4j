@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -851,74 +852,87 @@ public final class MusicXmlReader implements ScoreReader {
     private Attributes readAttributes(XMLStreamReader reader, int[] divisions,
                                        Attributes previousInMeasure, Map<Integer, Clef> clefsByStaff)
             throws XMLStreamException {
-        Attributes.Builder builder = Attributes.builder();
-        Integer divisionsValue = null;
-        Integer stavesValue = null;
-        Integer beats = null;
-        Integer beatType = null;
-        Integer fifths = null;
-        TimeSignature.Symbol timeSymbol = TimeSignature.Symbol.NUMBERS;
-        // A <clef> without a number is the first staff's; several unnumbered ones count upwards.
-        int nextClefNumber = 1;
-
+        AttributesParse parse = new AttributesParse(divisions, clefsByStaff);
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "divisions" -> {
-                        int d = parseIntOr(readText(reader), 1);
-                        divisions[0] = d;
-                        divisionsValue = d;
-                    }
-                    case "fifths" -> fifths = parseIntOr(readText(reader), 0);
-                    case "time" -> {
-                        String symbol = reader.getAttributeValue(null, "symbol");
-                        timeSymbol = "common".equals(symbol) ? TimeSignature.Symbol.COMMON
-                                : "cut".equals(symbol) ? TimeSignature.Symbol.CUT : TimeSignature.Symbol.NUMBERS;
-                    }
-                    case "beats" -> beats = parseIntOr(readText(reader), 4);
-                    case "beat-type" -> beatType = parseIntOr(readText(reader), 4);
-                    case "staves" -> stavesValue = parseIntOr(readText(reader), 1);
-                    case "clef" -> {
-                        int staffNumber = parseIntOr(reader.getAttributeValue(null, NUMBER), nextClefNumber);
-                        Clef clef = readClef(reader);
-                        if (clef != null) {
-                            clefsByStaff.put(staffNumber, clef);
-                            nextClefNumber = staffNumber + 1;
-                        }
-                    }
-                    default -> { /* ignore */ }
-                }
+                parse.element(reader);
             } else if (event == XMLStreamConstants.END_ELEMENT && "attributes".equals(reader.getLocalName())) {
                 break;
             }
         }
+        return parse.build(previousInMeasure);
+    }
 
-        if (divisionsValue != null) {
-            builder.divisions(divisionsValue);
-        } else if (previousInMeasure != null) {
-            previousInMeasure.divisions().ifPresent(builder::divisions);
-        }
-        if (stavesValue != null) {
-            builder.staves(stavesValue);
-        } else if (previousInMeasure != null) {
-            previousInMeasure.staves().ifPresent(builder::staves);
-        }
-        if (!clefsByStaff.isEmpty()) {
-            builder.clefs(List.copyOf(clefsByStaff.values()));
+    /** What an {@code <attributes>} block states; what it leaves out is taken from the one before it. */
+    private final class AttributesParse {
+        private final int[] divisions;
+        private final Map<Integer, Clef> clefsByStaff;
+        private Integer divisionsValue;
+        private Integer stavesValue;
+        private Integer beats;
+        private Integer beatType;
+        private Integer fifths;
+        private TimeSignature.Symbol timeSymbol = TimeSignature.Symbol.NUMBERS;
+        /** A {@code <clef>} without a number is the first staff's; several unnumbered ones count upwards. */
+        private int nextClefNumber = 1;
+
+        AttributesParse(int[] divisions, Map<Integer, Clef> clefsByStaff) {
+            this.divisions = divisions;
+            this.clefsByStaff = clefsByStaff;
         }
 
-        if (fifths != null) {
-            builder.keySignature(new KeySignature(fifths));
-        } else if (previousInMeasure != null) {
-            previousInMeasure.keySignature().ifPresent(builder::keySignature);
+        void element(XMLStreamReader reader) throws XMLStreamException {
+            switch (reader.getLocalName()) {
+                case "divisions" -> {
+                    divisionsValue = parseIntOr(readText(reader), 1);
+                    divisions[0] = divisionsValue;
+                }
+                case "fifths" -> fifths = parseIntOr(readText(reader), 0);
+                case "time" -> timeSymbol = timeSymbolOf(reader.getAttributeValue(null, "symbol"));
+                case "beats" -> beats = parseIntOr(readText(reader), 4);
+                case "beat-type" -> beatType = parseIntOr(readText(reader), 4);
+                case "staves" -> stavesValue = parseIntOr(readText(reader), 1);
+                case "clef" -> {
+                    int staffNumber = parseIntOr(reader.getAttributeValue(null, NUMBER), nextClefNumber);
+                    Clef clef = readClef(reader);
+                    if (clef != null) {
+                        clefsByStaff.put(staffNumber, clef);
+                        nextClefNumber = staffNumber + 1;
+                    }
+                }
+                default -> { /* ignore */ }
+            }
         }
-        if (beats != null && beatType != null) {
-            builder.timeSignature(new TimeSignature(beats, beatType, timeSymbol));
-        } else if (previousInMeasure != null) {
-            previousInMeasure.timeSignature().ifPresent(builder::timeSignature);
+
+        Attributes build(Attributes previous) {
+            Attributes.Builder builder = Attributes.builder();
+            builder.divisions(orPrevious(divisionsValue, previous, Attributes::divisions));
+            builder.staves(orPrevious(stavesValue, previous, Attributes::staves));
+            if (!clefsByStaff.isEmpty()) {
+                builder.clefs(List.copyOf(clefsByStaff.values()));
+            }
+            builder.keySignature(fifths != null ? new KeySignature(fifths)
+                    : orPrevious(null, previous, Attributes::keySignature));
+            builder.timeSignature(beats != null && beatType != null ? new TimeSignature(beats, beatType, timeSymbol)
+                    : orPrevious(null, previous, Attributes::timeSignature));
+            return builder.build();
         }
-        return builder.build();
+    }
+
+    private static TimeSignature.Symbol timeSymbolOf(String symbol) {
+        if ("common".equals(symbol)) {
+            return TimeSignature.Symbol.COMMON;
+        }
+        return "cut".equals(symbol) ? TimeSignature.Symbol.CUT : TimeSignature.Symbol.NUMBERS;
+    }
+
+    /** The value, or when there is none the one the previous attributes block had, if any. */
+    private static <T> T orPrevious(T value, Attributes previous, Function<Attributes, Optional<T>> getter) {
+        if (value != null || previous == null) {
+            return value;
+        }
+        return getter.apply(previous).orElse(null);
     }
 
     private Clef readClef(XMLStreamReader reader) throws XMLStreamException {
