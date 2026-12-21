@@ -120,35 +120,40 @@ public final class MidiExporter implements ScoreWriter {
         Map<Long, Integer> tempos = new TreeMap<>();
         tempos.put(0L, DEFAULT_TEMPO_BPM);
         for (Part part : score.parts()) {
-            Fraction measureStart = Fraction.ZERO;
-            TimeSignature time = null;
-            KeySignature key = null;
-            boolean signatures = part == score.parts().get(0);
-            for (Measure measure : part.measures()) {
-                long tick = measureStart.times(divisions).round();
-                Optional<Attributes> attributes = measure.attributes();
-                TimeSignature newTime = attributes.flatMap(Attributes::timeSignature).orElse(time);
-                KeySignature newKey = attributes.flatMap(Attributes::keySignature).orElse(key);
-                if (signatures && newTime != null && !newTime.equals(time)) {
-                    track.add(timeEvent(newTime, tick));
-                }
-                if (signatures && newKey != null && !newKey.equals(key)) {
-                    track.add(metaEvent(0x59, new byte[] {(byte) newKey.fifths(), 0}, tick));
-                }
-                time = newTime;
-                key = newKey;
-                MeasureTiming timing = MeasureTiming.of(measure);
-                for (MeasureTiming.Timed timed : timing.elements()) {
-                    if (timed.element() instanceof Direction direction
-                            && direction.type() instanceof DirectionType.Metronome mark && mark.perMinute() > 0) {
-                        tempos.put(measureStart.plus(timed.onset()).times(divisions).round(), quartersPerMinute(mark));
-                    }
-                }
-                measureStart = measureStart.plus(measureLength(timing, time));
-            }
+            // The first part decides the time and key signatures; every part may change the tempo.
+            writeConductorEvents(track, part, part == score.parts().get(0), divisions, tempos);
         }
         for (Map.Entry<Long, Integer> tempo : tempos.entrySet()) {
             track.add(tempoEvent(tempo.getValue(), tempo.getKey()));
+        }
+    }
+
+    private void writeConductorEvents(Track track, Part part, boolean signatures, int divisions,
+                                      Map<Long, Integer> tempos) throws InvalidMidiDataException {
+        Fraction measureStart = Fraction.ZERO;
+        TimeSignature time = null;
+        KeySignature key = null;
+        for (Measure measure : part.measures()) {
+            long tick = measureStart.times(divisions).round();
+            Optional<Attributes> attributes = measure.attributes();
+            TimeSignature newTime = attributes.flatMap(Attributes::timeSignature).orElse(time);
+            KeySignature newKey = attributes.flatMap(Attributes::keySignature).orElse(key);
+            if (signatures && newTime != null && !newTime.equals(time)) {
+                track.add(timeEvent(newTime, tick));
+            }
+            if (signatures && newKey != null && !newKey.equals(key)) {
+                track.add(metaEvent(0x59, new byte[] {(byte) newKey.fifths(), 0}, tick));
+            }
+            time = newTime;
+            key = newKey;
+            MeasureTiming timing = MeasureTiming.of(measure);
+            for (MeasureTiming.Timed timed : timing.elements()) {
+                if (timed.element() instanceof Direction direction
+                        && direction.type() instanceof DirectionType.Metronome mark && mark.perMinute() > 0) {
+                    tempos.put(measureStart.plus(timed.onset()).times(divisions).round(), quartersPerMinute(mark));
+                }
+            }
+            measureStart = measureStart.plus(measureLength(timing, time));
         }
     }
 
@@ -177,15 +182,10 @@ public final class MidiExporter implements ScoreWriter {
             MeasureTiming timing = MeasureTiming.of(measure);
             for (MeasureTiming.Timed timed : timing.elements()) {
                 MusicElement element = timed.element();
-                if (!MeasureTiming.isTimed(element) || MeasureTiming.voiceKey(element).staff() != staff) {
-                    continue;
-                }
-                long tick = measureStart.plus(timed.onset()).times(divisions).round();
-                long end = tick + Math.max(1, element.duration().quarters().times(divisions).round());
-                if (element instanceof Note note) {
-                    sound(track, held, note, tick, end);
-                } else if (element instanceof Chord chord) {
-                    for (Note note : chord.notes()) {
+                if (MeasureTiming.isTimed(element) && MeasureTiming.voiceKey(element).staff() == staff) {
+                    long tick = measureStart.plus(timed.onset()).times(divisions).round();
+                    long end = tick + Math.max(1, element.duration().quarters().times(divisions).round());
+                    for (Note note : notesOf(element)) {
                         sound(track, held, note, tick, end);
                     }
                 }
@@ -198,6 +198,14 @@ public final class MidiExporter implements ScoreWriter {
                 addNote(track, entry.getKey(), span[0], span[1] - span[0]);
             }
         }
+    }
+
+    private static List<Note> notesOf(MusicElement element) {
+        return switch (element) {
+            case Note note -> List.of(note);
+            case Chord chord -> chord.notes();
+            default -> List.of();
+        };
     }
 
     private void sound(Track track, Map<Integer, List<long[]>> held, Note note, long tick, long end)
