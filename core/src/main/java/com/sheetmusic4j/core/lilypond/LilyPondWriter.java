@@ -505,8 +505,8 @@ public final class LilyPondWriter implements ScoreWriter {
             Rest rest = element instanceof Rest r ? r : null;
             NoteType type = note != null ? note.type() : rest.type();
             int dots = note != null ? note.dots() : rest.dots();
-            TimeModification modification = (note != null ? note.timeModification() : rest.timeModification())
-                    .orElse(null);
+            Optional<TimeModification> timed = note != null ? note.timeModification() : rest.timeModification();
+            TimeModification modification = timed.orElse(null);
             List<Tuplet> tuplets = note != null ? note.tuplets() : rest.tuplets();
             openTuplet(tuplets, modification);
 
@@ -524,21 +524,24 @@ public final class LilyPondWriter implements ScoreWriter {
             } else {
                 appendPitches(token, element, note);
             }
+            appendDuration(token, duration);
+            if (note != null) {
+                appendNoteEvents(token, element, note);
+                sung.add(note);
+            }
+            directions.forEach(d -> token.append(postEvent(d)));
+            add(token.toString());
+            if (tuplets.stream().anyMatch(t -> t.type() == Tuplet.Type.STOP)) {
+                closeTuplet();
+            }
+        }
+
+        /** A duration is written only when it differs from the one before it. */
+        private void appendDuration(StringBuilder token, String duration) {
             if (!duration.equals(previousDuration)) {
                 token.append(duration);
             }
             previousDuration = duration;
-            if (note != null) {
-                appendNoteEvents(token, element, note);
-            }
-            directions.forEach(d -> token.append(postEvent(d)));
-            add(token.toString());
-            if (note != null) {
-                sung.add(note);
-            }
-            if (tuplets.stream().anyMatch(t -> t.type() == Tuplet.Type.STOP)) {
-                closeTuplet();
-            }
         }
 
         /** Tempo and rehearsal marks are commands before the note, unlike dynamics and words. */

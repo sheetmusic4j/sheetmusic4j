@@ -1427,16 +1427,20 @@ final class AbcBodyParser {
                 return;
             }
             if (element instanceof Chord chord) {
-                List<Note> notes = chord.notes();
-                List<Note> changed = new ArrayList<>();
-                for (int k = 0; k < notes.size(); k++) {
-                    changed.add(!firstOfChordOnly || k == 0 ? AbcReader.rebuildNote(notes.get(k), change)
-                            : notes.get(k));
-                }
-                pendingElements.set(i, new Chord(changed));
+                pendingElements.set(i, changedChord(chord, firstOfChordOnly, change));
                 return;
             }
         }
+    }
+
+    private static Chord changedChord(Chord chord, boolean firstOnly, Consumer<Note.Builder> change) {
+        List<Note> notes = chord.notes();
+        List<Note> changed = new ArrayList<>();
+        for (int k = 0; k < notes.size(); k++) {
+            boolean affected = !firstOnly || k == 0;
+            changed.add(affected ? AbcReader.rebuildNote(notes.get(k), change) : notes.get(k));
+        }
+        return new Chord(changed);
     }
 
     private Duration toDuration(Fraction m) {

@@ -632,23 +632,13 @@ final class LilyPondInterpreter {
         global.end = Fraction.max(global.end, end);
         if (target.kind != CtxKind.VOICE) {
             // Dynamics / mark lines: only their directions matter.
-            for (LyMusic.Post p : e.post()) {
-                Direction d = directionFor(p);
-                if (d != null) {
-                    global.directions.add(new TimedDirection(t, d, target));
-                }
-            }
+            addDirections(e, t, target);
             return end;
         }
         Ctx voice = target;
         touch(voice);
         if (e.kind() == LyMusic.Event.Kind.SKIP) {
-            for (LyMusic.Post p : e.post()) {
-                Direction d = directionFor(p);
-                if (d != null) {
-                    global.directions.add(new TimedDirection(t, d, voice.staff));
-                }
-            }
+            addDirections(e, t, voice.staff);
             return end;
         }
         Ev ev = createEvent(e, t, length, f, voice);
@@ -657,6 +647,15 @@ final class LilyPondInterpreter {
         applyTuplets(ev, f, voice, length);
         voice.events.add(ev);
         return end;
+    }
+
+    private void addDirections(LyMusic.Event e, Fraction t, Ctx staff) {
+        for (LyMusic.Post p : e.post()) {
+            Direction d = directionFor(p);
+            if (d != null) {
+                global.directions.add(new TimedDirection(t, d, staff));
+            }
+        }
     }
 
     /** The event with its kind, pitches and the voice state it was written in. */

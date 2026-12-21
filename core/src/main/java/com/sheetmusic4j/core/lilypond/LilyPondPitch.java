@@ -121,7 +121,7 @@ final class LilyPondPitch {
         nl.put("ases", new StepAlter(Step.A, -2));
         nl.put("es", new StepAlter(Step.E, -1));
         nl.put("eses", new StepAlter(Step.E, -2));
-        languages.put("nederlands", nl);
+        languages.put(DEFAULT_LANGUAGE, nl);
 
         Map<String, StepAlter> de = new HashMap<>(nl);
         de.keySet().removeIf(name -> name.startsWith("b"));
