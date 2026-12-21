@@ -16,6 +16,7 @@ import com.sheetmusic4j.core.model.Clef;
 import com.sheetmusic4j.core.model.Duration;
 import com.sheetmusic4j.core.model.KeySignature;
 import com.sheetmusic4j.core.model.Measure;
+import com.sheetmusic4j.core.model.MusicElement;
 import com.sheetmusic4j.core.model.Note;
 import com.sheetmusic4j.core.model.Part;
 import com.sheetmusic4j.core.model.Pitch;
@@ -343,9 +344,8 @@ public final class MidiImporter implements ScoreReader {
             long start = Math.max(group.start(), bar.start());
             long end = Math.min(group.end(), bar.end());
             rests(written, cursor, start, divisions);
-            List<MidiNotation.Value> values = MidiNotation.split(end - start, divisions);
             long at = start;
-            for (MidiNotation.Value value : values) {
+            for (MidiNotation.Value value : MidiNotation.split(end - start, divisions)) {
                 written.add(new Written(at, value, group.keys(), at > group.start(),
                         at + value.ticks() < group.end()));
                 at += value.ticks();
@@ -364,64 +364,82 @@ public final class MidiImporter implements ScoreReader {
             return;
         }
         rests(written, cursor, bar.end(), divisions);
-
         List<List<Beam>> beams = beams(written, bar, divisions);
-        long tripletTicks = 0;
-        long tripletLength = 0;
+        TripletTracker triplets = new TripletTracker();
         for (int i = 0; i < written.size(); i++) {
             Written w = written.get(i);
             Duration duration = new Duration((int) w.value().ticks(), divisions);
-            Tuplet tuplet = null;
-            if (w.value().triplet()) {
-                if (tripletTicks == 0) {
-                    tripletLength = 3 * w.value().ticks();
-                    tuplet = new Tuplet(1, Tuplet.Type.START, true);
-                }
-                tripletTicks += w.value().ticks();
-                if (tripletTicks >= tripletLength) {
-                    tuplet = new Tuplet(1, Tuplet.Type.STOP, true);
-                    tripletTicks = 0;
-                }
-            }
-            if (w.keys().isEmpty()) {
-                Rest.Builder rest = Rest.builder().duration(duration).staff(staff).voice(voice).visible(mainVoice);
-                if (w.value().type() != null) {
-                    rest.type(w.value().type()).dots(w.value().dots());
-                }
-                if (w.value().triplet()) {
-                    rest.timeModification(new TimeModification(3, 2));
-                }
-                if (tuplet != null) {
-                    rest.addTuplet(tuplet);
-                }
-                measure.addElement(rest.build());
-                continue;
-            }
-            List<Note> notes = new ArrayList<>();
-            for (int key : w.keys()) {
-                Note.Builder note = Note.builder()
-                        .pitch(Pitch.fromMidiNumber(key, bar.key()))
-                        .duration(duration)
-                        .tieStop(w.tieStop())
-                        .tieStart(w.tieStart())
-                        .staff(staff)
-                        .voice(voice);
-                if (w.value().type() != null) {
-                    note.type(w.value().type()).dots(w.value().dots());
-                }
-                if (w.value().triplet()) {
-                    note.timeModification(new TimeModification(3, 2));
-                }
-                if (notes.isEmpty()) {
-                    beams.get(i).forEach(note::addBeam);
-                    if (tuplet != null) {
-                        note.addTuplet(tuplet);
-                    }
-                }
-                notes.add(note.build());
-            }
-            measure.addElement(notes.size() == 1 ? notes.get(0) : new Chord(notes));
+            Tuplet tuplet = triplets.next(w.value());
+            measure.addElement(w.keys().isEmpty()
+                    ? restOf(w, duration, tuplet, staff, voice, mainVoice)
+                    : notesOf(w, duration, tuplet, beams.get(i), bar, staff, voice));
         }
+    }
+
+    /** Opens a tuplet bracket at the first value of a triplet and closes it after three values' worth. */
+    private static final class TripletTracker {
+        private long ticks;
+        private long length;
+
+        Tuplet next(MidiNotation.Value value) {
+            if (!value.triplet()) {
+                return null;
+            }
+            Tuplet tuplet = null;
+            if (ticks == 0) {
+                length = 3 * value.ticks();
+                tuplet = new Tuplet(1, Tuplet.Type.START, true);
+            }
+            ticks += value.ticks();
+            if (ticks >= length) {
+                tuplet = new Tuplet(1, Tuplet.Type.STOP, true);
+                ticks = 0;
+            }
+            return tuplet;
+        }
+    }
+
+    private static Rest restOf(Written w, Duration duration, Tuplet tuplet, int staff, int voice, boolean visible) {
+        Rest.Builder rest = Rest.builder().duration(duration).staff(staff).voice(voice).visible(visible);
+        if (w.value().type() != null) {
+            rest.type(w.value().type()).dots(w.value().dots());
+        }
+        if (w.value().triplet()) {
+            rest.timeModification(new TimeModification(3, 2));
+        }
+        if (tuplet != null) {
+            rest.addTuplet(tuplet);
+        }
+        return rest.build();
+    }
+
+    /** A note, or a chord of the written keys; the beams and tuplet mark belong to its first note. */
+    private static MusicElement notesOf(Written w, Duration duration, Tuplet tuplet, List<Beam> beams, Bar bar,
+                                        int staff, int voice) {
+        List<Note> notes = new ArrayList<>();
+        for (int key : w.keys()) {
+            Note.Builder note = Note.builder()
+                    .pitch(Pitch.fromMidiNumber(key, bar.key()))
+                    .duration(duration)
+                    .tieStop(w.tieStop())
+                    .tieStart(w.tieStart())
+                    .staff(staff)
+                    .voice(voice);
+            if (w.value().type() != null) {
+                note.type(w.value().type()).dots(w.value().dots());
+            }
+            if (w.value().triplet()) {
+                note.timeModification(new TimeModification(3, 2));
+            }
+            if (notes.isEmpty()) {
+                beams.forEach(note::addBeam);
+                if (tuplet != null) {
+                    note.addTuplet(tuplet);
+                }
+            }
+            notes.add(note.build());
+        }
+        return notes.size() == 1 ? notes.get(0) : new Chord(notes);
     }
 
     private void rests(List<Written> written, long from, long to, int divisions) {
