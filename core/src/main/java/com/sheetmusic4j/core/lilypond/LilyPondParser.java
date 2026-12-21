@@ -505,34 +505,58 @@ final class LilyPondParser {
     /** Skip the arguments of a Scheme-defined function up to its first music argument. */
     void skipFunctionArguments(MusicFunction function) {
         for (String type : function.argumentTypes()) {
-            if (type.contains("music") || type.contains("event") || type.contains("pitch")
-                    || type.contains("duration")) {
+            if (isMusicType(type)) {
                 return;
             }
             s.skipWhitespace();
-            char c = s.peek();
-            if (c == '#' || c == '$') {
-                s.skipScheme();
-            } else if (c == '"') {
-                s.readString();
-            } else if (c == '\\' && (s.peekCommandName().equals(MARKUP))) {
-                s.readCommandName();
-                markupReader.parseMarkupArgument();
-            } else if (c == '\\' && variables.get(s.peekCommandName()) instanceof Markup) {
-                s.readCommandName();
-            } else if (c == '{' && type.contains(MARKUP)) {
-                markupReader.parseMarkupArgument();
-            } else if (Character.isDigit(c) || c == '-' || c == '+' || c == '.') {
-                s.pos++;
-                while (!s.atEnd() && (Character.isDigit(s.peek()) || s.peek() == '.' || s.peek() == '/')) {
-                    s.pos++;
-                }
-            } else if (Character.isLetter(c)) {
-                s.readPropertyPath();
-            } else {
+            if (!skipPlainArgument(type)) {
                 return;
             }
         }
+    }
+
+    /** Whether an argument type takes music, which is read as usual rather than skipped. */
+    private static boolean isMusicType(String type) {
+        return type.contains("music") || type.contains("event") || type.contains("pitch")
+                || type.contains("duration");
+    }
+
+    /** Skips one non-music argument; false when what follows is not one. */
+    private boolean skipPlainArgument(String type) {
+        char c = s.peek();
+        if (c == '#' || c == '$') {
+            s.skipScheme();
+        } else if (c == '"') {
+            s.readString();
+        } else if (c == '\\') {
+            return skipCommandArgument();
+        } else if (c == '{' && type.contains(MARKUP)) {
+            markupReader.parseMarkupArgument();
+        } else if (Character.isDigit(c) || c == '-' || c == '+' || c == '.') {
+            s.pos++;
+            while (!s.atEnd() && (Character.isDigit(s.peek()) || s.peek() == '.' || s.peek() == '/')) {
+                s.pos++;
+            }
+        } else if (Character.isLetter(c)) {
+            s.readPropertyPath();
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    /** A {@code \markup} or a markup variable as an argument; false for any other command. */
+    private boolean skipCommandArgument() {
+        String name = s.peekCommandName();
+        if (name.equals(MARKUP)) {
+            s.readCommandName();
+            markupReader.parseMarkupArgument();
+        } else if (variables.get(name) instanceof Markup) {
+            s.readCommandName();
+        } else {
+            return false;
+        }
+        return true;
     }
 
     /** A {@code \with} block stored in a variable. */
