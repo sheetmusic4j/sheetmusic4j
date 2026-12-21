@@ -874,21 +874,26 @@ final class LilyPondScoreAssembler {
         KeySignature key = keyAt(staff, bars.get(m));
         Map<Integer, Integer> state = new HashMap<>();
         for (Piece p : notes) {
-            Ev ev = p.ev;
-            p.accidentals = new Accidental[ev.pitches.size()];
-            for (int i = 0; i < ev.pitches.size(); i++) {
-                Pitch pitch = ev.pitches.get(i);
-                boolean continuation = !p.first || (i < ev.tieStop.length && ev.tieStop[i]);
-                if (continuation) {
-                    continue;
-                }
-                int line = pitch.diatonicStepNumber();
-                int expected = state.getOrDefault(line, key.alter(pitch.step()));
-                boolean forced = i < ev.forcedAccidental.size() && ev.forcedAccidental.get(i);
-                if (pitch.alter() != expected || forced) {
-                    p.accidentals[i] = Accidental.fromAlter(pitch.alter());
-                    state.put(line, pitch.alter());
-                }
+            assignPieceAccidentals(p, key, state);
+        }
+    }
+
+    /** Shows an accidental on each pitch that differs from the key or an earlier note on its line. */
+    private static void assignPieceAccidentals(Piece p, KeySignature key, Map<Integer, Integer> state) {
+        Ev ev = p.ev;
+        p.accidentals = new Accidental[ev.pitches.size()];
+        for (int i = 0; i < ev.pitches.size(); i++) {
+            Pitch pitch = ev.pitches.get(i);
+            boolean continuation = !p.first || (i < ev.tieStop.length && ev.tieStop[i]);
+            if (continuation) {
+                continue;
+            }
+            int line = pitch.diatonicStepNumber();
+            int expected = state.getOrDefault(line, key.alter(pitch.step()));
+            boolean forced = i < ev.forcedAccidental.size() && ev.forcedAccidental.get(i);
+            if (pitch.alter() != expected || forced) {
+                p.accidentals[i] = Accidental.fromAlter(pitch.alter());
+                state.put(line, pitch.alter());
             }
         }
     }
@@ -900,43 +905,52 @@ final class LilyPondScoreAssembler {
 
     /** Beam one voice's pieces in one measure: explicit [ ] first, then automatic by beat. */
     private void assignBeams(List<Piece> measurePieces, int m) {
-        List<List<Piece>> groups = new ArrayList<>();
-        List<Piece> manual = null;
-        List<Piece> auto = new ArrayList<>();
-        int autoWindow = Integer.MIN_VALUE;
+        BeamGrouping grouping = new BeamGrouping();
         for (Piece p : measurePieces) {
-            Ev ev = p.ev;
-            if (manual == null && p.first && ev != null && ev.beamStart && beamable(p)) {
-                closeGroup(auto, groups);
-                manual = new ArrayList<>();
-            }
-            if (manual != null) {
-                if (beamable(p)) {
-                    manual.add(p);
-                }
-                if (ev != null && p.last && ev.beamEnd) {
-                    closeGroup(manual, groups);
-                    manual = null;
-                }
-                continue;
-            }
-            boolean autoOk = beamable(p) && ev.autoBeam && !inCadenza(p.start);
-            int window = autoOk ? beatWindow(p.start, m) : Integer.MIN_VALUE;
-            if (!autoOk || window != autoWindow) {
-                closeGroup(auto, groups);
-                autoWindow = window;
-            }
-            if (autoOk) {
-                auto.add(p);
-            }
+            groupPiece(p, m, grouping);
         }
-        closeGroup(auto, groups);
-        if (manual != null) {
-            closeGroup(manual, groups);
+        closeGroup(grouping.auto, grouping.groups);
+        if (grouping.manual != null) {
+            closeGroup(grouping.manual, grouping.groups);
         }
-        mergeEighthGroups(groups, m);
-        for (List<Piece> group : groups) {
+        mergeEighthGroups(grouping.groups, m);
+        for (List<Piece> group : grouping.groups) {
             applyBeams(group);
+        }
+    }
+
+    /** The beam groups found so far in a measure: the one an explicit [ is open on, and the automatic one. */
+    private static final class BeamGrouping {
+        final List<List<Piece>> groups = new ArrayList<>();
+        final List<Piece> auto = new ArrayList<>();
+        List<Piece> manual;
+        int autoWindow = Integer.MIN_VALUE;
+    }
+
+    private void groupPiece(Piece p, int m, BeamGrouping g) {
+        Ev ev = p.ev;
+        if (g.manual == null && p.first && ev != null && ev.beamStart && beamable(p)) {
+            closeGroup(g.auto, g.groups);
+            g.manual = new ArrayList<>();
+        }
+        if (g.manual != null) {
+            if (beamable(p)) {
+                g.manual.add(p);
+            }
+            if (ev != null && p.last && ev.beamEnd) {
+                closeGroup(g.manual, g.groups);
+                g.manual = null;
+            }
+            return;
+        }
+        boolean autoOk = beamable(p) && ev.autoBeam && !inCadenza(p.start);
+        int window = autoOk ? beatWindow(p.start, m) : Integer.MIN_VALUE;
+        if (!autoOk || window != g.autoWindow) {
+            closeGroup(g.auto, g.groups);
+            g.autoWindow = window;
+        }
+        if (autoOk) {
+            g.auto.add(p);
         }
     }
 
