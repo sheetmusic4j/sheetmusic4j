@@ -392,50 +392,53 @@ public final class MusicXmlReader implements ScoreReader {
                                  boolean namePrinted, boolean abbreviationPrinted) {
     }
 
-    private void readIdentification(XMLStreamReader reader, Score.Builder score) throws XMLStreamException {
+    /** Reads the children of the current element up to its end tag; the handler must read or skip each one. */
+    private void eachChild(XMLStreamReader reader, String end, ChildReader handler) throws XMLStreamException {
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                if ("creator".equals(reader.getLocalName())) {
-                    String type = reader.getAttributeValue(null, TYPE);
-                    String text = readText(reader);
-                    Creator creator = Creator.of(type, text);
-                    if (creator != null && !score.hasCreatorRole(creator.role())) {
-                        score.addCreator(creator);
-                    }
-                } else {
-                    skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && IDENTIFICATION.equals(reader.getLocalName())) {
-                break;
+                handler.read(reader.getLocalName());
+            } else if (event == XMLStreamConstants.END_ELEMENT && end.equals(reader.getLocalName())) {
+                return;
             }
         }
     }
 
-    private void readCredit(XMLStreamReader reader, Score.Builder score) throws XMLStreamException {
-        String creditType = null;
-        String creditWords = null;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "credit-type" -> {
-                        String text = creditText(reader, true);
-                        creditType = creditType != null ? creditType : text;
-                    }
-                    case "credit-words" -> {
-                        String text = creditText(reader, false);
-                        creditWords = creditWords != null ? creditWords : text;
-                    }
-                    default -> skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "credit".equals(reader.getLocalName())) {
-                break;
+    @FunctionalInterface
+    private interface ChildReader {
+        void read(String name) throws XMLStreamException;
+    }
+
+    private void readIdentification(XMLStreamReader reader, Score.Builder score) throws XMLStreamException {
+        eachChild(reader, IDENTIFICATION, name -> {
+            if (!"creator".equals(name)) {
+                skipElement(reader);
+                return;
             }
+            String type = reader.getAttributeValue(null, TYPE);
+            Creator creator = Creator.of(type, readText(reader));
+            if (creator != null && !score.hasCreatorRole(creator.role())) {
+                score.addCreator(creator);
+            }
+        });
+    }
+
+    private void readCredit(XMLStreamReader reader, Score.Builder score) throws XMLStreamException {
+        String[] credit = new String[2]; // type, words: the first of each wins
+        eachChild(reader, "credit", name -> {
+            switch (name) {
+                case "credit-type" -> credit[0] = firstNonNull(credit[0], creditText(reader, true));
+                case "credit-words" -> credit[1] = firstNonNull(credit[1], creditText(reader, false));
+                default -> skipElement(reader);
+            }
+        });
+        if (credit[0] != null && credit[1] != null) {
+            applyCredit(score, credit[0], credit[1]);
         }
-        if (creditType != null && creditWords != null) {
-            applyCredit(score, creditType, creditWords);
-        }
+    }
+
+    private static String firstNonNull(String first, String second) {
+        return first != null ? first : second;
     }
 
     /** The text of a credit element, or null when blank; a type is lower-cased. */
@@ -1447,37 +1450,30 @@ public final class MusicXmlReader implements ScoreReader {
      * entry.
      */
     private Lyric readLyric(XMLStreamReader reader) throws XMLStreamException {
-        int verse = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
-        if (verse < 1) {
-            verse = 1;
-        }
-        Syllabic syllabic = Syllabic.SINGLE;
+        int verse = Math.max(1, parseIntOr(reader.getAttributeValue(null, NUMBER), 1));
+        Syllabic[] syllabic = {Syllabic.SINGLE};
         StringBuilder text = new StringBuilder();
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case "syllabic" -> syllabic = Syllabic.fromXml(readText(reader));
-                    case TEXT -> {
-                        String chunk = readText(reader);
-                        if (chunk != null && !chunk.isEmpty()) {
-                            if (!text.isEmpty()) {
-                                text.append(' ');
-                            }
-                            text.append(chunk);
-                        }
-                    }
-                    default -> skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && LYRIC.equals(reader.getLocalName())) {
-                break;
+        eachChild(reader, LYRIC, name -> {
+            if (name.equals("syllabic")) {
+                syllabic[0] = Syllabic.fromXml(readText(reader));
+            } else if (name.equals(TEXT)) {
+                appendLyricChunk(text, readText(reader));
+            } else {
+                skipElement(reader);
             }
-        }
+        });
         String result = text.toString().trim();
-        if (result.isEmpty()) {
-            return null;
+        return result.isEmpty() ? null : new Lyric(result, syllabic[0], verse);
+    }
+
+    /** Joins the pieces of a syllable ({@code <text>} elements), a space apart. */
+    private static void appendLyricChunk(StringBuilder text, String chunk) {
+        if (chunk != null && !chunk.isEmpty()) {
+            if (!text.isEmpty()) {
+                text.append(' ');
+            }
+            text.append(chunk);
         }
-        return new Lyric(result, syllabic, verse);
     }
 
     private static Accidental parseAccidental(String value) {

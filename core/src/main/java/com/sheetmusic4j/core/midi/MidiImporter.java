@@ -280,8 +280,7 @@ public final class MidiImporter implements ScoreReader {
         List<Clef> clefs = new ArrayList<>();
         for (NoteTrack staff : staves) {
             staffVoices.add(voices(closeGaps(staff.notes(), bars, divisions)));
-            double average = staff.notes().stream().mapToInt(TimedNote::key).average().orElse(60);
-            clefs.add(average < 60 ? new Clef(ClefSign.F, 4) : Clef.treble());
+            clefs.add(clefFor(staff));
         }
 
         for (int m = 0; m < bars.size(); m++) {
@@ -299,7 +298,7 @@ public final class MidiImporter implements ScoreReader {
                     measure.addElement(new Direction(
                             new DirectionType.Metronome(NoteType.QUARTER, false, meta.tempo), Placement.ABOVE));
                 }
-            } else if (!bars.get(m - 1).key().equals(bar.key()) || !bars.get(m - 1).time().equals(bar.time())) {
+            } else if (signaturesChanged(bars.get(m - 1), bar)) {
                 measure.attributes(Attributes.builder().keySignature(bar.key()).timeSignature(bar.time()).build());
             }
             fillVoices(measure, bar, staffVoices, divisions);
@@ -309,6 +308,16 @@ public final class MidiImporter implements ScoreReader {
             part.addMeasure(measure.build());
         }
         return part.build();
+    }
+
+    private static boolean signaturesChanged(Bar previous, Bar bar) {
+        return !previous.key().equals(bar.key()) || !previous.time().equals(bar.time());
+    }
+
+    /** Bass clef for a staff whose notes lie mostly below middle C. */
+    private static Clef clefFor(NoteTrack staff) {
+        double average = staff.notes().stream().mapToInt(TimedNote::key).average().orElse(60);
+        return average < 60 ? new Clef(ClefSign.F, 4) : Clef.treble();
     }
 
     /** Every voice of every staff in the bar; a staff without notes still has its one voice of rests. */
