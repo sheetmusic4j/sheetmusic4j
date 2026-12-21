@@ -155,7 +155,7 @@ final class LyLyrics {
                 // An extender (the previous syllable lasts over a melisma) or a bar check: no syllable.
             }
             default -> {
-                String text = word.replaceAll("(?<=\\D)\\d+\\.*(\\*\\d+(/\\d+)?)?$", "");
+                String text = word.replaceAll("(?<=\\D)\\d++\\.*+(?:\\*\\d++(?:/\\d++)?+)?+$", "");
                 if (!text.isEmpty() && !text.matches("\\d+\\.*")) {
                     out.add(LyMusic.Syllable.of(text.replace('_', ' ').replace("~", "\u203f")));
                 }

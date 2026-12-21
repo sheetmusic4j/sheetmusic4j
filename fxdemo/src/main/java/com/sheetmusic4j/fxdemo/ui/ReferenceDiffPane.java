@@ -2,6 +2,7 @@ package com.sheetmusic4j.fxdemo.ui;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -129,7 +130,7 @@ public final class ReferenceDiffPane {
         thread.start();
     }
 
-    private static Path compare(String name, Path pdfPath, Score score) throws Exception {
+    private static Path compare(String name, Path pdfPath, Score score) throws IOException {
         OptionalInt count = PdfRasterizer.pageCount(pdfPath);
         if (count.isEmpty()) {
             throw new IllegalStateException("PDFBox unavailable; cannot rasterize " + pdfPath);

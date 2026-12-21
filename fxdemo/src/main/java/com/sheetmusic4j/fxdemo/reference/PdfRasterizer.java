@@ -128,7 +128,7 @@ public final class PdfRasterizer {
         }
     }
 
-    private static Object loadDocument(File file) throws Exception {
+    private static Object loadDocument(File file) throws ReflectiveOperationException {
         try {
             // PDFBox 3.x
             Class<?> loaderClass = Class.forName("org.apache.pdfbox.Loader");
