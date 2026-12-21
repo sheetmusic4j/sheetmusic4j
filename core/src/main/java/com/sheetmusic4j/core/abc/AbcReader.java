@@ -187,60 +187,12 @@ public final class AbcReader implements ScoreReader {
     private void parseTune(Score.Builder score, List<String> tuneLines, int fallbackIndex) {
         TuneHeader header = new TuneHeader();
         header.referenceNumber = fallbackIndex;
-        int cursor = 0;
-        // Header phase: everything up to (and including) K:.
-        boolean bodyStarted = false;
-        while (cursor < tuneLines.size()) {
-            String line = tuneLines.get(cursor);
-            if (isInfoField(line)) {
-                char field = line.charAt(0);
-                String value = line.substring(2).trim();
-                applyHeaderField(header, field, value);
-                cursor++;
-                if (field == 'K') {
-                    bodyStarted = true;
-                    break;
-                }
-            } else {
-                // Body reached without an explicit K: — apply defaults.
-                break;
-            }
-        }
-        if (!bodyStarted && header.key == null) {
-            header.key = KeySignature.cMajor();
-        }
-
-        // Body phase.
+        int bodyStart = readHeader(header, tuneLines);
         AbcBodyParser body = new AbcBodyParser(header, fallbackIndex == 1);
-        while (cursor < tuneLines.size()) {
-            String line = tuneLines.get(cursor);
-            cursor++;
-            if (line == null || isBlank(line)) {
-                continue;
+        for (String line : tuneLines.subList(bodyStart, tuneLines.size())) {
+            if (line != null && !isBlank(line)) {
+                readBodyLine(body, line);
             }
-            if (isInfoField(line)) {
-                char field = line.charAt(0);
-                String value = line.substring(2);
-                if (field == 'w') {
-                    body.applyLyrics(value.trim());
-                } else if (field == 'W') {
-                    // Uppercase W: is the ABC "words after tune" field:
-                    // free-form verse text that renders below the last
-                    // system rather than aligning to individual notes.
-                    // By convention a single leading space after the colon
-                    // is presentational and stripped.
-                    String w = value;
-                    if (w.startsWith(" ")) {
-                        w = w.substring(1);
-                    }
-                    body.addPostTuneText(w);
-                } else if (field == 'K' || field == 'M' || field == 'L' || field == 'Q' || field == 'T') {
-                    body.applyMidTuneField(field, value.trim());
-                }
-                // Other mid-tune info fields (V:, N:, ...) are ignored.
-                continue;
-            }
-            body.parseLine(line);
         }
         body.finish();
 
@@ -248,9 +200,52 @@ public final class AbcReader implements ScoreReader {
         if (part != null) {
             score.addPart(part);
         }
-        // Score-level metadata is taken from the first tune's header. Later
-        // tunes add creators/titles only when the score-level fields are
-        // still unset, to avoid clobbering.
+        addMetadata(score, header);
+    }
+
+    /** Applies the header fields, up to and including {@code K:}; returns the index of the first body line. */
+    private int readHeader(TuneHeader header, List<String> tuneLines) {
+        int cursor = 0;
+        boolean bodyStarted = false;
+        while (cursor < tuneLines.size() && isInfoField(tuneLines.get(cursor))) {
+            String line = tuneLines.get(cursor++);
+            applyHeaderField(header, line.charAt(0), line.substring(2).trim());
+            if (line.charAt(0) == 'K') {
+                bodyStarted = true;
+                break;
+            }
+        }
+        // A body reached without an explicit K: gets the defaults.
+        if (!bodyStarted && header.key == null) {
+            header.key = KeySignature.cMajor();
+        }
+        return cursor;
+    }
+
+    private static void readBodyLine(AbcBodyParser body, String line) {
+        if (!isInfoField(line)) {
+            body.parseLine(line);
+            return;
+        }
+        char field = line.charAt(0);
+        String value = line.substring(2);
+        if (field == 'w') {
+            body.applyLyrics(value.trim());
+        } else if (field == 'W') {
+            // Uppercase W: is the ABC "words after tune" field: free-form verse text that renders below the last
+            // system rather than aligning to notes. A single leading space after the colon is presentational.
+            body.addPostTuneText(value.startsWith(" ") ? value.substring(1) : value);
+        } else if ("KMLQT".indexOf(field) >= 0) {
+            body.applyMidTuneField(field, value.trim());
+        }
+        // Other mid-tune info fields (V:, N:, ...) are ignored.
+    }
+
+    /**
+     * Score-level metadata is taken from the first tune's header; later tunes add creators and titles only when
+     * the score-level fields are still unset, to avoid clobbering.
+     */
+    private static void addMetadata(Score.Builder score, TuneHeader header) {
         if (score.build().workTitle().isEmpty() && header.title != null) {
             score.workTitle(header.title);
         }
