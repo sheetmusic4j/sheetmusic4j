@@ -997,350 +997,450 @@ public final class AbcReader implements ScoreReader {
                 lyricBarStarts.clear();
             }
             lyricVerse = 0;
-            int i = 0;
-            int n = work.length();
-            boolean lastWasNote = false;
-            while (i < n) {
-                char c = work.charAt(i);
-                if (c == ' ' || c == '\t') {
-                    // Whitespace is the primary ABC beam break: end whatever
-                    // beam group is in progress.
-                    i++;
-                    lastWasNote = false;
-                    flushBeamGroup();
-                    continue;
-                }
+            Line cur = new Line(work);
+            while (cur.i < cur.n) {
+                char c = cur.work.charAt(cur.i);
                 if (c == '%') {
                     break;
                 }
-                if (c == '|' || c == ':' || (c == '[' && i + 1 < n && work.charAt(i + 1) == '|')) {
-                    // Bar line: '|', '||', '|]', '|:', ':|', '::', or a
-                    // decorative leading '[|' (thick-thin mark occasionally
-                    // used to open a tune) - never a chord, even though it
-                    // starts with '['.
-                    int j = i;
-                    while (j < n && (work.charAt(j) == '|' || work.charAt(j) == ':'
-                            || work.charAt(j) == ']' || work.charAt(j) == '[')) {
-                        // A '[' beyond the very first character could be an
-                        // inline field abutting the barline with no space
-                        // (e.g. "|[K:D]") - stop before swallowing it.
-                        // Nor the '[' of an ending, as in ":|[2".
-                        if (j > i && work.charAt(j) == '[' && (isInlineField(work, j)
-                                || j + 1 < n && Character.isDigit(work.charAt(j + 1)))) {
-                            break;
-                        }
-                        j++;
-                    }
-                    String token = work.substring(i, j);
-                    // A first/second-ending number immediately follows some
-                    // bar tokens (e.g. "|1", ":|2") with no separating space.
-                    int k = j;
-                    while (k < n && Character.isDigit(work.charAt(k))) {
-                        k++;
-                    }
-                    String endingLabel = k > j ? work.substring(j, k) : null;
-                    closeChordIfOpen();
-                    flushBeamGroup();
-                    applyBarToken(token);
-                    lyricBarStarts.add(lyricNoteAnchors.size());
-                    // A bar in the middle of a body closes the current
-                    // measure and starts a new one.
-                    closeMeasure();
-                    // Any bar line but a plain one closes a first or second ending.
-                    if (!"|".equals(token)) {
-                        currentEndingLabel = null;
-                    }
-                    if (endingLabel != null) {
-                        currentEndingLabel = endingLabel;
-                    }
-                    startMeasure();
-                    lastWasNote = false;
-                    i = k;
-                    continue;
+                if (!readToken(cur, c)) {
+                    // Unknown character - skip conservatively.
+                    cur.i++;
                 }
-                if (c == '[' && isInlineField(work, i)) {
-                    // Inline field like [K:...], [M:...], [L:...], [Q:...]
-                    int close = work.indexOf(']', i);
-                    if (close < 0) {
-                        i = n;
-                        continue;
-                    }
-                    String content = work.substring(i + 1, close);
-                    if (content.length() >= 2 && content.charAt(1) == ':') {
-                        applyMidTuneField(content.charAt(0), content.substring(2).trim());
-                    }
-                    i = close + 1;
-                    lastWasNote = false;
-                    continue;
-                }
-                if (c == '[' && i + 1 < n && Character.isDigit(work.charAt(i + 1))) {
-                    // A first/second-ending marker ("[1", "[2", ...) landing
-                    // at the start of a fresh line, with no preceding bar
-                    // token on this same line for the bar-line scan above to
-                    // fuse it with (the usual case, e.g. "...D2:|[1 ...", is
-                    // already handled there). currentMeasure was already
-                    // started - by the previous line's closing bar - and
-                    // stamped with the *previous* ending label before this
-                    // marker was seen, so it needs updating directly too, not
-                    // just currentEndingLabel for measures still to come.
-                    int j = i + 1;
-                    while (j < n && Character.isDigit(work.charAt(j))) {
-                        j++;
-                    }
-                    currentEndingLabel = work.substring(i + 1, j);
-                    if (currentMeasure != null) {
-                        currentMeasure.ending = currentEndingLabel;
-                    }
-                    i = j;
-                    lastWasNote = false;
-                    continue;
-                }
-                if (c == '[') {
-                    // Start of a chord.
-                    closeChordIfOpen();
-                    inChord = true;
-                    chordNotes.clear();
-                    i++;
-                    continue;
-                }
-                if (c == ']') {
-                    // "[CEG]4": a length after the chord applies to all of its notes.
-                    AbcNoteLength.Parsed length = AbcNoteLength.parseSuffix(work, i + 1);
-                    if (inChord) {
-                        scaleChord(length.multiplier());
-                    }
-                    closeChordIfOpen();
-                    i += 1 + length.consumed();
-                    lastWasNote = false;
-                    continue;
-                }
-                if (c == '(') {
-                    // Could be tuplet "(3", "(2:3", "(3:2:6" or a slur "("
-                    if (i + 1 < n && Character.isDigit(work.charAt(i + 1))) {
-                        int j = i + 1;
-                        int actual = 0;
-                        while (j < n && Character.isDigit(work.charAt(j))) {
-                            actual = actual * 10 + (work.charAt(j) - '0');
-                            j++;
-                        }
-                        int normal = defaultNormalNotes(actual, timeSignature);
-                        int count = actual;
-                        if (j < n && work.charAt(j) == ':') {
-                            // (p:q:r
-                            j++;
-                            int val = 0;
-                            boolean hasVal = false;
-                            while (j < n && Character.isDigit(work.charAt(j))) {
-                                val = val * 10 + (work.charAt(j) - '0');
-                                hasVal = true;
-                                j++;
-                            }
-                            if (hasVal) {
-                                normal = val;
-                            }
-                            if (j < n && work.charAt(j) == ':') {
-                                j++;
-                                int val2 = 0;
-                                boolean hasVal2 = false;
-                                while (j < n && Character.isDigit(work.charAt(j))) {
-                                    val2 = val2 * 10 + (work.charAt(j) - '0');
-                                    hasVal2 = true;
-                                    j++;
-                                }
-                                if (hasVal2) {
-                                    count = val2;
-                                }
-                            }
-                        }
-                        tupletActualNotes = actual;
-                        tupletNormalNotes = normal;
-                        tupletCountRemaining = count;
-                        tupletStartPending = true;
-                        tupletBracket = !tupletRunBeamsCleanly(work, j, count);
-                        tupletNumberCounter++;
-                        currentTupletNumber = tupletNumberCounter;
-                        i = j;
-                        continue;
-                    }
-                    slurDepth++;
-                    // Attach slur start to the next emitted note by remembering
-                    // depth changes on a per-note basis.
-                    pendingSlurStart = true;
-                    i++;
-                    continue;
-                }
-                if (c == ')') {
-                    if (slurDepth > 0) {
-                        slurDepth--;
-                        // Retroactively attach the slur stop to the last
-                        // emitted note (ABC convention: ')' closes the slur
-                        // that ends on the note immediately preceding it).
-                        setLastNoteSlurStop();
-                    }
-                    i++;
-                    continue;
-                }
-                if (c == '{') {
-                    // Grace notes: one or more small ornamental pitches
-                    // played before the next real note. Captured as plain
-                    // pitches (their own length markers are ignored - grace
-                    // notes always render as small flagged/beamed eighths)
-                    // and attached to whichever note is emitted next.
-                    int close = work.indexOf('}', i);
-                    String content = close < 0 ? work.substring(i + 1) : work.substring(i + 1, close);
-                    pendingGraceNotes.clear();
-                    int gi = 0;
-                    int gn = content.length();
-                    while (gi < gn) {
-                        char gc = content.charAt(gi);
-                        if (isNoteStartChar(gc)) {
-                            ParsedNote parsed = parseNote(content, gi);
-                            gi = parsed.consumed;
-                            if (!parsed.isRest) {
-                                pendingGraceNotes.add(new Pitch(parsed.step, parsed.octave, parsed.alter));
-                            }
-                        } else {
-                            gi++;
-                        }
-                    }
-                    i = close < 0 ? n : close + 1;
-                    continue;
-                }
-                if (c == '"') {
-                    // Guitar chord symbol (e.g. "Gm7") or a positioned
-                    // annotation string (e.g. "^fine", free text).
-                    int close = work.indexOf('"', i + 1);
-                    String content = close < 0 ? work.substring(i + 1) : work.substring(i + 1, close);
-                    Harmony harmony = parseChordSymbol(content);
-                    if (harmony != null) {
-                        pendingElements.add(harmony);
-                    } else if (content.length() > 1 && "^_<>@".indexOf(content.charAt(0)) >= 0) {
-                        // '_' places the words below the staff; we have no left or right of a note.
-                        pendingElements.add(new Direction(
-                                new DirectionType.Words(content.substring(1), false, false),
-                                content.charAt(0) == '_' ? Placement.BELOW : Placement.ABOVE));
-                    }
-                    i = close < 0 ? n : close + 1;
-                    continue;
-                }
-                if (c == '!' || c == '+') {
-                    // Decoration wrapped in the same delimiter.
-                    int close = work.indexOf(c, i + 1);
-                    if (close >= 0) {
-                        Articulation decoration = switch (work.substring(i + 1, close)) {
-                            case "fermata" -> Articulation.FERMATA;
-                            case "tenuto" -> Articulation.TENUTO;
-                            case "accent", ">", "emphasis" -> Articulation.ACCENT;
-                            case "wedge" -> Articulation.STACCATISSIMO;
-                            case "^", "marcato" -> Articulation.MARCATO;
-                            default -> null;
-                        };
-                        DirectionType direction = directionDecoration(work.substring(i + 1, close));
-                        if (direction != null) {
-                            pendingElements.add(new Direction(direction,
-                                    com.sheetmusic4j.core.model.Placement.DEFAULT));
-                        }
-                        if (decoration != null) {
-                            pendingArticulations.add(decoration);
-                        }
-                    }
-                    i = close < 0 ? n : close + 1;
-                    continue;
-                }
-                if (c == '.' || c == '~' || c == 'H' || c == 'L' || c == 'M'
-                        || c == 'O' || c == 'P' || c == 'R' || c == 'S'
-                        || c == 'T' || c == 'u' || c == 'v') {
-                    // ABC shorthand decorations attached to the following
-                    // note. Only consume when clearly a decoration prefix
-                    // (single char followed by a note letter or accidental).
-                    // Beware: capital A-G are note letters — do NOT skip those.
-                    // '.', '~', 'u', 'v', 'H' map to a known Articulation; L, M,
-                    // O, P, R, S, T are legacy decorations with no model
-                    // representation yet and are just consumed. We check the
-                    // next char: if it's a note letter/accidental/octave-mark,
-                    // we treat as a decoration; otherwise fall through so
-                    // unrelated characters aren't lost.
-                    if (i + 1 < n && isNoteStartChar(work.charAt(i + 1))) {
-                        Articulation articulation = switch (c) {
-                            case '.' -> Articulation.STACCATO;
-                            case '~' -> Articulation.ROLL;
-                            case 'v' -> Articulation.DOWN_BOW;
-                            case 'u' -> Articulation.UP_BOW;
-                            case 'H' -> Articulation.FERMATA;
-                            default -> null;
-                        };
-                        if (articulation != null) {
-                            pendingArticulations.add(articulation);
-                        }
-                        i++;
-                        continue;
-                    }
-                }
-                if (c == '>' || c == '<') {
-                    // Broken rhythm applied to the just-emitted note and the
-                    // next note. Repeating the marker (">>", "<<<", ...)
-                    // double/triple-dots instead of just single-dotting, so
-                    // count the run of identical markers and apply the
-                    // compound ratio once rather than the single-dot ratio
-                    // once per character.
-                    char marker = c;
-                    int j = i;
-                    while (j < n && work.charAt(j) == marker) {
-                        j++;
-                    }
-                    int count = Math.min(j - i, 20);
-                    if (lastWasNote) {
-                        long pow = 1L << count;
-                        Fraction longer = Fraction.of(2 * pow - 1, pow);
-                        Fraction shorter = Fraction.of(1, pow);
-                        if (marker == '>') {
-                            applyBrokenRhythmLeft(longer);
-                            nextLengthMultiplier = shorter;
-                        } else {
-                            applyBrokenRhythmLeft(shorter);
-                            nextLengthMultiplier = longer;
-                        }
-                    }
-                    i = j;
-                    continue;
-                }
-                if (c == '-') {
-                    // Tie start on the previously emitted note.
-                    if (lastWasNote) {
-                        setLastNoteTieStart();
-                    }
-                    i++;
-                    tieToNext = true;
-                    continue;
-                }
-                if (c == '&') {
-                    // Voice overlay — MVP treats as end-of-line and continues
-                    // in the same measure. Consume.
-                    i++;
-                    continue;
-                }
-                if (c == '\\') {
-                    i++;
-                    continue;
-                }
-                if (isNoteStartChar(c) || c == 'z' || c == 'x' || c == 'Z' || c == 'X') {
-                    ParsedNote parsed = parseNote(work, i);
-                    i = parsed.consumed;
-                    if (parsed.isRest) {
-                        emitRest(parsed);
-                        // A rest breaks the beam group it interrupts.
-                        flushBeamGroup();
-                    } else {
-                        emitNote(parsed);
-                    }
-                    lastWasNote = true;
-                    continue;
-                }
-                // Unknown character — skip conservatively.
-                i++;
             }
             flushBeamGroup();
         }
+
+        /** Reads the token starting at the cursor; false when none is recognised there. */
+        private boolean readToken(Line cur, char c) {
+            return handleWhitespace(cur, c)
+                    || handleBarLine(cur, c)
+                    || handleInlineField(cur, c)
+                    || handleEndingMarker(cur, c)
+                    || handleChordStart(cur, c)
+                    || handleChordEnd(cur, c)
+                    || handleTupletOrSlurStart(cur, c)
+                    || handleSlurEnd(cur, c)
+                    || handleGraceNotes(cur, c)
+                    || handleQuotedText(cur, c)
+                    || handleDecoration(cur, c)
+                    || handleShorthandDecoration(cur, c)
+                    || handleBrokenRhythm(cur, c)
+                    || handleTie(cur, c)
+                    || handleOverlay(cur, c)
+                    || handleBackslash(cur, c)
+                    || handleNote(cur, c);
+        }
+
+        /** The line of music being read: the text, the position in it, and whether a note was just read. */
+        private static final class Line {
+            final String work;
+            final int n;
+            int i;
+            boolean lastWasNote;
+
+            Line(String work) {
+                this.work = work;
+                this.n = work.length();
+            }
+        }
+
+        private boolean handleWhitespace(Line cur, char c) {
+            if (!(c == ' ' || c == '\t')) {
+                return false;
+            }
+            // Whitespace is the primary ABC beam break: end whatever
+            // beam group is in progress.
+            cur.i++;
+            cur.lastWasNote = false;
+            flushBeamGroup();
+            return true;
+        }
+
+        private boolean handleBarLine(Line cur, char c) {
+            if (!(c == '|' || c == ':' || (c == '[' && cur.i + 1 < cur.n && cur.work.charAt(cur.i + 1) == '|'))) {
+                return false;
+            }
+            // Bar line: '|', '||', '|]', '|:', ':|', '::', or a
+            // decorative leading '[|' (thick-thin mark occasionally
+            // used to open a tune) - never a chord, even though it
+            // starts with '['.
+            int j = cur.i;
+            while (j < cur.n && (cur.work.charAt(j) == '|' || cur.work.charAt(j) == ':'
+                    || cur.work.charAt(j) == ']' || cur.work.charAt(j) == '[')) {
+                // A '[' beyond the very first character could be an
+                // inline field abutting the barline with no space
+                // (e.g. "|[K:D]") - stop before swallowing it.
+                // Nor the '[' of an ending, as in ":|[2".
+                if (j > cur.i && cur.work.charAt(j) == '[' && (isInlineField(cur.work, j)
+                        || j + 1 < cur.n && Character.isDigit(cur.work.charAt(j + 1)))) {
+                    break;
+                }
+                j++;
+            }
+            String token = cur.work.substring(cur.i, j);
+            // A first/second-ending number immediately follows some
+            // bar tokens (e.g. "|1", ":|2") with no separating space.
+            int k = j;
+            while (k < cur.n && Character.isDigit(cur.work.charAt(k))) {
+                k++;
+            }
+            String endingLabel = k > j ? cur.work.substring(j, k) : null;
+            closeChordIfOpen();
+            flushBeamGroup();
+            applyBarToken(token);
+            lyricBarStarts.add(lyricNoteAnchors.size());
+            // A bar in the middle of a body closes the current
+            // measure and starts a new one.
+            closeMeasure();
+            // Any bar line but a plain one closes a first or second ending.
+            if (!"|".equals(token)) {
+                currentEndingLabel = null;
+            }
+            if (endingLabel != null) {
+                currentEndingLabel = endingLabel;
+            }
+            startMeasure();
+            cur.lastWasNote = false;
+            cur.i = k;
+            return true;
+        }
+
+        private boolean handleInlineField(Line cur, char c) {
+            if (!(c == '[' && isInlineField(cur.work, cur.i))) {
+                return false;
+            }
+            // Inline field like [K:...], [M:...], [L:...], [Q:...]
+            int close = cur.work.indexOf(']', cur.i);
+            if (close < 0) {
+                cur.i = cur.n;
+                return true;
+            }
+            String content = cur.work.substring(cur.i + 1, close);
+            if (content.length() >= 2 && content.charAt(1) == ':') {
+                applyMidTuneField(content.charAt(0), content.substring(2).trim());
+            }
+            cur.i = close + 1;
+            cur.lastWasNote = false;
+            return true;
+        }
+
+        private boolean handleEndingMarker(Line cur, char c) {
+            if (!(c == '[' && cur.i + 1 < cur.n && Character.isDigit(cur.work.charAt(cur.i + 1)))) {
+                return false;
+            }
+            // A first/second-ending marker ("[1", "[2", ...) landing
+            // at the start of a fresh line, with no preceding bar
+            // token on this same line for the bar-line scan above to
+            // fuse it with (the usual case, e.g. "...D2:|[1 ...", is
+            // already handled there). currentMeasure was already
+            // started - by the previous line's closing bar - and
+            // stamped with the *previous* ending label before this
+            // marker was seen, so it needs updating directly too, not
+            // just currentEndingLabel for measures still to come.
+            int j = cur.i + 1;
+            while (j < cur.n && Character.isDigit(cur.work.charAt(j))) {
+                j++;
+            }
+            currentEndingLabel = cur.work.substring(cur.i + 1, j);
+            if (currentMeasure != null) {
+                currentMeasure.ending = currentEndingLabel;
+            }
+            cur.i = j;
+            cur.lastWasNote = false;
+            return true;
+        }
+
+        private boolean handleChordStart(Line cur, char c) {
+            if (!(c == '[')) {
+                return false;
+            }
+            // Start of a chord.
+            closeChordIfOpen();
+            inChord = true;
+            chordNotes.clear();
+            cur.i++;
+            return true;
+        }
+
+        private boolean handleChordEnd(Line cur, char c) {
+            if (!(c == ']')) {
+                return false;
+            }
+            // "[CEG]4": a length after the chord applies to all of its notes.
+            AbcNoteLength.Parsed length = AbcNoteLength.parseSuffix(cur.work, cur.i + 1);
+            if (inChord) {
+                scaleChord(length.multiplier());
+            }
+            closeChordIfOpen();
+            cur.i += 1 + length.consumed();
+            cur.lastWasNote = false;
+            return true;
+        }
+
+        private boolean handleTupletOrSlurStart(Line cur, char c) {
+            if (c != '(') {
+                return false;
+            }
+            // A tuplet "(3", "(2:3" or "(3:2:6", or else a slur "(".
+            if (cur.i + 1 < cur.n && Character.isDigit(cur.work.charAt(cur.i + 1))) {
+                startTuplet(cur);
+                return true;
+            }
+            slurDepth++;
+            // Attach the slur start to the next emitted note by remembering depth changes per note.
+            pendingSlurStart = true;
+            cur.i++;
+            return true;
+        }
+
+        /** A number read from a line and the position after it; the value is -1 when no digit was there. */
+        private record Number(int value, int end) {
+        }
+
+        private static Number numberAt(String text, int from) {
+            int end = from;
+            int value = 0;
+            while (end < text.length() && Character.isDigit(text.charAt(end))) {
+                value = value * 10 + (text.charAt(end) - '0');
+                end++;
+            }
+            return new Number(end > from ? value : -1, end);
+        }
+
+        /** {@code (p:q:r}: p notes in the time of q (a default for the meter), over the next r notes. */
+        private void startTuplet(Line cur) {
+            Number actualNumber = numberAt(cur.work, cur.i + 1);
+            int actual = actualNumber.value();
+            int normal = defaultNormalNotes(actual, timeSignature);
+            int count = actual;
+            int j = actualNumber.end();
+            if (j < cur.n && cur.work.charAt(j) == ':') {
+                Number second = numberAt(cur.work, j + 1);
+                j = second.end();
+                normal = second.value() >= 0 ? second.value() : normal;
+                if (j < cur.n && cur.work.charAt(j) == ':') {
+                    Number third = numberAt(cur.work, j + 1);
+                    j = third.end();
+                    count = third.value() >= 0 ? third.value() : count;
+                }
+            }
+            tupletActualNotes = actual;
+            tupletNormalNotes = normal;
+            tupletCountRemaining = count;
+            tupletStartPending = true;
+            tupletBracket = !tupletRunBeamsCleanly(cur.work, j, count);
+            tupletNumberCounter++;
+            currentTupletNumber = tupletNumberCounter;
+            cur.i = j;
+        }
+
+        private boolean handleSlurEnd(Line cur, char c) {
+            if (!(c == ')')) {
+                return false;
+            }
+            if (slurDepth > 0) {
+                slurDepth--;
+                // Retroactively attach the slur stop to the last
+                // emitted note (ABC convention: ')' closes the slur
+                // that ends on the note immediately preceding it).
+                setLastNoteSlurStop();
+            }
+            cur.i++;
+            return true;
+        }
+
+        private boolean handleGraceNotes(Line cur, char c) {
+            if (!(c == '{')) {
+                return false;
+            }
+            // Grace notes: one or more small ornamental pitches
+            // played before the next real note. Captured as plain
+            // pitches (their own length markers are ignored - grace
+            // notes always render as small flagged/beamed eighths)
+            // and attached to whichever note is emitted next.
+            int close = cur.work.indexOf('}', cur.i);
+            String content = close < 0 ? cur.work.substring(cur.i + 1) : cur.work.substring(cur.i + 1, close);
+            pendingGraceNotes.clear();
+            int gi = 0;
+            int gn = content.length();
+            while (gi < gn) {
+                char gc = content.charAt(gi);
+                if (isNoteStartChar(gc)) {
+                    ParsedNote parsed = parseNote(content, gi);
+                    gi = parsed.consumed;
+                    if (!parsed.isRest) {
+                        pendingGraceNotes.add(new Pitch(parsed.step, parsed.octave, parsed.alter));
+                    }
+                } else {
+                    gi++;
+                }
+            }
+            cur.i = close < 0 ? cur.n : close + 1;
+            return true;
+        }
+
+        private boolean handleQuotedText(Line cur, char c) {
+            if (!(c == '"')) {
+                return false;
+            }
+            // Guitar chord symbol (e.g. "Gm7") or a positioned
+            // annotation string (e.g. "^fine", free text).
+            int close = cur.work.indexOf('"', cur.i + 1);
+            String content = close < 0 ? cur.work.substring(cur.i + 1) : cur.work.substring(cur.i + 1, close);
+            Harmony harmony = parseChordSymbol(content);
+            if (harmony != null) {
+                pendingElements.add(harmony);
+            } else if (content.length() > 1 && "^_<>@".indexOf(content.charAt(0)) >= 0) {
+                // '_' places the words below the staff; we have no left or right of a note.
+                pendingElements.add(new Direction(
+                        new DirectionType.Words(content.substring(1), false, false),
+                        content.charAt(0) == '_' ? Placement.BELOW : Placement.ABOVE));
+            }
+            cur.i = close < 0 ? cur.n : close + 1;
+            return true;
+        }
+
+        private boolean handleDecoration(Line cur, char c) {
+            if (!(c == '!' || c == '+')) {
+                return false;
+            }
+            // Decoration wrapped in the same delimiter.
+            int close = cur.work.indexOf(c, cur.i + 1);
+            if (close >= 0) {
+                Articulation decoration = switch (cur.work.substring(cur.i + 1, close)) {
+                    case "fermata" -> Articulation.FERMATA;
+                    case "tenuto" -> Articulation.TENUTO;
+                    case "accent", ">", "emphasis" -> Articulation.ACCENT;
+                    case "wedge" -> Articulation.STACCATISSIMO;
+                    case "^", "marcato" -> Articulation.MARCATO;
+                    default -> null;
+                };
+                DirectionType direction = directionDecoration(cur.work.substring(cur.i + 1, close));
+                if (direction != null) {
+                    pendingElements.add(new Direction(direction,
+                            com.sheetmusic4j.core.model.Placement.DEFAULT));
+                }
+                if (decoration != null) {
+                    pendingArticulations.add(decoration);
+                }
+            }
+            cur.i = close < 0 ? cur.n : close + 1;
+            return true;
+        }
+
+        private boolean handleShorthandDecoration(Line cur, char c) {
+            if (!(c == '.' || c == '~' || c == 'H' || c == 'L' || c == 'M' || c == 'O' || c == 'P' || c == 'R' || c == 'S' || c == 'T' || c == 'u' || c == 'v')) {
+                return false;
+            }
+            // ABC shorthand decorations attached to the following
+            // note. Only consume when clearly a decoration prefix
+            // (single char followed by a note letter or accidental).
+            // Beware: capital A-G are note letters — do NOT skip those.
+            // '.', '~', 'u', 'v', 'H' map to a known Articulation; L, M,
+            // O, P, R, S, T are legacy decorations with no model
+            // representation yet and are just consumed. We check the
+            // next char: if it's a note letter/accidental/octave-mark,
+            // we treat as a decoration; otherwise fall through so
+            // unrelated characters aren't lost.
+            if (cur.i + 1 < cur.n && isNoteStartChar(cur.work.charAt(cur.i + 1))) {
+                Articulation articulation = switch (c) {
+                    case '.' -> Articulation.STACCATO;
+                    case '~' -> Articulation.ROLL;
+                    case 'v' -> Articulation.DOWN_BOW;
+                    case 'u' -> Articulation.UP_BOW;
+                    case 'H' -> Articulation.FERMATA;
+                    default -> null;
+                };
+                if (articulation != null) {
+                    pendingArticulations.add(articulation);
+                }
+                cur.i++;
+                return true;
+            }
+            return false;
+        }
+
+        private boolean handleBrokenRhythm(Line cur, char c) {
+            if (!(c == '>' || c == '<')) {
+                return false;
+            }
+            // Broken rhythm applied to the just-emitted note and the
+            // next note. Repeating the marker (">>", "<<<", ...)
+            // double/triple-dots instead of just single-dotting, so
+            // count the run of identical markers and apply the
+            // compound ratio once rather than the single-dot ratio
+            // once per character.
+            char marker = c;
+            int j = cur.i;
+            while (j < cur.n && cur.work.charAt(j) == marker) {
+                j++;
+            }
+            int count = Math.min(j - cur.i, 20);
+            if (cur.lastWasNote) {
+                long pow = 1L << count;
+                Fraction longer = Fraction.of(2 * pow - 1, pow);
+                Fraction shorter = Fraction.of(1, pow);
+                if (marker == '>') {
+                    applyBrokenRhythmLeft(longer);
+                    nextLengthMultiplier = shorter;
+                } else {
+                    applyBrokenRhythmLeft(shorter);
+                    nextLengthMultiplier = longer;
+                }
+            }
+            cur.i = j;
+            return true;
+        }
+
+        private boolean handleTie(Line cur, char c) {
+            if (!(c == '-')) {
+                return false;
+            }
+            // Tie start on the previously emitted note.
+            if (cur.lastWasNote) {
+                setLastNoteTieStart();
+            }
+            cur.i++;
+            tieToNext = true;
+            return true;
+        }
+
+        private boolean handleOverlay(Line cur, char c) {
+            if (!(c == '&')) {
+                return false;
+            }
+            // Voice overlay — MVP treats as end-of-line and continues
+            // in the same measure. Consume.
+            cur.i++;
+            return true;
+        }
+
+        private boolean handleBackslash(Line cur, char c) {
+            if (!(c == '\\')) {
+                return false;
+            }
+            cur.i++;
+            return true;
+        }
+
+        private boolean handleNote(Line cur, char c) {
+            if (!(isNoteStartChar(c) || c == 'z' || c == 'x' || c == 'Z' || c == 'X')) {
+                return false;
+            }
+            ParsedNote parsed = parseNote(cur.work, cur.i);
+            cur.i = parsed.consumed;
+            if (parsed.isRest) {
+                emitRest(parsed);
+                // A rest breaks the beam group it interrupts.
+                flushBeamGroup();
+            } else {
+                emitNote(parsed);
+            }
+            cur.lastWasNote = true;
+            return true;
+        }
+
 
         private boolean pendingSlurStart;
 
