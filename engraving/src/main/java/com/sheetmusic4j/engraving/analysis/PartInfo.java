@@ -37,23 +37,26 @@ public final class PartInfo {
     private final boolean[] hasHarmonyPerMeasure;
     private final MeasureTiming[] timings;
 
-    private PartInfo(Part part, int staveCount, int tabStrings,
-                     Clef[][] clefs, KeySignature[] keys, TimeSignature[] times,
-                     int lyricVerses,
-                     boolean[] hasDirectionsAbovePerMeasure,
-                     boolean hasDirectionsBelow,
-                     boolean[] hasHarmonyPerMeasure,
-                     MeasureTiming[] timings) {
+    /** The clef, key and time signature in force at every measure. */
+    private record Notation(Clef[][] clefs, KeySignature[] keys, TimeSignature[] times) {
+    }
+
+    /** Which measures need room for directions above the staff and chord symbols, and whether any go below. */
+    private record Markings(boolean[] directionsAbove, boolean directionsBelow, boolean[] harmony) {
+    }
+
+    private PartInfo(Part part, int staveCount, int tabStrings, Notation notation, int lyricVerses,
+                     Markings markings, MeasureTiming[] timings) {
         this.part = part;
         this.staveCount = staveCount;
         this.tabStrings = tabStrings;
-        this.clefsPerMeasure = clefs;
-        this.keyPerMeasure = keys;
-        this.timePerMeasure = times;
+        this.clefsPerMeasure = notation.clefs();
+        this.keyPerMeasure = notation.keys();
+        this.timePerMeasure = notation.times();
         this.lyricVerses = lyricVerses;
-        this.hasDirectionsAbovePerMeasure = hasDirectionsAbovePerMeasure;
-        this.hasDirectionsBelow = hasDirectionsBelow;
-        this.hasHarmonyPerMeasure = hasHarmonyPerMeasure;
+        this.hasDirectionsAbovePerMeasure = markings.directionsAbove();
+        this.hasDirectionsBelow = markings.directionsBelow();
+        this.hasHarmonyPerMeasure = markings.harmony();
         this.timings = timings;
     }
 
@@ -153,94 +156,81 @@ public final class PartInfo {
         }
         TimeSignature previous = timePerMeasure[Math.min(measureIdx - 1, timePerMeasure.length - 1)];
         TimeSignature current = timeAt(measureIdx);
-        if (previous == null) {
-            return current != null;
-        }
-        if (current == null) {
-            return false;
+        if (previous == null || current == null) {
+            return previous == null && current != null;
         }
         return previous.beats() != current.beats() || previous.beatType() != current.beatType();
     }
 
     /**
-     * Analyse a part. Directions, chord symbols and lyrics whose category is
-     * not {@code visible} are ignored, so no room is reserved for them.
+     * Analyses a part. Directions, chord symbols and lyrics whose category is not {@code visible} are ignored, so
+     * no room is reserved for them.
      */
     public static PartInfo of(Part part, Predicate<MarkingCategory> visible) {
         int staveCount = determineStaveCount(part);
-        List<Clef> defaults = defaultClefsFor(part, staveCount);
+        MeasureTiming[] timings = part.measures().stream().map(MeasureTiming::of).toArray(MeasureTiming[]::new);
+        return new PartInfo(part, staveCount,
+                visible.test(MarkingCategory.TABLATURE) ? part.tabStrings() : 0,
+                trackNotation(part, staveCount), visible.test(MarkingCategory.LYRIC) ? countLyricVerses(part) : 0,
+                scanMarkings(part, visible), timings);
+    }
 
+    private static Notation trackNotation(Part part, int staveCount) {
         int n = part.measures().size();
-        Clef[][] clefs = new Clef[n][staveCount];
+        Clef[][] clefs = new Clef[n][];
         KeySignature[] keys = new KeySignature[n];
         TimeSignature[] times = new TimeSignature[n];
-
-        Clef[] currentClefs = new Clef[staveCount];
-        for (int i = 0; i < staveCount; i++) {
-            currentClefs[i] = defaults.get(i);
-        }
+        Clef[] currentClefs = defaultClefsFor(part, staveCount).toArray(new Clef[0]);
         KeySignature currentKey = KeySignature.cMajor();
         TimeSignature currentTime = null;
-
         for (int idx = 0; idx < n; idx++) {
-            Measure measure = part.measures().get(idx);
-            if (measure.attributes().isPresent()) {
-                Attributes a = measure.attributes().get();
-                if (!a.clefs().isEmpty()) {
-                    for (int i = 0; i < staveCount; i++) {
-                        if (i < a.clefs().size()) {
-                            currentClefs[i] = a.clefs().get(i);
-                        } else if (a.clef().isPresent()) {
-                            currentClefs[i] = a.clef().get();
-                        }
-                    }
-                } else if (a.clef().isPresent()) {
-                    for (int i = 0; i < staveCount; i++) {
-                        currentClefs[i] = a.clef().get();
-                    }
-                }
-                if (a.keySignature().isPresent()) {
-                    currentKey = a.keySignature().get();
-                }
-                if (a.timeSignature().isPresent()) {
-                    currentTime = a.timeSignature().get();
-                }
+            Attributes a = part.measures().get(idx).attributes().orElse(null);
+            if (a != null) {
+                applyClefs(a, currentClefs);
+                currentKey = a.keySignature().orElse(currentKey);
+                currentTime = a.timeSignature().orElse(currentTime);
             }
-            for (int i = 0; i < staveCount; i++) {
-                clefs[idx][i] = currentClefs[i];
-            }
+            clefs[idx] = currentClefs.clone();
             keys[idx] = currentKey;
             times[idx] = currentTime;
         }
-        MeasureTiming[] timings = new MeasureTiming[n];
-        for (int idx = 0; idx < n; idx++) {
-            timings[idx] = MeasureTiming.of(part.measures().get(idx));
+        return new Notation(clefs, keys, times);
+    }
+
+    /** A clef list sets the clefs of its staves; a lone clef, or one for a missing staff, sets the rest. */
+    private static void applyClefs(Attributes a, Clef[] current) {
+        List<Clef> listed = a.clefs();
+        for (int i = 0; i < current.length; i++) {
+            if (i < listed.size()) {
+                current[i] = listed.get(i);
+            } else if (a.clef().isPresent()) {
+                current[i] = a.clef().get();
+            }
         }
-        boolean[] aboveMask = new boolean[n];
-        boolean belowAny = false;
-        boolean[] harmonyMask = new boolean[n];
+    }
+
+    private static Markings scanMarkings(Part part, Predicate<MarkingCategory> visible) {
+        int n = part.measures().size();
+        boolean[] above = new boolean[n];
+        boolean[] harmony = new boolean[n];
+        boolean below = false;
         for (int idx = 0; idx < n; idx++) {
             Measure measure = part.measures().get(idx);
             for (MusicElement element : measure.elements()) {
                 if (element instanceof Direction direction
                         && visible.test(ScoreAnalysis.categoryOf(direction.type()))) {
                     Placement resolved = ScoreAnalysis.resolvedPlacement(direction);
-                    if (resolved == Placement.ABOVE) {
-                        // Words ending a bar with chord symbols share their row and need no room of their own.
-                        aboveMask[idx] |= !(closesBarWithChords(measure, element, visible)
-                                && direction.type() instanceof DirectionType.Words);
-                    } else if (resolved == Placement.BELOW) {
-                        belowAny = true;
-                    }
+                    // Words ending a bar with chord symbols share their row and need no room of their own.
+                    above[idx] |= resolved == Placement.ABOVE
+                            && !(closesBarWithChords(measure, element, visible)
+                                    && direction.type() instanceof DirectionType.Words);
+                    below |= resolved == Placement.BELOW;
                 } else if (element instanceof Harmony && visible.test(MarkingCategory.CHORD_SYMBOL)) {
-                    harmonyMask[idx] = true;
+                    harmony[idx] = true;
                 }
             }
         }
-        return new PartInfo(part, staveCount,
-                visible.test(MarkingCategory.TABLATURE) ? part.tabStrings() : 0, clefs, keys, times,
-                visible.test(MarkingCategory.LYRIC) ? countLyricVerses(part) : 0,
-                aboveMask, belowAny, harmonyMask, timings);
+        return new Markings(above, below, harmony);
     }
 
     /** Whether the element follows the last note of a bar that has chord symbols. */

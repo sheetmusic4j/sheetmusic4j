@@ -181,54 +181,34 @@ public final class MeasureColumns {
         return columns;
     }
 
-    /**
-     * The columns of measure {@code measureIdx}, gathered from every part
-     * that has such a measure.
-     */
+    /** What the elements of one measure index, over all parts, put into columns. */
+    private static final class Gathered {
+        final Map<Fraction, Column> byOnset = new TreeMap<>();
+        /**
+         * Per staff (part and staff number): what the elements starting at each onset need before the next
+         * element on that staff, so spacing constraints only apply between elements that can collide.
+         */
+        final Map<String, TreeMap<Fraction, Slot>> lanes = new HashMap<>();
+        /** Onset, end and length of every sounding element. */
+        final List<Fraction[]> sounding = new ArrayList<>();
+        Fraction end = Fraction.ZERO;
+    }
+
+    /** The columns of measure {@code measureIdx}, gathered from every part that has such a measure. */
     public static MeasureColumns of(List<PartInfo> parts, int measureIdx, LayoutOptions options) {
         double gap = options.staffLineGap();
-        Map<Fraction, Column> byOnset = new TreeMap<>();
-        // Per staff (part + staff number): what the elements starting at
-        // each onset need before the next element on that staff, so
-        // spacing constraints only apply between elements that can
-        // actually collide.
-        Map<String, TreeMap<Fraction, Slot>> lanes = new HashMap<>();
-        List<Fraction[]> sounding = new ArrayList<>();
-        Fraction end = Fraction.ZERO;
-        for (int partIdx = 0; partIdx < parts.size(); partIdx++) {
-            PartInfo part = parts.get(partIdx);
-            if (measureIdx >= part.measures().size()) {
-                continue;
-            }
-            MeasureTiming timing = part.timing(measureIdx);
-            end = Fraction.max(end, timing.duration());
-            for (MeasureTiming.Timed timed : timing.elements()) {
-                MusicElement element = timed.element();
-                if (!isPlaced(element)) {
-                    continue;
-                }
-                byOnset.computeIfAbsent(timed.onset(), k -> new Column()).add(element, gap);
-                if (element.duration().quarters().isPositive()) {
-                    sounding.add(new Fraction[]{timed.onset(), timed.end(), element.duration().quarters()});
-                }
-                int staff = MeasureTiming.voiceKey(element).staff();
-                // Lyrics are drawn under the part's first staff only.
-                double lyricHalf = staff == 1 ? lyricWidth(element, options) / 2.0 : 0.0;
-                lanes.computeIfAbsent(partIdx + ":" + staff, k -> new TreeMap<>())
-                        .merge(timed.onset(), new Slot(minSlot(element, gap), lyricHalf), Slot::max);
-            }
-        }
-        int n = byOnset.size();
-        Fraction[] onsets = byOnset.keySet().toArray(new Fraction[0]);
-        Fraction measureEnd = n > 0 ? Fraction.max(end, onsets[n - 1]) : end;
+        Gathered gathered = gather(parts, measureIdx, options);
+        int n = gathered.byOnset.size();
+        Fraction[] onsets = gathered.byOnset.keySet().toArray(new Fraction[0]);
+        Fraction measureEnd = n > 0 ? Fraction.max(gathered.end, onsets[n - 1]) : gathered.end;
         double[] weights = new double[n];
         double[] breakWeights = new double[n];
         double[] leftShifts = new double[n];
         int i = 0;
-        for (Column column : byOnset.values()) {
+        for (Column column : gathered.byOnset.values()) {
             Fraction next = i + 1 < n ? onsets[i + 1] : measureEnd;
             double delta = next.minus(onsets[i]).toDouble();
-            double shortest = shortestSounding(sounding, onsets[i], delta);
+            double shortest = shortestSounding(gathered.sounding, onsets[i], delta);
             weights[i] = weight(delta, shortest, SPACING_ALPHA, column.extraWeight);
             breakWeights[i] = weight(delta, shortest, NOTE_WIDTH_ALPHA, column.extraWeight);
             leftShifts[i] = column.leftShift;
@@ -238,42 +218,83 @@ public final class MeasureColumns {
         capWeightRatio(breakWeights);
         double breakWeight = Arrays.stream(breakWeights).sum();
         if (n > 0) {
-            // A syllable under the measure's first note is centered on it and
-            // reaches left towards the barline, where the previous measure's
-            // last syllable may end: start the content far enough in.
-            for (TreeMap<Fraction, Slot> lane : lanes.values()) {
+            // A syllable under the measure's first note is centered on it and reaches left towards the
+            // barline, where the previous measure's last syllable may end: start the content far enough in.
+            for (TreeMap<Fraction, Slot> lane : gathered.lanes.values()) {
                 Slot first = lane.get(onsets[0]);
                 if (first != null) {
                     leftShifts[0] = Math.max(leftShifts[0], first.lyricHalf());
                 }
             }
         }
+        List<Constraint> constraints = laneConstraints(gathered.lanes, onsets, measureEnd,
+                LYRIC_PADDING_GAPS * gap);
+        constraints.sort(Comparator.comparingInt(Constraint::to));
+        return new MeasureColumns(onsets, weights, leftShifts, List.copyOf(constraints),
+                MIN_COLUMN_GAP_GAPS * gap, measureEnd, breakWeight > 0 ? breakWeight : 1.0);
+    }
+
+    private static Gathered gather(List<PartInfo> parts, int measureIdx, LayoutOptions options) {
+        double gap = options.staffLineGap();
+        Gathered gathered = new Gathered();
+        for (int partIdx = 0; partIdx < parts.size(); partIdx++) {
+            PartInfo part = parts.get(partIdx);
+            if (measureIdx >= part.measures().size()) {
+                continue;
+            }
+            MeasureTiming timing = part.timing(measureIdx);
+            gathered.end = Fraction.max(gathered.end, timing.duration());
+            for (MeasureTiming.Timed timed : timing.elements()) {
+                if (isPlaced(timed.element())) {
+                    gatherElement(gathered, partIdx, timed, options, gap);
+                }
+            }
+        }
+        return gathered;
+    }
+
+    private static void gatherElement(Gathered gathered, int partIdx, MeasureTiming.Timed timed,
+                                      LayoutOptions options, double gap) {
+        MusicElement element = timed.element();
+        gathered.byOnset.computeIfAbsent(timed.onset(), k -> new Column()).add(element, gap);
+        if (element.duration().quarters().isPositive()) {
+            gathered.sounding.add(new Fraction[]{timed.onset(), timed.end(), element.duration().quarters()});
+        }
+        int staff = MeasureTiming.voiceKey(element).staff();
+        // Lyrics are drawn under the part's first staff only.
+        double lyricHalf = staff == 1 ? lyricWidth(element, options) / 2.0 : 0.0;
+        gathered.lanes.computeIfAbsent(partIdx + ":" + staff, k -> new TreeMap<>())
+                .merge(timed.onset(), new Slot(minSlot(element, gap), lyricHalf), Slot::max);
+    }
+
+    /** Between each element of a staff and the next (or the measure end) the room the element needs. */
+    private static List<Constraint> laneConstraints(Map<String, TreeMap<Fraction, Slot>> lanes, Fraction[] onsets,
+                                                    Fraction measureEnd, double lyricPadding) {
         List<Constraint> constraints = new ArrayList<>();
-        double lyricPadding = LYRIC_PADDING_GAPS * gap;
         for (TreeMap<Fraction, Slot> lane : lanes.values()) {
             Map.Entry<Fraction, Slot> previous = null;
             for (Map.Entry<Fraction, Slot> entry : lane.entrySet()) {
                 if (previous != null) {
-                    Slot slot = previous.getValue();
-                    double lyrics = slot.lyricHalf() > 0 || entry.getValue().lyricHalf() > 0
-                            ? slot.lyricHalf() + entry.getValue().lyricHalf() + lyricPadding
-                            : 0.0;
-                    constraints.add(new Constraint(Arrays.binarySearch(onsets, previous.getKey()),
-                            Arrays.binarySearch(onsets, entry.getKey()), Math.max(slot.minSlot(), lyrics),
-                            entry.getKey().minus(previous.getKey()).toDouble()));
+                    constraints.add(constraint(previous, entry.getKey(), Arrays.binarySearch(onsets, entry.getKey()),
+                            entry.getValue().lyricHalf(), onsets, lyricPadding));
                 }
                 previous = entry;
             }
             if (previous != null) {
-                Slot slot = previous.getValue();
-                double lyrics = slot.lyricHalf() > 0 ? slot.lyricHalf() + lyricPadding : 0.0;
-                constraints.add(new Constraint(Arrays.binarySearch(onsets, previous.getKey()), n,
-                        Math.max(slot.minSlot(), lyrics), measureEnd.minus(previous.getKey()).toDouble()));
+                constraints.add(constraint(previous, measureEnd, onsets.length, 0.0, onsets, lyricPadding));
             }
         }
-        constraints.sort(Comparator.comparingInt(Constraint::to));
-        return new MeasureColumns(onsets, weights, leftShifts, List.copyOf(constraints),
-                MIN_COLUMN_GAP_GAPS * gap, measureEnd, breakWeight > 0 ? breakWeight : 1.0);
+        return constraints;
+    }
+
+    /** The constraint from a slot to the column {@code to} at {@code nextOnset} ({@code onsets.length}: the end). */
+    private static Constraint constraint(Map.Entry<Fraction, Slot> from, Fraction nextOnset, int to,
+                                         double nextLyricHalf, Fraction[] onsets, double lyricPadding) {
+        Slot slot = from.getValue();
+        boolean lyrics = slot.lyricHalf() > 0 || nextLyricHalf > 0;
+        double lyricRoom = lyrics ? slot.lyricHalf() + nextLyricHalf + lyricPadding : 0.0;
+        return new Constraint(Arrays.binarySearch(onsets, from.getKey()), to,
+                Math.max(slot.minSlot(), lyricRoom), nextOnset.minus(from.getKey()).toDouble());
     }
 
     private static double weight(double delta, double shortest, double alpha, double extra) {
