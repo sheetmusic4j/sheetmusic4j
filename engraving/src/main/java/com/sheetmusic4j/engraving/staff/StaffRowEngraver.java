@@ -23,6 +23,7 @@ import com.sheetmusic4j.core.model.TimeSignature;
 import com.sheetmusic4j.engraving.analysis.PartInfo;
 import com.sheetmusic4j.engraving.analysis.ScoreAnalysis;
 import com.sheetmusic4j.engraving.glyph.Glyph;
+import com.sheetmusic4j.engraving.glyph.GlyphMapper;
 import com.sheetmusic4j.engraving.glyph.MarkingCategory;
 import com.sheetmusic4j.engraving.layout.KeySignatureLayout;
 import com.sheetmusic4j.engraving.layout.LayoutOptions;
@@ -37,7 +38,6 @@ import com.sheetmusic4j.engraving.spacing.MeasureColumns;
 import com.sheetmusic4j.engraving.spacing.MeasureStart;
 import com.sheetmusic4j.engraving.staff.StemPlan.Stem;
 
-import static com.sheetmusic4j.engraving.glyph.GlyphMapper.accidentalGlyph;
 import static com.sheetmusic4j.engraving.glyph.GlyphMapper.articulationGlyph;
 import static com.sheetmusic4j.engraving.glyph.GlyphMapper.clefGlyph;
 import static com.sheetmusic4j.engraving.glyph.GlyphMapper.flagGlyph;
@@ -133,48 +133,57 @@ public final class StaffRowEngraver {
                 annotations.hairpins(), stems, graceNotePlacements);
     }
 
-    /**
-     * Lay out one measure starting at {@code cursorX} and return its width.
-     */
+    /** Where one measure sits on this staff and how its onsets map to x. */
+    private record Frame(int idx, Measure measure, Clef clef, MeasureColumns columns, double cursorX, double width,
+                         double startQ, double durQ, double contentStart, double[] columnX) {
+        double xAt(MeasureTiming.Timed timed) {
+            return columns.xAt(columnX, timed.onset(), contentStart);
+        }
+    }
+
+    /** Lays out one measure starting at {@code cursorX} and returns its width. */
     private double layoutMeasure(int idx, double cursorX, boolean firstMeasureInRow, double timeZeroX) {
         Measure measure = partInfo.measures().get(idx);
-        Clef currentClef = partInfo.clefAt(idx, staffIdx);
         MeasureColumns columns = row.columns(idx);
-        double gap = options.staffLineGap();
-
-        double measureStartQ = row.timeline().start(idx);
-        double measureDurQ = row.timeline().duration(idx);
-        double measureWidth = row.rowWidths().get(idx - row.start());
-        if (row.isStrip()) {
-            // Notes are placed by absolute onset (independent of measure
-            // geometry), so we're free to sit the barline at the MIDPOINT
-            // of the whitespace between the system's last onset in this
-            // measure and the next downbeat.
-            double trailingQ = Math.max(0.0, Math.min(columns.trailingQuarters(), measureDurQ));
-            double barlineX = timeZeroX + (measureStartQ + measureDurQ - trailingQ / 2.0) * row.pixelsPerQuarter();
-            measureWidth = Math.max(barlineX - cursorX, gap);
-        }
+        double startQ = row.timeline().start(idx);
+        double durQ = row.timeline().duration(idx);
+        double width = measureWidth(idx, cursorX, columns, startQ, durQ, timeZeroX);
         boolean lastMeasureInRow = idx == row.endExclusive() - 1;
         MeasureStart start = MeasureStart.of(partInfo, staffIdx, idx, firstMeasureInRow, lastMeasureInRow,
                 row.firstRow(), options);
         double leadingBarlineX = Double.isNaN(start.leadingBarlineOffset())
                 ? cursorX : cursorX + start.leadingBarlineOffset();
-        measureLayouts.add(new MeasureLayout(measure.number(), cursorX, measureWidth,
-                measureStartQ, measureStartQ + measureDurQ,
+        measureLayouts.add(new MeasureLayout(measure.number(), cursorX, width, startQ, startQ + durQ,
                 MeasureStart.closingBarline(partInfo, idx, lastMeasureInRow),
                 MeasureStart.openingBarline(partInfo, idx, firstMeasureInRow), leadingBarlineX,
                 measure.ending().orElse(null)));
 
-        placeMeasureStart(start, idx, cursorX, currentClef);
-        // Every staff places its notes from the system-wide content start,
-        // at its onset's column, so simultaneous notes line up across
-        // staves and voices.
+        Clef clef = partInfo.clefAt(idx, staffIdx);
+        placeMeasureStart(start, idx, cursorX, clef);
+        // Every staff places its notes from the system-wide content start, at its onset's column, so
+        // simultaneous notes line up across staves and voices.
         double contentStart = cursorX + row.contentOffset(idx);
         double[] columnX = row.isStrip()
-                ? columns.stripPositions(timeZeroX, measureStartQ, row.pixelsPerQuarter())
-                : columns.pagePositions(contentStart, (cursorX + measureWidth) - contentStart - row.trailingOffset(idx));
+                ? columns.stripPositions(timeZeroX, startQ, row.pixelsPerQuarter())
+                : columns.pagePositions(contentStart, (cursorX + width) - contentStart - row.trailingOffset(idx));
+        placeContents(new Frame(idx, measure, clef, columns, cursorX, width, startQ, durQ, contentStart, columnX),
+                elementsOnThisStaff(partInfo.timing(idx)));
+        return width;
+    }
 
-        List<MeasureTiming.Timed> elements = elementsOnThisStaff(partInfo.timing(idx));
+    private double measureWidth(int idx, double cursorX, MeasureColumns columns, double startQ, double durQ,
+                                double timeZeroX) {
+        if (!row.isStrip()) {
+            return row.rowWidths().get(idx - row.start());
+        }
+        // Notes are placed by absolute onset, independent of measure geometry, so the barline sits at the
+        // midpoint of the whitespace between the system's last onset in this measure and the next downbeat.
+        double trailingQ = Math.max(0.0, Math.min(columns.trailingQuarters(), durQ));
+        double barlineX = timeZeroX + (startQ + durQ - trailingQ / 2.0) * row.pixelsPerQuarter();
+        return Math.max(barlineX - cursorX, options.staffLineGap());
+    }
+
+    private void placeContents(Frame frame, List<MeasureTiming.Timed> elements) {
         List<MusicElement> placed = new ArrayList<>(elements.size());
         Set<Integer> voices = new HashSet<>();
         for (MeasureTiming.Timed timed : elements) {
@@ -186,51 +195,60 @@ public final class StaffRowEngraver {
         boolean polyphonic = voices.size() > 1;
         double[] placedX = elements.stream()
                 .filter(timed -> MeasureColumns.isPlaced(timed.element()))
-                .mapToDouble(timed -> columns.xAt(columnX, timed.onset(), contentStart))
+                .mapToDouble(frame::xAt)
                 .toArray();
-        StemPlan stemPlan = StemPlan.compute(placed, currentClef, staffY, options, polyphonic, placedX);
+        StemPlan stemPlan = StemPlan.compute(placed, frame.clef(), staffY, options, polyphonic, placedX);
         double measureTopY = stemPlan.topY(staffY);
+        boolean hasChordSymbols = options.isVisible(MarkingCategory.CHORD_SYMBOL)
+                && elements.stream().anyMatch(t -> t.element() instanceof Harmony);
 
         int placedIdx = 0;
         for (MeasureTiming.Timed timed : elements) {
             MusicElement element = timed.element();
-            double elementX = columns.xAt(columnX, timed.onset(), contentStart);
             if (element instanceof Direction direction) {
                 if (staffIdx == 0) {
-                    // A hairpin that stops after the last note runs to the
-                    // end of the measure, not back to that note.
-                    // So do words that follow the last note, such as "Fine".
-                    boolean atEnd = measureDurQ > 0 && timed.onset().toDouble() >= measureDurQ - 1e-9;
-                    boolean closesAtMeasureEnd = atEnd && (direction.type() instanceof DirectionType.Wedge wedge
-                            && wedge.type() == DirectionType.WedgeType.STOP
-                            || direction.type() instanceof DirectionType.Words);
-                    annotations.placeDirection(direction,
-                            closesAtMeasureEnd ? cursorX + measureWidth - row.trailingOffset(idx) : elementX,
-                            measureTopY, closesAtMeasureEnd,
-                            // Words at the end of the bar are clear of the chord symbols at its notes.
-                            !closesAtMeasureEnd && options.isVisible(MarkingCategory.CHORD_SYMBOL)
-                                    && elements.stream().anyMatch(t -> t.element() instanceof Harmony));
+                    placeDirection(frame, direction, timed, measureTopY, hasChordSymbols);
                 }
             } else if (element instanceof Harmony harmony) {
                 if (staffIdx == 0) {
-                    annotations.placeHarmony(harmony, elementX);
+                    annotations.placeHarmony(harmony, frame.xAt(timed));
                 }
             } else if (MeasureColumns.isPlaced(element)) {
-                Stem stem = stemPlan.stem(placedIdx++);
-                placeElement(element, elementX, currentClef, stem, polyphonic);
-                if (element instanceof Note note && !note.graceNotes().isEmpty()) {
-                    graceNotePlacements.add(buildGraceNotePlacement(note, elementX, currentClef));
-                }
-                if (staffIdx == 0) {
-                    annotations.placeLyrics(element, elementX);
-                }
-                NoteAnchors.emit(anchors, element, elementX, staffY, currentClef, options,
-                        stem.tipY(), stem.present(), polyphonic,
-                        new NoteAnchors.Position(partIndex, systemStaffIndex, measure.number(),
-                                measureStartQ + timed.onset().toDouble(), element.duration().inQuarters()));
+                placeTimed(frame, timed, stemPlan.stem(placedIdx++), polyphonic);
             }
         }
-        return measureWidth;
+    }
+
+    private void placeDirection(Frame frame, Direction direction, MeasureTiming.Timed timed, double measureTopY,
+                                boolean hasChordSymbols) {
+        // A hairpin that stops after the last note runs to the end of the measure, not back to that note;
+        // so do words that follow the last note, such as "Fine".
+        boolean atEnd = frame.durQ() > 0 && timed.onset().toDouble() >= frame.durQ() - 1e-9;
+        boolean closesAtMeasureEnd = atEnd && (direction.type() instanceof DirectionType.Wedge wedge
+                && wedge.type() == DirectionType.WedgeType.STOP
+                || direction.type() instanceof DirectionType.Words);
+        double x = closesAtMeasureEnd
+                ? frame.cursorX() + frame.width() - row.trailingOffset(frame.idx())
+                : frame.xAt(timed);
+        // Words at the end of the bar are clear of the chord symbols at its notes.
+        annotations.placeDirection(direction, x, measureTopY, closesAtMeasureEnd,
+                !closesAtMeasureEnd && hasChordSymbols);
+    }
+
+    private void placeTimed(Frame frame, MeasureTiming.Timed timed, Stem stem, boolean polyphonic) {
+        MusicElement element = timed.element();
+        double elementX = frame.xAt(timed);
+        placeElement(element, elementX, frame.clef(), stem, polyphonic);
+        if (element instanceof Note note && !note.graceNotes().isEmpty()) {
+            graceNotePlacements.add(buildGraceNotePlacement(note, elementX, frame.clef()));
+        }
+        if (staffIdx == 0) {
+            annotations.placeLyrics(element, elementX);
+        }
+        NoteAnchors.emit(anchors, element, elementX, staffY, frame.clef(), options,
+                stem.tipY(), stem.present(), polyphonic,
+                new NoteAnchors.Position(partIndex, systemStaffIndex, frame.measure().number(),
+                        frame.startQ() + timed.onset().toDouble(), element.duration().inQuarters()));
     }
 
     /**
@@ -333,7 +351,7 @@ public final class StaffRowEngraver {
 
     private void placeElement(MusicElement element, double noteX, Clef clef, Stem stem, boolean polyphonic) {
         if (element instanceof Note note) {
-            placeNote(note, noteX, clef, stem, false, true, true, Double.NaN);
+            placeNote(note, noteX, clef, stem, new NoteRole(false, true, true, Double.NaN));
         } else if (element instanceof Chord chord) {
             placeChord(chord, noteX, clef, stem);
         } else if (element instanceof Rest rest) {
@@ -387,7 +405,8 @@ public final class StaffRowEngraver {
         // Marks such as accents belong beyond the whole chord, at the end opposite the stem tip.
         double markY = staffY + staffStep(stemNote.pitch(), clef) * (options.staffLineGap() / 2.0);
         for (Note note : notes) {
-            placeNote(note, noteX, clef, stem, chordBeamed, note == stemNote, note == beamDataNote, markY);
+            placeNote(note, noteX, clef, stem,
+                    new NoteRole(chordBeamed, note == stemNote, note == beamDataNote, markY));
         }
     }
 
@@ -404,82 +423,46 @@ public final class StaffRowEngraver {
     }
 
     /**
-     * Place one note (standalone, or one member of a chord).
+     * What a note is responsible for within its chord.
      *
-     * @param chordBeamed           whether any note of the enclosing chord is beamed
-     * @param isStemResponsible     whether this note draws the (shared) stem and flag
-     * @param isBeamDataResponsible whether this note's beam data drives the beam
-     * @param markY                 y the note's articulations are placed from, or NaN for the note's own y
+     * @param chordBeamed           whether any note of the chord is beamed
+     * @param stemResponsible       whether this note draws the shared stem and flag (the notehead nearest the tip)
+     * @param beamDataResponsible   whether this note's beam data drives the beam (the one MusicXML tagged)
+     * @param markY                 y its articulations are placed from, or NaN for the note's own y
      */
-    private void placeNote(Note note, double noteX, Clef clef, Stem stem,
-                           boolean chordBeamed, boolean isStemResponsible, boolean isBeamDataResponsible,
-                           double markY) {
+    private record NoteRole(boolean chordBeamed, boolean stemResponsible, boolean beamDataResponsible,
+                            double markY) {
+    }
+
+    /** Places one note, standalone or as a member of a chord. */
+    private void placeNote(Note note, double noteX, Clef clef, Stem stem, NoteRole role) {
         double gap = options.staffLineGap();
         int staffStep = staffStep(note.pitch(), clef);
         double y = staffY + staffStep * (gap / 2.0);
 
-        // Accidental: only an explicit displayed accidental is shown (may be
-        // NATURAL). A non-zero chromatic alter on the pitch is not itself a
-        // display signal - it just encodes the sounding pitch, and
-        // well-formed MusicXML always carries an explicit <accidental> on
-        // notes that should actually show one (see ScoreAnalysis.hasAccidental).
-        Accidental acc = note.displayedAccidental().orElse(null);
-        if (acc != null) {
-            Glyph accGlyph = accidentalGlyph(acc);
-            if (accGlyph != null) {
-                glyphs.add(new GlyphPlacement(noteX - gap * 1.5, y, accGlyph, staffStep, MarkingCategory.NOTE, note));
-            }
+        // Only an explicit displayed accidental is shown (it may be a natural): the pitch's alter just encodes
+        // the sounding pitch and is no sign to display one (see ScoreAnalysis.hasAccidental).
+        Glyph accidental = note.displayedAccidental().map(GlyphMapper::accidentalGlyph).orElse(null);
+        if (accidental != null) {
+            glyphs.add(new GlyphPlacement(noteX - gap * 1.5, y, accidental, staffStep, MarkingCategory.NOTE, note));
         }
-
         glyphs.add(new GlyphPlacement(noteX, y, noteheadGlyph(note.type()), staffStep, MarkingCategory.NOTE, note));
 
-        // A chord shares one stem across all its notes, drawn once by
-        // whichever note is stem-responsible (see placeChord); the other
-        // stacked notes must not each draw their own independent stem. Its
-        // length (stem.tipY) is precomputed by StemPlan from the true
-        // pitch extreme across the whole beamed run so every note in the
-        // run reaches the exact same beam height, and clears the staff when
-        // that extreme sits on a ledger line.
-        // Inset slightly from the notehead's exact geometric edge (rather
-        // than sitting exactly tangent to it): a straight stem only touches
-        // an elliptical notehead's true edge at one exact point, so any
-        // *other* notehead the same stem passes through (the far side of a
-        // chord, or a middle note in a flattened beam run) shows a visible
-        // sliver of a gap above/below that single tangent point otherwise.
+        // A chord shares one stem, drawn once by its stem-responsible note. It is inset slightly from the
+        // notehead's edge: a straight stem touches an elliptical head at one point only, so another head the
+        // stem passes through would show a sliver of gap otherwise.
         double stemInset = noteheadHalfWidth(note.type(), gap) * 0.8;
         double stemX = stem.up() ? noteX + stemInset : noteX - stemInset;
-        if (stem.present() && isStemResponsible) {
+        if (stem.present() && role.stemResponsible()) {
             stems.add(new StemPlacement(stemX, y, stem.tipY(), note));
         }
-
-        placeArticulations(note, noteX, Double.isNaN(markY) ? y : markY, staffStep, stem.up());
+        placeArticulations(note, noteX, Double.isNaN(role.markY()) ? y : role.markY(), staffStep, stem.up());
         placeDots(note, noteX, staffStep);
-
-        // Beam vs. flag handling. A stacked chord note that carries no
-        // <beam> elements of its own (MusicXML only tags one representative
-        // note per chord) is still beamed when any other note in the same
-        // chord is - it just contributes nothing further here, since
-        // whichever note actually carries the beam data drives the beam
-        // for the whole group. That note is not necessarily the same one
-        // that anchors the drawn stem line (isStemResponsible) - the two are
-        // independent: one is a geometric choice, the other reflects
-        // whatever member of the chord MusicXML happened to tag.
-        boolean beamed = note.isBeamed() || chordBeamed;
-        if (!beamed && stem.present() && isStemResponsible) {
-            Glyph flag = flagGlyph(note.type(), stem.up());
-            if (flag != null) {
-                glyphs.add(new GlyphPlacement(stemX, stem.tipY(), flag, staffStep, MarkingCategory.NOTE, note));
-            }
-        } else if (note.isBeamed() && stem.present() && isBeamDataResponsible) {
-            spans.beams(note.voice(), note.beams(), stemX, stem.tipY(), stem.up());
-        }
+        placeFlagOrBeam(note, stem, stemX, staffStep, role);
 
         spans.tie(note, staffStep, noteX, y);
         spans.slurs(note, staffStep, noteX, y);
-
-        // Track the stem/beam tip (not just the notehead) so a tuplet number
-        // on the stem side clears the beam itself, not just the noteheads -
-        // the beam commonly reaches well beyond the outermost notehead.
+        // The stem or beam tip counts, not just the notehead, so a tuplet number on the stem side clears the beam.
         double topY = stem.present() && stem.up() ? Math.min(stem.tipY(), y) : y;
         double bottomY = stem.present() && !stem.up() ? Math.max(stem.tipY(), y) : y;
         spans.tuplets(note.voice(), note.tuplets(), note.timeModification(), noteX, topY, bottomY,
@@ -487,46 +470,58 @@ public final class StaffRowEngraver {
     }
 
     /**
-     * Articulations (staccato, accent) sit on the side opposite the stem,
-     * clear of the notehead. Bowing and ornament marks (up/down-bow,
-     * roll) are conventionally always placed above the note regardless
-     * of stem direction. Stacked outward one per mark when a note
-     * carries more than one.
+     * A chord note without {@code <beam>} elements of its own (MusicXML tags one note per chord) is still beamed
+     * when another note of the chord is; the note carrying the beam data drives the beam, which need not be the
+     * note that anchors the stem.
+     */
+    private void placeFlagOrBeam(Note note, Stem stem, double stemX, int staffStep, NoteRole role) {
+        boolean beamed = note.isBeamed() || role.chordBeamed();
+        if (!beamed && stem.present() && role.stemResponsible()) {
+            Glyph flag = flagGlyph(note.type(), stem.up());
+            if (flag != null) {
+                glyphs.add(new GlyphPlacement(stemX, stem.tipY(), flag, staffStep, MarkingCategory.NOTE, note));
+            }
+        } else if (note.isBeamed() && stem.present() && role.beamDataResponsible()) {
+            spans.beams(note.voice(), note.beams(), stemX, stem.tipY(), stem.up());
+        }
+    }
+
+    /**
+     * Staccato and accent sit on the side opposite the stem; bowing and ornament marks always above the note.
+     * Several marks stack outward.
      */
     private void placeArticulations(Note note, double noteX, double y, int staffStep, boolean stemUp) {
-        double gap = options.staffLineGap();
-        int articulationIndex = 0;
+        int index = 0;
         for (Articulation articulation : note.articulations()) {
-            Glyph articulationGlyph = articulationGlyph(articulation);
-            // Staccato/accent marks hug the notehead - just past its edge,
-            // not the wide clearance the always-above ornaments need.
-            double offset = gap * (0.8 + articulationIndex * 0.6);
-            double articulationY;
-            if (ScoreAnalysis.isAlwaysAbove(articulation)) {
-                // Clear the staff top as well as the notehead itself (a low
-                // note's own clearance may not reach above the staff lines).
-                double aboveStaff = staffY - gap * (1.0 + articulationIndex);
-                double aboveNote = y - gap * (1.0 + articulationIndex);
-                articulationY = Math.min(aboveStaff, aboveNote);
-            } else {
-                articulationY = stemUp ? y + offset : y - offset;
-                if (articulation == Articulation.ACCENT) {
-                    // An accent never sits between the staff lines, where it is lost among them, and keeps a
-                    // clear space from the notehead: just outside the staff, as MuseScore draws it.
-                    double stack = articulationIndex * 0.6;
-                    double fromNote = gap * (1.5 + stack);
-                    double fromStaff = gap * (1.6 + stack);
-                    articulationY = stemUp
-                            ? Math.max(y + fromNote, staffY + options.staffHeight() + fromStaff)
-                            : Math.min(y - fromNote, staffY - fromStaff);
-                }
-                if (stemUp && articulationGlyph == Glyph.ARTICULATION_STACCATISSIMO) {
-                    articulationGlyph = Glyph.ARTICULATION_STACCATISSIMO_BELOW;
-                }
+            Glyph glyph = articulationGlyph(articulation);
+            if (stemUp && glyph == Glyph.ARTICULATION_STACCATISSIMO && !ScoreAnalysis.isAlwaysAbove(articulation)) {
+                glyph = Glyph.ARTICULATION_STACCATISSIMO_BELOW;
             }
-            glyphs.add(new GlyphPlacement(noteX, articulationY, articulationGlyph, staffStep, MarkingCategory.NOTE, note));
-            articulationIndex++;
+            glyphs.add(new GlyphPlacement(noteX, articulationY(articulation, index, y, stemUp), glyph, staffStep,
+                    MarkingCategory.NOTE, note));
+            index++;
         }
+    }
+
+    private double articulationY(Articulation articulation, int index, double y, boolean stemUp) {
+        double gap = options.staffLineGap();
+        if (ScoreAnalysis.isAlwaysAbove(articulation)) {
+            // Clear the staff top as well as the notehead (a low note's own clearance may not reach above it).
+            return Math.min(staffY, y) - gap * (1.0 + index);
+        }
+        double stack = index * 0.6;
+        if (articulation == Articulation.ACCENT) {
+            // An accent never sits between the staff lines, where it is lost: just outside the staff, with
+            // a clear space from the notehead, as MuseScore draws it.
+            double fromNote = gap * (1.5 + stack);
+            double fromStaff = gap * (1.6 + stack);
+            return stemUp
+                    ? Math.max(y + fromNote, staffY + options.staffHeight() + fromStaff)
+                    : Math.min(y - fromNote, staffY - fromStaff);
+        }
+        // Staccato and the like hug the notehead, just past its edge.
+        double offset = gap * (0.8 + stack);
+        return stemUp ? y + offset : y - offset;
     }
 
     /**
