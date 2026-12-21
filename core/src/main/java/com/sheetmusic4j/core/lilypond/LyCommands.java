@@ -183,28 +183,13 @@ final class LyCommands {
     /** The music items of a {@code { ... }} block after {@code \alternative}; none without the block. */
     private List<LyMusic> parseAlternatives(Mode mode) {
         List<LyMusic> alternatives = new ArrayList<>();
-        s.skipWhitespace();
-        if (s.peek() != '{') {
-            return alternatives;
-        }
-        s.pos++;
-        while (true) {
-            s.skipWhitespace();
-            if (s.atEnd()) {
-                break;
-            }
-            if (s.peek() == '}') {
-                s.pos++;
-                break;
-            }
-            int before = s.pos;
-            LyMusic alt = p.parseMusic(mode);
-            if (alt != null && !(alt instanceof LyMusic.Empty)) {
-                alternatives.add(alt);
-            }
-            if (s.pos == before) {
-                s.pos++;
-            }
+        if (s.enterBlock()) {
+            s.eachInBlock(() -> {
+                LyMusic alt = p.parseMusic(mode);
+                if (alt != null && !(alt instanceof LyMusic.Empty)) {
+                    alternatives.add(alt);
+                }
+            });
         }
         return alternatives;
     }

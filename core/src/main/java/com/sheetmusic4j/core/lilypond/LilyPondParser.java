@@ -131,101 +131,89 @@ final class LilyPondParser {
         char c = s.peek();
         if (c == '#' || c == '$') {
             s.skipScheme();
-            return;
-        }
-        if (c == '"') {
+        } else if (c == '"') {
             s.readString();
-            return;
-        }
-        if (Character.isLetter(c)) {
-            int save = s.pos;
-            String name = s.readIdentifier();
-            s.skipWhitespace();
-            if (s.peek() == '=' && s.peek(1) != '=') {
-                s.pos++;
-                parseAssignment(name);
-                return;
-            }
-            if (s.peek() == '.') {
-                // `name.sub = value`: a nested assignment we don't need.
-                s.skipToLineEnd();
-                return;
-            }
-            s.pos = save;
-        }
-        if (c == '\\') {
-            String command = s.peekCommandName();
-            switch (command) {
-                case "version", "include", "sourcefilename", "sourcefileline" -> {
-                    s.readCommandName();
-                    s.skipWhitespace();
-                    if (s.peek() == '"') {
-                        s.readString();
-                    }
-                    return;
-                }
-                case "language" -> {
-                    s.readCommandName();
-                    s.skipWhitespace();
-                    if (s.peek() == '"') {
-                        setLanguage(s.readString());
-                    }
-                    return;
-                }
-                case HEADER -> {
-                    s.readCommandName();
-                    parseHeaderBlock(headerInto);
-                    return;
-                }
-                case PAPER, LAYOUT, "midi" -> {
-                    s.readCommandName();
-                    parseLayoutBlock();
-                    return;
-                }
-                case "score" -> {
-                    s.readCommandName();
-                    ScoreBlock block = parseScoreBlock();
-                    if (block != null) {
-                        into.add(block);
-                    }
-                    return;
-                }
-                case "book", "bookpart" -> {
-                    s.readCommandName();
-                    s.skipWhitespace();
-                    if (s.peek() != '{') {
-                        return;
-                    }
-                    s.pos++;
-                    while (true) {
-                        s.skipWhitespace();
-                        if (s.atEnd()) {
-                            return;
-                        }
-                        if (s.peek() == '}') {
-                            s.pos++;
-                            return;
-                        }
-                        int before = s.pos;
-                        parseTopLevelStatement(into, headerInto);
-                        if (s.pos == before) {
-                            s.pos++;
-                        }
-                    }
-                }
-                case MARKUP, MARKUPLIST -> {
-                    s.readCommandName();
-                    markupReader.parseMarkupArgument();
-                    return;
-                }
-                default -> {
-                    // A bare music expression is an implicit \score.
-                }
+        } else if (!(Character.isLetter(c) && parseNameLeadingStatement())
+                && !(c == '\\' && parseCommandStatement(into, headerInto))) {
+            // A bare music expression is an implicit \score.
+            LyMusic music = parseMusicWithLyrics(Mode.NOTES);
+            if (music != null && !(music instanceof LyMusic.Empty)) {
+                into.add(new ScoreBlock(music, Map.of()));
             }
         }
-        LyMusic music = parseMusicWithLyrics(Mode.NOTES);
-        if (music != null && !(music instanceof LyMusic.Empty)) {
-            into.add(new ScoreBlock(music, Map.of()));
+    }
+
+    /** {@code name = value} and {@code name.sub = value}; false (position restored) when it is neither. */
+    private boolean parseNameLeadingStatement() {
+        int save = s.pos;
+        String name = s.readIdentifier();
+        s.skipWhitespace();
+        if (s.peek() == '=' && s.peek(1) != '=') {
+            s.pos++;
+            parseAssignment(name);
+            return true;
+        }
+        if (s.peek() == '.') {
+            // `name.sub = value`: a nested assignment we don't need.
+            s.skipToLineEnd();
+            return true;
+        }
+        s.pos = save;
+        return false;
+    }
+
+    /** A top-level backslash command; false when it is not one (the text is then music). */
+    private boolean parseCommandStatement(List<ScoreBlock> into, Map<String, String> headerInto) {
+        String command = s.peekCommandName();
+        switch (command) {
+            case "version", "include", "sourcefilename", "sourcefileline" -> {
+                s.readCommandName();
+                s.skipWhitespace();
+                if (s.peek() == '"') {
+                    s.readString();
+                }
+            }
+            case "language" -> {
+                s.readCommandName();
+                s.skipWhitespace();
+                if (s.peek() == '"') {
+                    setLanguage(s.readString());
+                }
+            }
+            case HEADER -> {
+                s.readCommandName();
+                parseHeaderBlock(headerInto);
+            }
+            case PAPER, LAYOUT, "midi" -> {
+                s.readCommandName();
+                parseLayoutBlock();
+            }
+            case "score" -> {
+                s.readCommandName();
+                ScoreBlock block = parseScoreBlock();
+                if (block != null) {
+                    into.add(block);
+                }
+            }
+            case "book", "bookpart" -> {
+                s.readCommandName();
+                parseBookBody(into, headerInto);
+            }
+            case MARKUP, MARKUPLIST -> {
+                s.readCommandName();
+                markupReader.parseMarkupArgument();
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The statements of a {@code \book { ... }} block, which only groups scores. */
+    private void parseBookBody(List<ScoreBlock> into, Map<String, String> headerInto) {
+        if (s.enterBlock()) {
+            s.eachInBlock(() -> parseTopLevelStatement(into, headerInto));
         }
     }
 
@@ -278,44 +266,12 @@ final class LilyPondParser {
     }
 
     private ScoreBlock parseScoreBlock() {
-        s.skipWhitespace();
-        if (s.peek() != '{') {
+        if (!s.enterBlock()) {
             return null;
         }
-        s.pos++;
         List<LyMusic> music = new ArrayList<>();
         Map<String, String> scoreHeader = new LinkedHashMap<>();
-        while (true) {
-            s.skipWhitespace();
-            if (s.atEnd()) {
-                break;
-            }
-            if (s.peek() == '}') {
-                s.pos++;
-                break;
-            }
-            if (s.peek() == '\\') {
-                String command = s.peekCommandName();
-                if (command.equals(HEADER)) {
-                    s.readCommandName();
-                    parseHeaderBlock(scoreHeader);
-                    continue;
-                }
-                if (command.equals(LAYOUT) || command.equals("midi") || command.equals(PAPER)) {
-                    s.readCommandName();
-                    parseLayoutBlock();
-                    continue;
-                }
-            }
-            int before = s.pos;
-            LyMusic m = parseMusicWithLyrics(Mode.NOTES);
-            if (m != null && !(m instanceof LyMusic.Empty)) {
-                music.add(m);
-            }
-            if (s.pos == before) {
-                s.pos++;
-            }
-        }
+        s.eachInBlock(() -> parseScoreItem(music, scoreHeader));
         if (music.isEmpty()) {
             return null;
         }
@@ -323,45 +279,50 @@ final class LilyPondParser {
         return new ScoreBlock(music.size() == 1 ? music.get(0) : new LyMusic.Sim(music, false), scoreHeader);
     }
 
-    private void parseHeaderBlock(Map<String, String> into) {
-        s.skipWhitespace();
-        if (s.peek() != '{') {
-            return;
-        }
-        s.pos++;
-        while (true) {
-            s.skipWhitespace();
-            if (s.atEnd()) {
-                return;
-            }
-            char c = s.peek();
-            if (c == '}') {
-                s.pos++;
-                return;
-            }
-            if (Character.isLetter(c)) {
-                String key = s.readIdentifier();
-                s.skipWhitespace();
-                if (s.peek() != '=') {
-                    continue;
-                }
-                s.pos++;
-                s.skipWhitespace();
-                String value = parseValueText();
-                if (value != null && !value.isBlank() && !value.startsWith("#")) {
-                    into.put(key, value.strip());
-                }
-                continue;
-            }
-            if (c == '#' || c == '$') {
-                s.skipScheme();
-                continue;
-            }
-            if (c == '\\') {
+    private void parseScoreItem(List<LyMusic> music, Map<String, String> scoreHeader) {
+        if (s.peek() == '\\') {
+            String command = s.peekCommandName();
+            if (command.equals(HEADER)) {
                 s.readCommandName();
-                continue;
+                parseHeaderBlock(scoreHeader);
+                return;
+            }
+            if (command.equals(LAYOUT) || command.equals("midi") || command.equals(PAPER)) {
+                s.readCommandName();
+                parseLayoutBlock();
+                return;
+            }
+        }
+        LyMusic m = parseMusicWithLyrics(Mode.NOTES);
+        if (m != null && !(m instanceof LyMusic.Empty)) {
+            music.add(m);
+        }
+    }
+
+    private void parseHeaderBlock(Map<String, String> into) {
+        if (s.enterBlock()) {
+            s.eachInBlock(() -> parseHeaderItem(into));
+        }
+    }
+
+    private void parseHeaderItem(Map<String, String> into) {
+        char c = s.peek();
+        if (Character.isLetter(c)) {
+            String key = s.readIdentifier();
+            s.skipWhitespace();
+            if (s.peek() != '=') {
+                return;
             }
             s.pos++;
+            s.skipWhitespace();
+            String value = parseValueText();
+            if (value != null && !value.isBlank() && !value.startsWith("#")) {
+                into.put(key, value.strip());
+            }
+        } else if (c == '#' || c == '$') {
+            s.skipScheme();
+        } else if (c == '\\') {
+            s.readCommandName();
         }
     }
 
@@ -370,101 +331,96 @@ final class LilyPondParser {
      * the context types it declares with {@code \context { \Base \name New }}.
      */
     private void parseLayoutBlock() {
-        s.skipWhitespace();
-        if (s.peek() != '{') {
-            return;
+        if (s.enterBlock()) {
+            s.eachInBlock(this::parseLayoutItem);
         }
-        s.pos++;
-        while (true) {
+    }
+
+    private void parseLayoutItem() {
+        if (s.peek() == '\\' && s.peekCommandName().equals("context")) {
+            s.readCommandName();
             s.skipWhitespace();
-            if (s.atEnd()) {
-                return;
+            if (s.peek() == '{') {
+                parseContextDefinition();
             }
-            char c = s.peek();
-            if (c == '}') {
-                s.pos++;
-                return;
-            }
-            if (c == '\\' && s.peekCommandName().equals("context")) {
-                s.readCommandName();
-                s.skipWhitespace();
-                if (s.peek() == '{') {
-                    parseContextDefinition();
-                }
-                continue;
-            }
+        } else {
             s.skipToken();
         }
     }
 
+    /** What a {@code \context} definition declares, collected while reading it. */
+    private static final class ContextDefinition {
+        String base;
+        String name;
+        String delimiter;
+    }
+
     private void parseContextDefinition() {
         s.pos++; // '{'
-        String base = null;
-        String name = null;
-        String delimiter = null;
-        while (true) {
+        ContextDefinition definition = new ContextDefinition();
+        s.eachInBlock(() -> parseContextItem(definition));
+        if (definition.name != null && definition.base != null) {
+            contextTypes.put(definition.name, new ContextType(definition.base, definition.delimiter));
+        }
+    }
+
+    private void parseContextItem(ContextDefinition definition) {
+        char c = s.peek();
+        if (c == '\\') {
+            parseContextCommand(s.readCommandName(), definition);
+        } else if (Character.isLetter(c)) {
+            String key = s.readIdentifier();
             s.skipWhitespace();
-            if (s.atEnd()) {
-                break;
-            }
-            char c = s.peek();
-            if (c == '}') {
+            if (s.peek() == '=') {
                 s.pos++;
-                break;
-            }
-            if (c == '\\') {
-                String command = s.readCommandName();
-                switch (command) {
-                    case "name" -> {
-                        s.skipWhitespace();
-                        name = s.peek() == '"' ? s.readString() : s.readIdentifier();
-                    }
-                    case REMOVE, "consists", "accepts", "denies", "alias", "defaultchild", "type",
-                         "description" -> {
-                        s.skipWhitespace();
-                        String arg = s.peek() == '"' ? s.readString()
-                                : s.peek() == '#' ? s.skipSchemeAndReturn() : s.readIdentifier();
-                        if (command.equals(REMOVE) && arg.contains("System_start_delimiter")) {
-                            delimiter = "none";
-                        }
-                        if (command.equals(REMOVE) && arg.contains("Time_signature_engraver")) {
-                            timeSignaturesHidden = true;
-                        }
-                    }
-                    case OVERRIDE, "set", REVERT, UNSET -> commandReader.skipPropertySetting(command);
-                    case "omit" -> {
-                        s.skipWhitespace();
-                        if (s.readPropertyPath().endsWith("TimeSignature")) {
-                            timeSignaturesHidden = true;
-                        }
-                    }
-                    default -> {
-                        if (base == null && !command.isEmpty() && Character.isUpperCase(command.charAt(0))) {
-                            base = command;
-                        }
-                    }
-                }
-                continue;
-            }
-            if (Character.isLetter(c)) {
-                String key = s.readIdentifier();
                 s.skipWhitespace();
-                if (s.peek() == '=') {
-                    s.pos++;
-                    s.skipWhitespace();
-                    String value = s.peek() == '#' ? s.skipSchemeAndReturn() : parseValueText();
-                    if (key.equals("systemStartDelimiter") && value != null) {
-                        String style = delimiterName(value);
-                        delimiter = style != null ? style : delimiter;
-                    }
+                String value = s.peek() == '#' ? s.skipSchemeAndReturn() : parseValueText();
+                if (key.equals("systemStartDelimiter") && value != null) {
+                    String style = delimiterName(value);
+                    definition.delimiter = style != null ? style : definition.delimiter;
                 }
-                continue;
             }
+        } else {
             s.skipToken();
         }
-        if (name != null && base != null) {
-            contextTypes.put(name, new ContextType(base, delimiter));
+    }
+
+    private void parseContextCommand(String command, ContextDefinition definition) {
+        switch (command) {
+            case "name" -> {
+                s.skipWhitespace();
+                definition.name = s.peek() == '"' ? s.readString() : s.readIdentifier();
+            }
+            case REMOVE, "consists", "accepts", "denies", "alias", "defaultchild", "type", "description" -> {
+                s.skipWhitespace();
+                String arg = contextArgument();
+                if (command.equals(REMOVE) && arg.contains("System_start_delimiter")) {
+                    definition.delimiter = "none";
+                }
+                if (command.equals(REMOVE) && arg.contains("Time_signature_engraver")) {
+                    timeSignaturesHidden = true;
+                }
+            }
+            case OVERRIDE, "set", REVERT, UNSET -> commandReader.skipPropertySetting(command);
+            case "omit" -> {
+                s.skipWhitespace();
+                if (s.readPropertyPath().endsWith("TimeSignature")) {
+                    timeSignaturesHidden = true;
+                }
+            }
+            default -> {
+                if (definition.base == null && !command.isEmpty() && Character.isUpperCase(command.charAt(0))) {
+                    definition.base = command;
+                }
+            }
         }
+    }
+
+    private String contextArgument() {
+        if (s.peek() == '"') {
+            return s.readString();
+        }
+        return s.peek() == '#' ? s.skipSchemeAndReturn() : s.readIdentifier();
     }
 
     /** {@code \with { key = value ... }}: the plain-text values it assigns. */

@@ -12,6 +12,38 @@ final class LyScanner {
         this.src = src;
     }
 
+    /**
+     * Runs {@code item} for each element of a block body, whose opening brace is already read, up to and
+     * including the closing brace. The scan always advances, so an item that reads nothing cannot loop forever.
+     */
+    void eachInBlock(Runnable item) {
+        while (true) {
+            skipWhitespace();
+            if (atEnd()) {
+                return;
+            }
+            if (peek() == '}') {
+                pos++;
+                return;
+            }
+            int before = pos;
+            item.run();
+            if (pos == before) {
+                pos++;
+            }
+        }
+    }
+
+    /** Reads the opening brace of a block; false (nothing consumed but whitespace) when none follows. */
+    boolean enterBlock() {
+        skipWhitespace();
+        if (peek() != '{') {
+            return false;
+        }
+        pos++;
+        return true;
+    }
+
     boolean atEnd() {
         return pos >= src.length();
     }
