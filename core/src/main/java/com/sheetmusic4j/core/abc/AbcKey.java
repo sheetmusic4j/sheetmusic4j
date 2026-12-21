@@ -80,26 +80,6 @@ final class AbcKey {
         }
         String modeRaw = upper.substring(modeStart, i);
 
-        // Normalise mode to first-three-letters convention used by ABC.
-        int modeOffset;
-        String mode = modeRaw.length() >= 3 ? modeRaw.substring(0, 3) : modeRaw;
-        modeOffset = switch (mode) {
-            case "", "MAJ", "ION" -> 0;
-            case "MIN", "AEO", "M" -> -3;
-            case "DOR" -> -2;
-            case "PHR" -> -4;
-            case "LYD" -> 1;
-            case "MIX" -> -1;
-            case "LOC" -> -5;
-            default -> {
-                // Single-letter minor ("Am", "Bm") — mode string is "M" only.
-                if (modeRaw.equals("M")) {
-                    yield -3;
-                }
-                yield 0;
-            }
-        };
-
         int rootFifths;
         try {
             rootFifths = majorFifths(root);
@@ -107,14 +87,32 @@ final class AbcKey {
             // Unknown key roots (e.g. K:HP, K:Hp) fall back to C major.
             return KeySignature.cMajor();
         }
-        int fifths = rootFifths + modeOffset;
-        // Wrap into the standard -7..+7 range using enharmonic equivalents.
-        while (fifths > 7) {
-            fifths -= 12;
+        return new KeySignature(wrap(rootFifths + modeOffset(modeRaw)));
+    }
+
+    /** Wraps into the standard -7..+7 range using enharmonic equivalents. */
+    private static int wrap(int fifths) {
+        int wrapped = fifths;
+        while (wrapped > 7) {
+            wrapped -= 12;
         }
-        while (fifths < -7) {
-            fifths += 12;
+        while (wrapped < -7) {
+            wrapped += 12;
         }
-        return new KeySignature(fifths);
+        return wrapped;
+    }
+
+    /** How many fifths a mode lies from the major scale on the same root; the first three letters decide. */
+    private static int modeOffset(String modeRaw) {
+        String mode = modeRaw.length() >= 3 ? modeRaw.substring(0, 3) : modeRaw;
+        return switch (mode) {
+            case "MIN", "AEO", "M" -> -3;
+            case "DOR" -> -2;
+            case "PHR" -> -4;
+            case "LYD" -> 1;
+            case "MIX" -> -1;
+            case "LOC" -> -5;
+            default -> 0;
+        };
     }
 }
