@@ -3,6 +3,9 @@
 Repeatable check that the module layering described in [CLAUDE.md](../../CLAUDE.md) still holds. Run it after larger
 refactors or before a release. Every step is read-only; fix findings in separate commits.
 
+`fxdemo`'s `ArchitectureTest` automates steps 3 and 4 and the JavaFX/AWT rules; run it first (`mvn -B install`).
+Run single modules with `-am` (e.g. `mvn test -pl engraving -am`), or they read stale installed jars of `core`.
+
 ## 1. Baseline build
 
 ```shell

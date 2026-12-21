@@ -21,7 +21,8 @@ GroupId `com.sheetmusic4j`, parent artifactId `sheetmusic4j-parent`.
 1. **`core`** — domain model (`Score`, `Part`, `Measure`, `Attributes`, `Note`, `Chord`, `Rest`, `Pitch`, `Clef`,
    `KeySignature`, `TimeSignature`, etc.) plus MusicXML read/write (`com.sheetmusic4j.core.musicxml`, StAX-based,
    XXE-hardened) and MIDI import/export (`com.sheetmusic4j.core.midi`, `javax.sound.midi`), plus ABC,
-   LilyPond and Guitar Pro. The LilyPond reader works like LilyPond itself: `LilyPondParser` builds a `LyMusic`
+   LilyPond, Guitar Pro and MuseScore (`.mscz`/`.mscx`, read-only; split into archive, XML, voice, beaming, measure and
+   score assembly classes in `com.sheetmusic4j.core.musescore`). The LilyPond reader works like LilyPond itself: `LilyPondParser` builds a `LyMusic`
    tree (language, default durations, variables resolved), `LilyPondInterpreter` runs it through time into
    contexts (staff groups, staves, voices, lyrics, chord names), and `LilyPondScoreAssembler` lays the bar grid and
    derives what LilyPond leaves implicit (ties at bar lines, accidentals, beams, gap rests).
@@ -54,7 +55,8 @@ GroupId `com.sheetmusic4j`, parent artifactId `sheetmusic4j-parent`.
    `hiddenCategories` (hidden markings are not laid out and take no space). `LayoutSnapshotTest` hashes the full
    layout of every sample score; any engraving change shows up there — regenerate with
    `-Dsheetmusic4j.snapshots.update=true` only when the change is intentional.
-3. **`render`** — toolkit-neutral drawing. `ScorePainter` (`com.sheetmusic4j.render`) draws a `LayoutResult` through
+3. **`render`** — toolkit-neutral drawing. Also holds the JavaFX-free helpers the views share: `JumpCurve` (hop and glow as pure functions of time)
+   and `RevealTracker` (what to repaint while a reveal time moves). `ScorePainter` (`com.sheetmusic4j.render`) draws a `LayoutResult` through
    the `RenderSurface` interface (stroke/fill/oval/text primitives) with the bundled Bravura font (`SmuflGlyphs`,
    `fonts/Bravura.otf`). **No JavaFX or AWT dependency.** JPMS module `com.sheetmusic4j.render`.
 4. **`render-awt`** — AWT binding: `AwtRenderSurface` and `HeadlessScoreImage` (`com.sheetmusic4j.render.awt`) for
@@ -88,6 +90,10 @@ GroupId `com.sheetmusic4j`, parent artifactId `sheetmusic4j-parent`.
 (`FxRenderSurface`) and headless AWT rendering (`AwtRenderSurface` in `render-awt`), by depending
 only on the `RenderSurface` abstraction. Never draw directly against `GraphicsContext` or `Graphics2D` outside of a
 `RenderSurface` implementation — new drawing logic belongs in `ScorePainter`.
+
+`ArchitectureTest` (in `fxdemo`) reads the imports of every module and fails when JavaFX or AWT leaks into a lower module,
+when a module or `engraving` package depends upwards, when format packages import each other, or when the demo's tooling
+packages (`image`, `inspector`, `reference`, `sibling`) use JavaFX or the UI package.
 
 Visual regression testing (`CompareFxViewWithReferenceTest`) is documented in `fxdemo/CLAUDE.md`.
 
