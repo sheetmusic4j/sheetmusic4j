@@ -176,43 +176,63 @@ final class AbcVoices {
 
     /** The parts of a {@code %%score} line; voices it does not name get a part of their own. */
     private static List<Staves> layout(String directive, List<String> ids) {
-        List<Staves> parts = new ArrayList<>();
-        List<List<String>> braced = null;
-        List<String> staff = null;
-        boolean bracket = false;
-        List<String> remaining = new ArrayList<>(ids);
+        ScoreLayout layout = new ScoreLayout(ids);
         Matcher token = SCORE_TOKEN.matcher(directive);
         while (token.find()) {
-            switch (token.group()) {
+            layout.accept(token.group());
+        }
+        layout.remaining.forEach(id -> layout.parts.add(new Staves(List.of(List.of(id)), false)));
+        return layout.parts;
+    }
+
+    /** The state while reading a {@code %%score} line: the open brace, staff and bracket. */
+    private static final class ScoreLayout {
+        final List<Staves> parts = new ArrayList<>();
+        final List<String> remaining;
+        private List<List<String>> braced;
+        private List<String> staff;
+        private boolean bracket;
+
+        ScoreLayout(List<String> ids) {
+            remaining = new ArrayList<>(ids);
+        }
+
+        void accept(String token) {
+            switch (token) {
                 case "{" -> braced = new ArrayList<>();
-                case "}" -> {
-                    if (braced != null && !braced.isEmpty()) {
-                        parts.add(new Staves(braced, bracket));
-                    }
-                    braced = null;
-                }
+                case "}" -> closeBrace();
                 case "[" -> bracket = true;
                 case "]" -> bracket = false;
                 case "(" -> staff = new ArrayList<>();
-                case ")" -> {
-                    if (staff != null && !staff.isEmpty()) {
-                        addStaff(parts, braced, staff, bracket);
-                    }
-                    staff = null;
-                }
-                default -> {
-                    if (remaining.remove(token.group())) {
-                        if (staff != null) {
-                            staff.add(token.group());
-                        } else {
-                            addStaff(parts, braced, List.of(token.group()), bracket);
-                        }
-                    }
-                }
+                case ")" -> closeStaff();
+                default -> voice(token);
             }
         }
-        remaining.forEach(id -> parts.add(new Staves(List.of(List.of(id)), false)));
-        return parts;
+
+        private void closeBrace() {
+            if (braced != null && !braced.isEmpty()) {
+                parts.add(new Staves(braced, bracket));
+            }
+            braced = null;
+        }
+
+        private void closeStaff() {
+            if (staff != null && !staff.isEmpty()) {
+                addStaff(parts, braced, staff, bracket);
+            }
+            staff = null;
+        }
+
+        private void voice(String id) {
+            if (!remaining.remove(id)) {
+                return;
+            }
+            if (staff != null) {
+                staff.add(id);
+            } else {
+                addStaff(parts, braced, List.of(id), bracket);
+            }
+        }
     }
 
     private static void addStaff(List<Staves> parts, List<List<String>> braced, List<String> staff,

@@ -273,13 +273,7 @@ public final class AbcWriter implements ScoreWriter {
             state.measuresOnLine++;
             boolean wrap = !hasBreaks && state.measuresOnLine >= 4;
             if (next == null || startsSystem(next) || wrap) {
-                w.write(state.line.toString());
-                w.write(next != null && wrap ? "\\\n" : "\n");
-                // Lyrics follow the line they belong to; a continued line collects them until its end.
-                writeLyrics(w, state.sung);
-                state.sung.clear();
-                state.line.setLength(0);
-                state.measuresOnLine = 0;
+                endLine(w, state, next != null && wrap);
             }
         }
         // Emit any ABC "words after tune" verses collected on the part.
@@ -288,6 +282,16 @@ public final class AbcWriter implements ScoreWriter {
             w.write(sanitize(text));
             w.write("\n");
         }
+    }
+
+    /** Ends the line; lyrics follow the line they belong to, and a continued line collects them until its end. */
+    private void endLine(Writer w, BodyState state, boolean continued) throws IOException {
+        w.write(state.line.toString());
+        w.write(continued ? "\\\n" : "\n");
+        writeLyrics(w, state.sung);
+        state.sung.clear();
+        state.line.setLength(0);
+        state.measuresOnLine = 0;
     }
 
     /** What is written of a voice's body so far: the line, the key and meter in force, and the notes to sing. */
@@ -315,19 +319,18 @@ public final class AbcWriter implements ScoreWriter {
         if (ending != null && (previous == null || !ending.equals(previous.ending().orElse(null)))) {
             line.append('[').append(ending).append(' ');
         }
-        Optional<Attributes> attributes = measure.attributes();
-        if (attributes.isPresent()) {
-            KeySignature newKey = attributes.get().keySignature().orElse(state.key);
+        measure.attributes().ifPresent(attributes -> {
+            KeySignature newKey = attributes.keySignature().orElse(state.key);
             if (newKey.fifths() != state.key.fifths()) {
                 line.append("[K:").append(keyString(newKey)).append(']');
                 state.key = newKey;
             }
-            TimeSignature newMeter = attributes.get().timeSignature().orElse(state.meter);
+            TimeSignature newMeter = attributes.timeSignature().orElse(state.meter);
             if (!newMeter.equals(state.meter)) {
                 line.append("[M:").append(meterString(newMeter)).append(']');
                 state.meter = newMeter;
             }
-        }
+        });
     }
 
     /** Writes the voice's notes and rests (and, for the leading voice, directions and chords); true if none. */
