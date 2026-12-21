@@ -201,9 +201,6 @@ final class LyScanner {
             skipScheme();
         } else if (c == '\\') {
             readCommandName();
-            if (pos < src.length() && peek() == '\\') {
-                return;
-            }
         } else if (c == '{') {
             skipBalancedBlock();
         } else {
@@ -248,7 +245,7 @@ final class LyScanner {
     void skipScheme() {
         pos++; // '#' or '$'
         if (peek() == '{') {
-            // #{ lilypond #}
+            // An embedded LilyPond block, closed by "#}".
             int end = src.indexOf("#}", pos);
             pos = end < 0 ? src.length() : end + 2;
             return;

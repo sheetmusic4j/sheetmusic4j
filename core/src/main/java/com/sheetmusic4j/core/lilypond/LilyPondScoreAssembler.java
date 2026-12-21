@@ -266,29 +266,31 @@ final class LilyPondScoreAssembler {
         int number = 0;
         for (Ctx ctx : order) {
             boolean braced = ctx.kind == CtxKind.PIANO_STAFF && isInstrumentGroup(ctx);
-            if (ctx.kind != CtxKind.GROUP && !braced) {
-                continue;
+            int[] range = ctx.kind == CtxKind.GROUP || braced ? partRange(ctx, parts, partByStaff) : null;
+            if (range != null) {
+                GroupSymbol symbol = braced ? GroupSymbol.BRACE : groupSymbol(ctx.delimiter);
+                boolean choir = ctx.type.contains("Choir");
+                score.addPartGroup(new PartGroup(++number, range[0], range[1], symbol, !choir,
+                        ctx.instrumentName, ctx.shortInstrumentName));
             }
-            int first = Integer.MAX_VALUE;
-            int last = -1;
-            List<Ctx> below = new ArrayList<>();
-            dfs(ctx, below);
-            for (Ctx c : below) {
-                PartPlan p = partByStaff.get(c);
-                if (p != null) {
-                    int i = parts.indexOf(p);
-                    first = Math.min(first, i);
-                    last = Math.max(last, i);
-                }
-            }
-            if (last < 0) {
-                continue;
-            }
-            GroupSymbol symbol = braced ? GroupSymbol.BRACE : groupSymbol(ctx.delimiter);
-            boolean choir = ctx.type.contains("Choir");
-            score.addPartGroup(new PartGroup(++number, first, last, symbol, !choir,
-                    ctx.instrumentName, ctx.shortInstrumentName));
         }
+    }
+
+    /** The first and last part below a group context, or null when it holds none. */
+    private static int[] partRange(Ctx group, List<PartPlan> parts, Map<Ctx, PartPlan> partByStaff) {
+        int first = Integer.MAX_VALUE;
+        int last = -1;
+        List<Ctx> below = new ArrayList<>();
+        dfs(group, below);
+        for (Ctx c : below) {
+            PartPlan p = partByStaff.get(c);
+            if (p != null) {
+                int i = parts.indexOf(p);
+                first = Math.min(first, i);
+                last = Math.max(last, i);
+            }
+        }
+        return last < 0 ? null : new int[]{first, last};
     }
 
     private static GroupSymbol groupSymbol(String delimiter) {
@@ -1044,7 +1046,8 @@ final class LilyPondScoreAssembler {
         } else {
             return;
         }
-        for (int i = 0; i + 1 < groups.size(); ) {
+        int i = 0;
+        while (i + 1 < groups.size()) {
             if (mergesWithNext(groups.get(i), groups.get(i + 1), span, m)) {
                 groups.get(i).addAll(groups.remove(i + 1));
             } else {

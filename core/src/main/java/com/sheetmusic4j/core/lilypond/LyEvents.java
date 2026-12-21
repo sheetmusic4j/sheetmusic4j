@@ -134,7 +134,7 @@ final class LyEvents {
         }
         skipTremolo();
         List<LyMusic.Post> post = parsePostEvents();
-        if (post.stream().anyMatch(p -> p instanceof LyMusic.PitchedRest)) {
+        if (post.stream().anyMatch(item -> item instanceof LyMusic.PitchedRest)) {
             kind = LyMusic.Event.Kind.REST;
         }
         return new LyMusic.Event(kind, pitches, duration.type(), duration.dots(), duration.length(), post);

@@ -181,7 +181,7 @@ public record MeasureStart(double clefOffset, double keyOffset, double timeOffse
     /** How many signs a key change prints: the new accidentals, or naturals when the new key has none. */
     private static int keyChangeAccidentals(PartInfo part, int staffIdx, int measureIdx) {
         KeySignature key = part.keyAt(measureIdx);
-        KeySignature shown = key.fifths() != 0 ? key : part.keyAt(measureIdx - 1);
+        KeySignature shown = key.fifths() == 0 ? part.keyAt(measureIdx - 1) : key;
         return KeySignatureLayout.positions(part.clefAt(measureIdx, staffIdx), shown).length;
     }
 

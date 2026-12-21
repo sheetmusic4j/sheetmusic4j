@@ -107,7 +107,7 @@ final class AbcVoices {
             AbcClef.parse(properties.trim().substring(id.length())).ifPresent(clef -> voice.clef = clef);
             Matcher name = NAME.matcher(properties);
             if (name.find()) {
-                voice.name = name.group(1) != null ? name.group(1) : name.group(2);
+                voice.name = name.group(name.group(1) != null ? 1 : 2);
             }
             if (body) {
                 current = voice;

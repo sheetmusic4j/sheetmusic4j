@@ -291,7 +291,7 @@ final class LyCommands {
             return new LyMusic.Mark(s.readString());
         }
         if (c == '#') {
-            String digits = s.skipSchemeAndReturn().trim().replaceAll("[^0-9]", "");
+            String digits = s.skipSchemeAndReturn().trim().replaceAll("\\D", "");
             if (!digits.isEmpty()) {
                 int n = Integer.parseInt(digits);
                 return new LyMusic.Mark(String.valueOf((char) ('A' + Math.max(0, n - 1) % 26)));
@@ -571,10 +571,10 @@ final class LyCommands {
      */
     String[] readOverride() {
         s.skipWhitespace();
-        String path = s.peek() == '#' ? s.skipSchemeAndReturn() : s.readPropertyPath();
+        StringBuilder path = new StringBuilder(s.peek() == '#' ? s.skipSchemeAndReturn() : s.readPropertyPath());
         s.skipWhitespace();
         while (s.peek() == '#' && s.peek(1) == '\'') {
-            path = path + "." + s.skipSchemeAndReturn().substring(2);
+            path.append('.').append(s.skipSchemeAndReturn().substring(2));
             s.skipWhitespace();
         }
         String value = null;
@@ -587,7 +587,7 @@ final class LyCommands {
                 skipValue();
             }
         }
-        return new String[]{path, value};
+        return new String[]{path.toString(), value};
     }
 
     /** {@code #UP}/{@code #DOWN}/{@code #1}/{@code #-1} as a stem direction; null for neutral. */

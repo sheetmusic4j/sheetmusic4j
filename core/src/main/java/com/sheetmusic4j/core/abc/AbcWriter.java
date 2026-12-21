@@ -29,10 +29,8 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import com.sheetmusic4j.core.io.ScoreWriter;
-import com.sheetmusic4j.core.model.Attributes;
 import com.sheetmusic4j.core.model.Chord;
 import com.sheetmusic4j.core.model.Creator;
 import com.sheetmusic4j.core.model.Duration;

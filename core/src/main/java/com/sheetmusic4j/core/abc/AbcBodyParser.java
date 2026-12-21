@@ -411,7 +411,8 @@ final class AbcBodyParser {
         List<String> out = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
         int n = line.length();
-        for (int i = 0; i < n; i++) {
+        int i = 0;
+        while (i < n) {
             char c = line.charAt(i);
             if (c == ' ' || c == '\t') {
                 flushSyllable(out, sb);
@@ -419,7 +420,8 @@ final class AbcBodyParser {
                 // '~' is a hard space within a syllable in ABC lyrics.
                 sb.append(' ');
             } else if (c == '\\' && i + 1 < n) {
-                char escaped = line.charAt(++i);
+                i++;
+                char escaped = line.charAt(i);
                 sb.append(escaped == '-' ? AbcReader.ESCAPED_HYPHEN : escaped);
             } else if (c == '-') {
                 // Ends the syllable it follows; a further one holds over a note.
@@ -431,6 +433,7 @@ final class AbcBodyParser {
             } else {
                 sb.append(c);
             }
+            i++;
         }
         flushSyllable(out, sb);
         return out;

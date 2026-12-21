@@ -228,11 +228,11 @@ public final class StaffRowEngraver {
         boolean closesAtMeasureEnd = atEnd && (direction.type() instanceof DirectionType.Wedge wedge
                 && wedge.type() == DirectionType.WedgeType.STOP
                 || direction.type() instanceof DirectionType.Words);
-        double x = closesAtMeasureEnd
+        double directionX = closesAtMeasureEnd
                 ? frame.cursorX() + frame.width() - row.trailingOffset(frame.idx())
                 : frame.xAt(timed);
         // Words at the end of the bar are clear of the chord symbols at its notes.
-        annotations.placeDirection(direction, x, measureTopY, closesAtMeasureEnd,
+        annotations.placeDirection(direction, directionX, measureTopY, closesAtMeasureEnd,
                 !closesAtMeasureEnd && hasChordSymbols);
     }
 

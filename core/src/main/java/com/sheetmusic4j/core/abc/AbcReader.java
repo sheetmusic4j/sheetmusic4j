@@ -105,18 +105,18 @@ public final class AbcReader implements ScoreReader {
     private List<String> splitLines(String text) {
         List<String> out = new ArrayList<>();
         int start = 0;
-        for (int i = 0; i < text.length(); i++) {
+        int i = 0;
+        while (i < text.length()) {
             char c = text.charAt(i);
-            if (c == '\n') {
+            if (c == '\n' || c == '\r') {
                 out.add(text.substring(start, i));
-                start = i + 1;
-            } else if (c == '\r') {
-                out.add(text.substring(start, i));
-                if (i + 1 < text.length() && text.charAt(i + 1) == '\n') {
+                // "\r\n" is one line break.
+                if (c == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') {
                     i++;
                 }
                 start = i + 1;
             }
+            i++;
         }
         if (start < text.length()) {
             out.add(text.substring(start));

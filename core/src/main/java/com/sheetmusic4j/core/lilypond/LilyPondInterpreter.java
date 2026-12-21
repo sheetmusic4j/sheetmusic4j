@@ -1051,7 +1051,7 @@ final class LilyPondInterpreter {
                 }
             }
             case "currentBarNumber" -> {
-                String digits = text != null && t.isZero() ? text.replaceAll("[^0-9]", "") : "";
+                String digits = text != null && t.isZero() ? text.replaceAll("\\D", "") : "";
                 if (!digits.isEmpty()) {
                     global.firstBarNumber = Integer.parseInt(digits);
                 }
@@ -1388,8 +1388,7 @@ final class LilyPondInterpreter {
 
     private Ctx chordNamesFor(Frame f) {
         Ctx staff = staffFor(f, false);
-        Ctx holder = staff != null ? staff : f.ctx();
-        return holder;
+        return staff != null ? staff : f.ctx();
     }
 
     private Ctx contextForSet(Ctx at, String contextName) {

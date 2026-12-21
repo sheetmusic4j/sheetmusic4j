@@ -70,7 +70,6 @@ import com.sheetmusic4j.core.model.DirectionType;
 import com.sheetmusic4j.core.model.Fraction;
 import com.sheetmusic4j.core.model.GroupSymbol;
 import com.sheetmusic4j.core.model.Harmony;
-import com.sheetmusic4j.core.model.KeySignature;
 import com.sheetmusic4j.core.model.Lyric;
 import com.sheetmusic4j.core.model.Measure;
 import com.sheetmusic4j.core.model.MeasureTiming;
@@ -138,7 +137,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         if (work.isPresent()) {
             w.start("work");
             w.textElement("work-title", work.get());
-            w.end("work");
+            w.end();
         }
         score.movementTitle().ifPresent(t -> w.textElementUnchecked("movement-title", t));
 
@@ -148,7 +147,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             for (Creator creator : creators) {
                 w.textElementWithAttr("creator", TYPE, creator.role(), creator.name());
             }
-            w.end(IDENTIFICATION);
+            w.end();
         }
 
         writePartList(w, score);
@@ -156,7 +155,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         for (Part part : score.parts()) {
             writePart(w, part);
         }
-        w.end("score-partwise");
+        w.end();
     }
 
     /**
@@ -188,7 +187,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                 }
             }
         }
-        w.end("part-list");
+        w.end();
     }
 
     private void writeScorePart(IndentingWriter w, Part part) throws XMLStreamException {
@@ -197,7 +196,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         if (part.abbreviation() != null) {
             writeName(w, "part-abbreviation", part.abbreviation(), part.abbreviationPrinted());
         }
-        w.end(SCORE_PART);
+        w.end();
     }
 
     private void writeName(IndentingWriter w, String element, String text, boolean printed)
@@ -228,7 +227,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.textElement("group-symbol", group.symbol().xmlValue());
         }
         w.textElement("group-barline", group.groupBarline() ? "yes" : "no");
-        w.end(PART_GROUP);
+        w.end();
     }
 
     /**
@@ -253,7 +252,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             writeMeasure(w, i > 0 ? measures.get(i - 1) : null, measure,
                     i + 1 < measures.size() ? measures.get(i + 1) : null, divisions);
         }
-        w.end(PART);
+        w.end();
     }
 
     /**
@@ -269,7 +268,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         w.start(MEASURE, NUMBER, Integer.toString(measure.number()));
         if (measure.forceSystemBreak() || measure.preferSystemBreak()) {
             w.start(PRINT, "new-system", "yes");
-            w.end(PRINT);
+            w.end();
         }
         measure.attributes().ifPresent(a -> writeAttributes(w, a));
         writeLeftBarline(w, previous, measure);
@@ -286,10 +285,10 @@ public final class MusicXmlWriter implements ScoreWriter {
             }
         }
         writeRightBarline(w, measure, next);
-        w.end(MEASURE);
+        w.end();
     }
 
-    private void writeElement(IndentingWriter w, MusicElement element) throws XMLStreamException {
+    private void writeElement(IndentingWriter w, MusicElement element) {
         if (element instanceof Note note) {
             writeNote(w, note, false);
         } else if (element instanceof Rest rest) {
@@ -323,13 +322,13 @@ public final class MusicXmlWriter implements ScoreWriter {
         }
         if (ending != null) {
             w.start(ENDING, NUMBER, ending, TYPE, START);
-            w.end(ENDING);
+            w.end();
         }
         if (repeatStart) {
             w.start(REPEAT, DIRECTION, FORWARD);
-            w.end(REPEAT);
+            w.end();
         }
-        w.end(BARLINE);
+        w.end();
     }
 
     /** The bar line closing a measure: its style, a repeat end, and the end of an ending. */
@@ -354,13 +353,13 @@ public final class MusicXmlWriter implements ScoreWriter {
         }
         if (ending != null) {
             w.start(ENDING, NUMBER, ending, TYPE, STOP);
-            w.end(ENDING);
+            w.end();
         }
         if (repeatEnd) {
             w.start(REPEAT, DIRECTION, "backward");
-            w.end(REPEAT);
+            w.end();
         }
-        w.end(BARLINE);
+        w.end();
     }
 
     /**
@@ -375,7 +374,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             String element = cmp < 0 ? BACKUP : FORWARD;
             w.start(element);
             w.textElement(DURATION, Long.toString(gap.times(divisions).round()));
-            w.end(element);
+            w.end();
         }
         return target;
     }
@@ -395,7 +394,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             if (attributes.keySignature().isPresent()) {
                 w.start("key");
                 w.textElement("fifths", Integer.toString(attributes.keySignature().get().fifths()));
-                w.end("key");
+                w.end();
             }
             if (attributes.timeSignature().isPresent()) {
                 writeTime(w, attributes.timeSignature().get());
@@ -404,7 +403,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                 w.textElement("staves", Integer.toString(attributes.staves().get()));
             }
             writeClefs(w, attributes);
-            w.end(ATTRIBUTES);
+            w.end();
         } catch (XMLStreamException e) {
             throw new MusicXmlException("Failed to write attributes", e);
         }
@@ -418,7 +417,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         }
         w.textElement("beats", Integer.toString(time.beats()));
         w.textElement("beat-type", Integer.toString(time.beatType()));
-        w.end(TIME);
+        w.end();
     }
 
     /** The clefs of a staff group, numbered when there are several; else the single clef. */
@@ -442,7 +441,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         w.textElement(SIGN, clef.sign().xmlValue());
         w.textElement(LINE, Integer.toString(clef.line()));
         writeOctaveChange(w, clef);
-        w.end(CLEF);
+        w.end();
     }
 
     /**
@@ -459,7 +458,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                 w.textElement(ALTER, Integer.toString(pitch.alter()));
             }
             w.textElement(OCTAVE, Integer.toString(pitch.octave()));
-            w.end(PITCH);
+            w.end();
             if (note.voice() != 1) {
                 w.textElement(VOICE, Integer.toString(note.voice()));
             }
@@ -467,7 +466,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             if (note.staff() > 1) {
                 w.textElement(STAFF, Integer.toString(note.staff()));
             }
-            w.end(NOTE);
+            w.end();
         }
     }
 
@@ -514,7 +513,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                 writeLyric(w, lyric);
             }
             writeNotations(w, note.slurs(), note.tuplets(), note.articulations());
-            w.end(NOTE);
+            w.end();
         } catch (XMLStreamException e) {
             throw new MusicXmlException("Failed to write note", e);
         }
@@ -527,14 +526,14 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.textElement(ALTER, Integer.toString(pitch.alter()));
         }
         w.textElement(OCTAVE, Integer.toString(pitch.octave()));
-        w.end(PITCH);
+        w.end();
     }
 
     private void writeLyric(IndentingWriter w, Lyric lyric) throws XMLStreamException {
         w.start(LYRIC, NUMBER, Integer.toString(lyric.verse()));
         w.textElement("syllabic", lyric.syllabic().xmlValue());
         w.textElement(TEXT, lyric.text());
-        w.end(LYRIC);
+        w.end();
     }
 
     private void writeTimeModification(IndentingWriter w, TimeModification timeModification)
@@ -542,7 +541,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         w.start("time-modification");
         w.textElement("actual-notes", Integer.toString(timeModification.actualNotes()));
         w.textElement("normal-notes", Integer.toString(timeModification.normalNotes()));
-        w.end("time-modification");
+        w.end();
     }
 
     private void writeNotations(IndentingWriter w, List<Slur> slurs, List<Tuplet> tuplets,
@@ -563,7 +562,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         if (articulations.contains(Articulation.FERMATA)) {
             w.emptyElement("fermata");
         }
-        w.end("notations");
+        w.end();
     }
 
     private void writeSlur(IndentingWriter w, Slur slur) throws XMLStreamException {
@@ -591,7 +590,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.start(TUPLET, attributes.toArray(String[]::new));
             writeTupletPortion(w, "tuplet-actual", tuplet.actualNotes());
             writeTupletPortion(w, "tuplet-normal", tuplet.normalNotes());
-            w.end(TUPLET);
+            w.end();
         } else {
             w.emptyElementWithAttrs(TUPLET, attributes.toArray(String[]::new));
         }
@@ -615,13 +614,13 @@ public final class MusicXmlWriter implements ScoreWriter {
         for (Articulation articulation : present) {
             w.emptyElement(elements.get(articulation));
         }
-        w.end(container);
+        w.end();
     }
 
     private void writeTupletPortion(IndentingWriter w, String element, int notes) throws XMLStreamException {
         w.start(element);
         w.textElement("tuplet-number", Integer.toString(notes));
-        w.end(element);
+        w.end();
     }
 
     private void writeDirection(IndentingWriter w, Direction direction) {
@@ -645,8 +644,8 @@ public final class MusicXmlWriter implements ScoreWriter {
             } else if (type instanceof DirectionType.Wedge wedge) {
                 writeWedge(w, wedge);
             }
-            w.end(DIRECTION_TYPE);
-            w.end(DIRECTION);
+            w.end();
+            w.end();
         } catch (XMLStreamException e) {
             throw new MusicXmlException("Failed to write direction", e);
         }
@@ -672,13 +671,13 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.emptyElement("beat-unit-dot");
         }
         w.textElement("per-minute", Integer.toString(metronome.perMinute()));
-        w.end(METRONOME);
+        w.end();
     }
 
     private void writeDynamics(IndentingWriter w, DirectionType.Dynamic dynamic) throws XMLStreamException {
         w.start(DYNAMICS);
         w.emptyElement(dynamic.mark().xmlValue());
-        w.end(DYNAMICS);
+        w.end();
     }
 
     /**
@@ -712,7 +711,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             if (harmony.root().alter() != 0) {
                 w.textElement("root-alter", Integer.toString(harmony.root().alter()));
             }
-            w.end(ROOT);
+            w.end();
             String textOverride = harmony.textOverride().orElse(null);
             String kindXml = harmony.kind().xmlValue();
             if (textOverride != null) {
@@ -727,9 +726,9 @@ public final class MusicXmlWriter implements ScoreWriter {
                 if (bass.alter() != 0) {
                     w.textElement("bass-alter", Integer.toString(bass.alter()));
                 }
-                w.end(BASS);
+                w.end();
             }
-            w.end(HARMONY);
+            w.end();
         } catch (XMLStreamException e) {
             throw new MusicXmlException("Failed to write harmony", e);
         }
@@ -754,7 +753,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                 w.textElement(STAFF, Integer.toString(rest.staff()));
             }
             writeNotations(w, List.of(), rest.tuplets(), List.of());
-            w.end(NOTE);
+            w.end();
         } catch (XMLStreamException e) {
             throw new MusicXmlException("Failed to write rest", e);
         }
@@ -788,7 +787,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             depth++;
         }
 
-        void end(String name) throws XMLStreamException {
+        void end() throws XMLStreamException {
             depth--;
             indent();
             writer.writeEndElement();

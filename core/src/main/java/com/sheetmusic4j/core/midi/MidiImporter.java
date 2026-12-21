@@ -121,7 +121,8 @@ public final class MidiImporter implements ScoreReader {
 
         long end = tracks.stream().flatMap(t -> t.notes().stream()).mapToLong(TimedNote::endTick).max().orElse(0);
         List<Bar> bars = bars(meta, divisions, end);
-        for (int first = 0; first < tracks.size(); ) {
+        int first = 0;
+        while (first < tracks.size()) {
             int next = first + 1;
             String name = tracks.get(first).name();
             while (!name.isBlank() && next < tracks.size() && tracks.get(next).name().equals(name)) {
@@ -456,7 +457,8 @@ public final class MidiImporter implements ScoreReader {
                 : divisions * 4L / bar.time().beatType();
         List<List<Beam>> beams = new ArrayList<>();
         written.forEach(w -> beams.add(new ArrayList<>()));
-        for (int from = 0; from < written.size(); ) {
+        int from = 0;
+        while (from < written.size()) {
             int to = from + 1;
             if (levels(written.get(from)) > 0) {
                 long group = (written.get(from).start() - bar.start()) / Math.max(1, beat);
