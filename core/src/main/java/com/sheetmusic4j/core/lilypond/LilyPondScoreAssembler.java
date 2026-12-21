@@ -1,6 +1,7 @@
 package com.sheetmusic4j.core.lilypond;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -215,33 +216,29 @@ final class LilyPondScoreAssembler {
             return partByStaff.get(ctx);
         }
         int at = order.indexOf(ctx);
+        if (at < 0) {
+            return parts.get(0);
+        }
         boolean below = ctx.kind != CtxKind.DYNAMICS || ctx.type.contains("Mark") || ctx.type.equals("Engraver_group");
         if (ctx.kind == CtxKind.DYNAMICS && ctx.type.equals("Dynamics")) {
             below = false;
         }
-        if (at >= 0) {
-            if (below) {
-                for (int i = at + 1; i < order.size(); i++) {
-                    PartPlan p = partByStaff.get(order.get(i));
-                    if (p != null) {
-                        return p;
-                    }
-                }
-            }
-            for (int i = at - 1; i >= 0; i--) {
-                PartPlan p = partByStaff.get(order.get(i));
-                if (p != null) {
-                    return p;
-                }
-            }
-            for (int i = at + 1; i < order.size(); i++) {
-                PartPlan p = partByStaff.get(order.get(i));
-                if (p != null) {
-                    return p;
-                }
+        // The staff below it, if it belongs there; else the nearest staff above, else the nearest below.
+        PartPlan found = below ? nearestPart(order, partByStaff, at + 1, 1) : null;
+        found = found != null ? found : nearestPart(order, partByStaff, at - 1, -1);
+        found = found != null ? found : nearestPart(order, partByStaff, at + 1, 1);
+        return found != null ? found : parts.get(0);
+    }
+
+    /** The part of the first staff found from {@code from} on, stepping by {@code step}; null when none. */
+    private static PartPlan nearestPart(List<Ctx> order, Map<Ctx, PartPlan> partByStaff, int from, int step) {
+        for (int i = from; i >= 0 && i < order.size(); i += step) {
+            PartPlan plan = partByStaff.get(order.get(i));
+            if (plan != null) {
+                return plan;
             }
         }
-        return parts.get(0);
+        return null;
     }
 
     private static void addPartGroups(Ctx root, List<PartPlan> parts, Map<Ctx, PartPlan> partByStaff,
@@ -1053,42 +1050,44 @@ final class LilyPondScoreAssembler {
     private static void applyBeams(List<Piece> group) {
         int size = group.size();
         int[] levels = new int[size];
-        int maxLevel = 0;
         for (int i = 0; i < size; i++) {
             levels[i] = group.get(i).type.ordinal() - NoteType.EIGHTH.ordinal() + 1;
-            maxLevel = Math.max(maxLevel, levels[i]);
         }
         List<List<Beam>> perPiece = new ArrayList<>();
         for (int i = 0; i < size; i++) {
             perPiece.add(new ArrayList<>());
         }
+        int maxLevel = Arrays.stream(levels).max().orElse(0);
         for (int level = 1; level <= maxLevel; level++) {
-            int i = 0;
-            while (i < size) {
-                if (levels[i] < level) {
-                    i++;
-                    continue;
-                }
-                int from = i;
-                int to = i;
-                while (to + 1 < size && levels[to + 1] >= level) {
-                    to++;
-                }
-                if (to > from) {
-                    perPiece.get(from).add(new Beam(level, Beam.State.BEGIN));
-                    for (int k = from + 1; k < to; k++) {
-                        perPiece.get(k).add(new Beam(level, Beam.State.CONTINUE));
-                    }
-                    perPiece.get(to).add(new Beam(level, Beam.State.END));
-                } else {
-                    perPiece.get(from).add(new Beam(level, from > 0 ? Beam.State.BACKWARD_HOOK
-                            : Beam.State.FORWARD_HOOK));
-                }
-                i = to + 1;
-            }
+            beamLevel(perPiece, levels, level);
         }
         for (int i = 0; i < size; i++) {
             group.get(i).beams = perPiece.get(i);
+        }
+    }
+
+    /** A run of pieces at least this deep is beamed from end to end; a lone piece gets a hook. */
+    private static void beamLevel(List<List<Beam>> perPiece, int[] levels, int level) {
+        int i = 0;
+        while (i < levels.length) {
+            if (levels[i] < level) {
+                i++;
+                continue;
+            }
+            int to = i;
+            while (to + 1 < levels.length && levels[to + 1] >= level) {
+                to++;
+            }
+            if (to > i) {
+                perPiece.get(i).add(new Beam(level, Beam.State.BEGIN));
+                for (int k = i + 1; k < to; k++) {
+                    perPiece.get(k).add(new Beam(level, Beam.State.CONTINUE));
+                }
+                perPiece.get(to).add(new Beam(level, Beam.State.END));
+            } else {
+                perPiece.get(i).add(new Beam(level, i > 0 ? Beam.State.BACKWARD_HOOK : Beam.State.FORWARD_HOOK));
+            }
+            i = to + 1;
         }
     }
 
@@ -1301,19 +1300,23 @@ final class LilyPondScoreAssembler {
             for (int i = 0; i < alts.size(); i++) {
                 Fraction[] span = alts.get(i);
                 if (start.compareTo(span[0]) >= 0 && start.compareTo(span[1]) < 0) {
-                    int extra = Math.max(0, r.count() - alts.size());
-                    if (i == 0 && extra > 0) {
-                        StringBuilder label = new StringBuilder();
-                        for (int k = 1; k <= extra + 1; k++) {
-                            label.append(k).append(k <= extra ? ", " : ".");
-                        }
-                        return label.toString();
-                    }
-                    return (i + 1 + extra) + ".";
+                    return endingLabel(i, Math.max(0, r.count() - alts.size()));
                 }
             }
         }
         return null;
+    }
+
+    /** "1, 2." for the first alternative that covers several repeats, else the number of the alternative. */
+    private static String endingLabel(int alternative, int extra) {
+        if (alternative != 0 || extra <= 0) {
+            return (alternative + 1 + extra) + ".";
+        }
+        StringBuilder label = new StringBuilder();
+        for (int k = 1; k <= extra + 1; k++) {
+            label.append(k).append(k <= extra ? ", " : ".");
+        }
+        return label.toString();
     }
 
     private static long lcm(long a, long b) {
