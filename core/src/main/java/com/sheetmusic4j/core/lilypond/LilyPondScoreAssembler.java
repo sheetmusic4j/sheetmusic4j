@@ -80,57 +80,77 @@ final class LilyPondScoreAssembler {
         }
     }
 
+    /** The parts of the score, and for every staff the part it belongs to. */
+    private record PartPlans(List<PartPlan> parts, Map<Ctx, PartPlan> byStaff) {
+    }
+
     private void build(Ctx root, Score.Builder score) {
         List<Ctx> order = new ArrayList<>();
         dfs(root, order);
+        Map<Ctx, List<Ev>> eventsByStaff = eventsByStaff(order);
+        PartPlans plans = planParts(order, eventsByStaff);
+        if (plans.parts().isEmpty()) {
+            return;
+        }
+        divisions = chooseDivisions(eventsByStaff);
+        Map<PartPlan, List<Timed<MusicElement>>> markings = markingsByPart(order, plans);
+        int index = 0;
+        for (PartPlan plan : plans.parts()) {
+            index++;
+            score.addPart(buildPart(plan, "P" + index, eventsByStaff, markings.get(plan)));
+        }
+        addPartGroups(root, plans.parts(), plans.byStaff(), score);
+    }
+
+    private static Map<Ctx, List<Ev>> eventsByStaff(List<Ctx> order) {
         Map<Ctx, List<Ev>> eventsByStaff = new IdentityHashMap<>();
         for (Ctx ctx : order) {
-            if (ctx.kind == CtxKind.VOICE) {
-                for (Ev ev : ctx.events) {
-                    Ctx staff = ev.staff != null ? ev.staff : ctx.staff;
-                    if (staff != null) {
-                        eventsByStaff.computeIfAbsent(staff, k -> new ArrayList<>()).add(ev);
-                    }
+            if (ctx.kind != CtxKind.VOICE) {
+                continue;
+            }
+            for (Ev ev : ctx.events) {
+                Ctx staff = ev.staff != null ? ev.staff : ctx.staff;
+                if (staff != null) {
+                    eventsByStaff.computeIfAbsent(staff, k -> new ArrayList<>()).add(ev);
                 }
             }
         }
+        return eventsByStaff;
+    }
 
-        // Parts, in context order. Staves without any voice are dropped.
+    /** Parts, in context order; staves without any voice are dropped. */
+    private static PartPlans planParts(List<Ctx> order, Map<Ctx, List<Ev>> eventsByStaff) {
         List<PartPlan> parts = new ArrayList<>();
         Map<Ctx, PartPlan> partByOwner = new IdentityHashMap<>();
         Map<Ctx, PartPlan> partByStaff = new IdentityHashMap<>();
         for (Ctx ctx : order) {
-            if (!ctx.isStaff()) {
-                continue;
+            boolean hasVoice = ctx.isStaff() && (ctx.children.stream().anyMatch(c -> c.kind == CtxKind.VOICE)
+                    || eventsByStaff.containsKey(ctx));
+            if (hasVoice) {
+                PartPlan plan = partByOwner.computeIfAbsent(partOwner(ctx), owner -> {
+                    PartPlan created = new PartPlan(owner);
+                    parts.add(created);
+                    return created;
+                });
+                plan.staves.add(ctx);
+                partByStaff.put(ctx, plan);
             }
-            boolean hasVoice = ctx.children.stream().anyMatch(c -> c.kind == CtxKind.VOICE)
-                    || eventsByStaff.containsKey(ctx);
-            if (!hasVoice) {
-                continue;
-            }
-            Ctx owner = ctx;
-            for (Ctx c = ctx.parent; c != null; c = c.parent) {
-                if (c.kind == CtxKind.PIANO_STAFF) {
-                    if (!isInstrumentGroup(c)) {
-                        owner = c;
-                    }
-                    break;
-                }
-            }
-            PartPlan plan = partByOwner.get(owner);
-            if (plan == null) {
-                plan = new PartPlan(owner);
-                partByOwner.put(owner, plan);
-                parts.add(plan);
-            }
-            plan.staves.add(ctx);
-            partByStaff.put(ctx, plan);
         }
-        if (parts.isEmpty()) {
-            return;
-        }
+        return new PartPlans(parts, partByStaff);
+    }
 
-        // Exact divisions for every time and length that occurs.
+    /** A staff is its own part, unless it sits in a piano staff that is one instrument. */
+    private static Ctx partOwner(Ctx staff) {
+        for (Ctx c = staff.parent; c != null; c = c.parent) {
+            if (c.kind == CtxKind.PIANO_STAFF) {
+                return isInstrumentGroup(c) ? staff : c;
+            }
+        }
+        return staff;
+    }
+
+    /** Exact divisions for every time and length that occurs. */
+    private int chooseDivisions(Map<Ctx, List<Ev>> eventsByStaff) {
         long lcm = 1;
         for (Fraction b : bars) {
             lcm = lcm(lcm, b.denominator());
@@ -143,36 +163,27 @@ final class LilyPondScoreAssembler {
                 lcm = lcm(lcm, ev.length.denominator() * Math.max(1, ev.normalNotes));
             }
         }
-        divisions = (int) Math.max(1, Math.min(lcm, MAX_DIVISIONS));
-        if (divisions % 2 != 0 && divisions * 2L <= MAX_DIVISIONS) {
-            divisions *= 2;
-        }
+        int chosen = (int) Math.max(1, Math.min(lcm, MAX_DIVISIONS));
+        return chosen % 2 != 0 && chosen * 2L <= MAX_DIVISIONS ? chosen * 2 : chosen;
+    }
 
-        // Directions and chord symbols by part.
+    /** The directions and chord symbols of each part. */
+    private Map<PartPlan, List<Timed<MusicElement>>> markingsByPart(List<Ctx> order, PartPlans plans) {
         Map<PartPlan, List<Timed<MusicElement>>> markings = new IdentityHashMap<>();
-        for (PartPlan plan : parts) {
-            markings.put(plan, new ArrayList<>());
-        }
+        plans.parts().forEach(plan -> markings.put(plan, new ArrayList<>()));
         for (TimedDirection td : global.directions) {
-            PartPlan target = td.context() == null ? parts.get(0) : partNear(td.context(), order, partByStaff, parts);
+            PartPlan target = td.context() == null ? plans.parts().get(0)
+                    : partNear(td.context(), order, plans.byStaff(), plans.parts());
             markings.get(target).add(new Timed<>(td.time(), td.direction()));
         }
         for (Ctx ctx : order) {
             if (!ctx.harmonies.isEmpty()) {
-                PartPlan target = ctx.isStaff() && partByStaff.containsKey(ctx) ? partByStaff.get(ctx)
-                        : partNear(ctx, order, partByStaff, parts);
-                for (Timed<com.sheetmusic4j.core.model.Harmony> h : ctx.harmonies) {
-                    markings.get(target).add(new Timed<>(h.time(), h.value()));
-                }
+                PartPlan target = ctx.isStaff() && plans.byStaff().containsKey(ctx) ? plans.byStaff().get(ctx)
+                        : partNear(ctx, order, plans.byStaff(), plans.parts());
+                ctx.harmonies.forEach(h -> markings.get(target).add(new Timed<>(h.time(), h.value())));
             }
         }
-
-        int index = 0;
-        for (PartPlan plan : parts) {
-            index++;
-            score.addPart(buildPart(plan, "P" + index, eventsByStaff, markings.get(plan)));
-        }
-        addPartGroups(root, parts, partByStaff, score);
+        return markings;
     }
 
     /**
