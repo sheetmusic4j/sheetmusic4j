@@ -37,7 +37,7 @@ public final class Ui {
      * Clamp a zoom factor to {@link #ZOOM_MIN}..{@link #ZOOM_MAX}.
      */
     public static double clampZoom(double value) {
-        return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, value));
+        return Math.clamp(value, ZOOM_MIN, ZOOM_MAX);
     }
 
     /**

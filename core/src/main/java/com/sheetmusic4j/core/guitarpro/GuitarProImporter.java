@@ -1055,7 +1055,7 @@ public final class GuitarProImporter implements ScoreReader {
     }
 
     private int clampMidi(int midi) {
-        return Math.max(0, Math.min(127, midi));
+        return Math.clamp(midi, 0, 127);
     }
 
     /** Tuning (open-string MIDI values, per string index) and capo for one staff. */

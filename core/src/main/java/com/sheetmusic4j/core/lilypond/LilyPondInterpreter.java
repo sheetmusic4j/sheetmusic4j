@@ -864,7 +864,7 @@ final class LilyPondInterpreter {
         int octave = Math.floorDiv(diatonic, 7);
         Step step = Step.values()[Math.floorMod(diatonic, 7)];
         int alter = semitones - (octave * 12 + step.semitonesFromC());
-        return new Pitch(step, octave, Math.max(-2, Math.min(2, alter)));
+        return new Pitch(step, octave, Math.clamp(alter, -2, 2));
     }
 
     private static int diatonic(LyMusic.RawPitch p) {

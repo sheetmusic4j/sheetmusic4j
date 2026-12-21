@@ -650,7 +650,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleChordStart(Line cur, char c) {
-        if (!(c == '[')) {
+        if (c != '[') {
             return false;
         }
         // Start of a chord.
@@ -662,7 +662,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleChordEnd(Line cur, char c) {
-        if (!(c == ']')) {
+        if (c != ']') {
             return false;
         }
         // "[CEG]4": a length after the chord applies to all of its notes.
@@ -734,7 +734,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleSlurEnd(Line cur, char c) {
-        if (!(c == ')')) {
+        if (c != ')') {
             return false;
         }
         if (slurDepth > 0) {
@@ -749,7 +749,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleGraceNotes(Line cur, char c) {
-        if (!(c == '{')) {
+        if (c != '{') {
             return false;
         }
         // Grace notes: one or more small ornamental pitches
@@ -779,7 +779,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleQuotedText(Line cur, char c) {
-        if (!(c == '"')) {
+        if (c != '"') {
             return false;
         }
         // Guitar chord symbol (e.g. "Gm7") or a positioned
@@ -892,7 +892,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleTie(Line cur, char c) {
-        if (!(c == '-')) {
+        if (c != '-') {
             return false;
         }
         // Tie start on the previously emitted note.
@@ -905,7 +905,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleOverlay(Line cur, char c) {
-        if (!(c == '&')) {
+        if (c != '&') {
             return false;
         }
         // Voice overlay — MVP treats as end-of-line and continues
@@ -915,7 +915,7 @@ final class AbcBodyParser {
     }
 
     private boolean handleBackslash(Line cur, char c) {
-        if (!(c == '\\')) {
+        if (c != '\\') {
             return false;
         }
         cur.i++;

@@ -163,7 +163,7 @@ final class LilyPondScoreAssembler {
                 lcm = lcm(lcm, ev.length.denominator() * Math.max(1, ev.normalNotes));
             }
         }
-        int chosen = (int) Math.max(1, Math.min(lcm, MAX_DIVISIONS));
+        int chosen = (int) Math.clamp(lcm, 1, MAX_DIVISIONS);
         return chosen % 2 != 0 && chosen * 2L <= MAX_DIVISIONS ? chosen * 2 : chosen;
     }
 
@@ -1235,7 +1235,7 @@ final class LilyPondScoreAssembler {
                 case "fa", "f" -> ClefSign.F;
                 default -> ClefSign.G;
             };
-            return new Clef(sign, Math.max(1, Math.min(5, line)));
+            return new Clef(sign, Math.clamp(line, 1, 5));
         }
         return Clef.treble();
     }

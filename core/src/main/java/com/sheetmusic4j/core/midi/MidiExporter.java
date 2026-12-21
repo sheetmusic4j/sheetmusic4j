@@ -233,7 +233,7 @@ public final class MidiExporter implements ScoreWriter {
 
     private void addNote(Track track, int midiKey, long startTick, long durationTicks)
             throws InvalidMidiDataException {
-        int key = Math.max(0, Math.min(127, midiKey));
+        int key = Math.clamp(midiKey, 0, 127);
         ShortMessage on = new ShortMessage();
         on.setMessage(ShortMessage.NOTE_ON, 0, key, DEFAULT_VELOCITY);
         track.add(new MidiEvent(on, startTick));
