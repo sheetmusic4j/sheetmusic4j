@@ -668,28 +668,32 @@ final class LilyPondInterpreter {
 
     /** Ties running into this event: the previous event's tied pitches that sound again here stay tied. */
     private static void resolveTiesInto(Ev ev, Ctx voice) {
-        // Ties into this event.
-        if (voice.pendingTie != null) {
-            Ev previous = voice.pendingTie;
-            if (ev.isNote()) {
-                for (int i = 0; i < ev.pitches.size(); i++) {
-                    int midi = ev.pitches.get(i).toMidiNumber();
-                    for (int j = 0; j < previous.pitches.size(); j++) {
-                        if (previous.tieStart[j] && previous.pitches.get(j).toMidiNumber() == midi) {
-                            ev.tieStop[i] = true;
-                        }
-                    }
-                }
-            }
-            for (int j = 0; j < previous.pitches.size(); j++) {
-                if (previous.tieStart[j]) {
-                    int midi = previous.pitches.get(j).toMidiNumber();
-                    boolean matched = ev.isNote() && ev.pitches.stream().anyMatch(p -> p.toMidiNumber() == midi);
-                    previous.tieStart[j] = matched;
-                }
-            }
-            voice.pendingTie = null;
+        Ev previous = voice.pendingTie;
+        if (previous == null) {
+            return;
         }
+        if (ev.isNote()) {
+            for (int i = 0; i < ev.pitches.size(); i++) {
+                ev.tieStop[i] |= soundsAgain(previous, ev.pitches.get(i).toMidiNumber());
+            }
+        }
+        for (int j = 0; j < previous.pitches.size(); j++) {
+            if (previous.tieStart[j]) {
+                int midi = previous.pitches.get(j).toMidiNumber();
+                previous.tieStart[j] = ev.isNote() && ev.pitches.stream().anyMatch(p -> p.toMidiNumber() == midi);
+            }
+        }
+        voice.pendingTie = null;
+    }
+
+    /** Whether the previous event has a tied-on pitch of this MIDI number. */
+    private static boolean soundsAgain(Ev previous, int midi) {
+        for (int j = 0; j < previous.pitches.size(); j++) {
+            if (previous.tieStart[j] && previous.pitches.get(j).toMidiNumber() == midi) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Slurs, beams, ties, articulations and directions written after the event. */

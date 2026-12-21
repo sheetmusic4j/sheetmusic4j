@@ -789,6 +789,11 @@ public final class MusicXmlReader implements ScoreReader {
                 break;
             }
         }
+        applyBarline(measure, left, style, repeat);
+    }
+
+    /** The bar line at the left or right of a measure from its style and repeat direction. */
+    private static void applyBarline(Measure.Builder measure, boolean left, String style, String repeat) {
         if (left) {
             if ("forward".equals(repeat)) {
                 measure.leadingBarline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.FORWARD));
