@@ -305,9 +305,9 @@ final class LilyPondScoreAssembler {
         List<Fraction[]> spans = new ArrayList<>();
         Fraction start = null;
         for (Map.Entry<Fraction, Boolean> e : g.cadenza.entrySet()) {
-            if (e.getValue() && start == null) {
+            if (Boolean.TRUE.equals(e.getValue()) && start == null) {
                 start = e.getKey();
-            } else if (!e.getValue() && start != null) {
+            } else if (Boolean.FALSE.equals(e.getValue()) && start != null) {
                 if (e.getKey().compareTo(start) > 0) {
                     spans.add(new Fraction[]{start, e.getKey()});
                 }

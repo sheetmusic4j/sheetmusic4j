@@ -43,7 +43,7 @@ public final class PdfRasterizer {
             pdDocumentClass = Class.forName(ORG_APACHE_PDFBOX_PDMODEL_PDDOCUMENT);
             int count = (int) pdDocumentClass.getMethod("getNumberOfPages").invoke(document);
             return OptionalInt.of(count);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             return OptionalInt.empty();
         } finally {
             closeQuietly(document);
@@ -85,7 +85,7 @@ public final class PdfRasterizer {
                     .getMethod("renderImageWithDPI", int.class, float.class)
                     .invoke(renderer, pageIndex, dpi);
             return Optional.ofNullable(image);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             return Optional.empty();
         } finally {
             closeQuietly(document);
@@ -121,7 +121,7 @@ public final class PdfRasterizer {
                 pages.add(image);
             }
             return Optional.of(pages);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             return Optional.empty();
         } finally {
             closeQuietly(document);
@@ -146,7 +146,7 @@ public final class PdfRasterizer {
         }
         try {
             document.getClass().getMethod("close").invoke(document);
-        } catch (Throwable ignored) {
+        } catch (Exception | LinkageError ignored) {
             // best effort - nothing to do if PDFBox is not on classpath any more
         }
     }

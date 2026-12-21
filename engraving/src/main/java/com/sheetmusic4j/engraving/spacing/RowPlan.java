@@ -118,7 +118,7 @@ public record RowPlan(List<int[]> rows, List<Double> baseWidths, double staffWid
         if (!systems.isEmpty() && fits.stream().filter(f -> f).count() >= systems.size() * MIN_FITTING_SYSTEMS) {
             for (int k = 0; k < systems.size(); k++) {
                 int[] system = systems.get(k);
-                if (fits.get(k)) {
+                if (Boolean.TRUE.equals(fits.get(k))) {
                     rows.add(system);
                 } else {
                     pack(rows, system[0], system[1], packing, parts, options);

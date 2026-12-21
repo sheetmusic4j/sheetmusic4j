@@ -467,7 +467,7 @@ public final class MusicXmlWriter implements ScoreWriter {
                 writeTimeModification(w, note.timeModification().get());
             }
             if (note.stemUp().isPresent()) {
-                w.textElement("stem", note.stemUp().get() ? "up" : "down");
+                w.textElement("stem", Boolean.TRUE.equals(note.stemUp().get()) ? "up" : "down");
             }
             if (note.staff() > 1) {
                 w.textElement(STAFF, Integer.toString(note.staff()));
