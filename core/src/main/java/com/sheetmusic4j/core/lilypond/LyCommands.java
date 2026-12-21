@@ -209,89 +209,92 @@ final class LyCommands {
 
     /** Commands that change the notation: time, key, clef, bars, tempo and marks. Null when {@code name} is not one of them. */
     private LyMusic notationCommand(String name) {
-        switch (name) {
-            case "time" -> {
-                s.skipWhitespace();
-                // Optional beat structure: `\time 2,2,3 7/8`.
-                int save = s.pos;
-                while (Character.isDigit(s.peek()) || s.peek() == ',') {
-                    s.pos++;
-                }
-                if (!Character.isWhitespace(s.peek())) {
-                    s.pos = save;
-                }
-                s.skipWhitespace();
-                int[] f = parseFractionArgument();
-                return f == null ? new LyMusic.Empty() : new LyMusic.TimeSig(f[0], f[1]);
-            }
-            case "key" -> {
-                LyMusic.RawPitch tonic = parseOptionalPitch();
-                s.skipWhitespace();
-                String keyMode = "major";
-                if (s.peek() == '\\') {
-                    keyMode = s.readCommandName();
-                } else if (s.peek() == '#') {
-                    s.skipScheme();
-                }
-                return tonic == null ? new LyMusic.Empty() : new LyMusic.KeySig(tonic, keyMode);
-            }
+        return switch (name) {
+            case "time" -> parseTime();
+            case "key" -> parseKey();
             case "clef" -> {
                 s.skipWhitespace();
-                String clef = s.peek() == '"' ? s.readString() : s.readWordToken();
-                return new LyMusic.ClefChange(clef);
+                yield new LyMusic.ClefChange(s.peek() == '"' ? s.readString() : s.readWordToken());
             }
             case "bar" -> {
                 s.skipWhitespace();
-                return s.peek() == '"' ? new LyMusic.BarLine(s.readString()) : new LyMusic.Empty();
+                yield s.peek() == '"' ? new LyMusic.BarLine(s.readString()) : new LyMusic.Empty();
             }
-            case "partial" -> {
-                s.skipWhitespace();
-                NoteType savedType = p.defaultType;
-                int savedDots = p.defaultDots;
-                Duration d = p.eventReader.parseDuration();
-                p.defaultType = savedType;
-                p.defaultDots = savedDots;
-                return d == null ? new LyMusic.Empty() : new LyMusic.Partial(d.length());
-            }
-            case "tempo" -> {
-                return parseTempo();
-            }
-            case "mark" -> {
-                s.skipWhitespace();
-                if (s.peek() == '\\') {
-                    String arg = s.peekCommandName();
-                    if (arg.equals("default")) {
-                        s.readCommandName();
-                        return new LyMusic.Mark(null);
-                    }
-                    if (arg.equals(MARKUP)) {
-                        s.readCommandName();
-                        return new LyMusic.Mark(p.markupReader.parseMarkupArgument().text());
-                    }
-                    s.readCommandName();
-                    return p.variables.get(arg) instanceof Markup m ? new LyMusic.Mark(m.text()) : new LyMusic.Empty();
-                }
-                if (s.peek() == '"') {
-                    return new LyMusic.Mark(s.readString());
-                }
-                if (s.peek() == '#') {
-                    String scheme = s.skipSchemeAndReturn().trim();
-                    String digits = scheme.replaceAll("[^0-9]", "");
-                    if (!digits.isEmpty()) {
-                        int n = Integer.parseInt(digits);
-                        return new LyMusic.Mark(String.valueOf((char) ('A' + Math.max(0, n - 1) % 26)));
-                    }
-                }
-                return new LyMusic.Empty();
-            }
+            case "partial" -> parsePartial();
+            case "tempo" -> parseTempo();
+            case "mark" -> parseMark();
             case "textMark", "textEndMark", "sectionLabel" -> {
                 Markup m = p.markupReader.parseMarkupArgument();
-                return m.text().isBlank() ? new LyMusic.Empty() : new LyMusic.TextMark(m.text());
+                yield m.text().isBlank() ? new LyMusic.Empty() : new LyMusic.TextMark(m.text());
             }
-            default -> {
-                return null;
+            default -> null;
+        };
+    }
+
+    private LyMusic parseTime() {
+        s.skipWhitespace();
+        // Optional beat structure: `\time 2,2,3 7/8`.
+        int save = s.pos;
+        while (Character.isDigit(s.peek()) || s.peek() == ',') {
+            s.pos++;
+        }
+        if (!Character.isWhitespace(s.peek())) {
+            s.pos = save;
+        }
+        s.skipWhitespace();
+        int[] f = parseFractionArgument();
+        return f == null ? new LyMusic.Empty() : new LyMusic.TimeSig(f[0], f[1]);
+    }
+
+    private LyMusic parseKey() {
+        LyMusic.RawPitch tonic = parseOptionalPitch();
+        s.skipWhitespace();
+        String keyMode = "major";
+        if (s.peek() == '\\') {
+            keyMode = s.readCommandName();
+        } else if (s.peek() == '#') {
+            s.skipScheme();
+        }
+        return tonic == null ? new LyMusic.Empty() : new LyMusic.KeySig(tonic, keyMode);
+    }
+
+    /** {@code \partial duration}, read without changing the default duration of the notes that follow. */
+    private LyMusic parsePartial() {
+        s.skipWhitespace();
+        NoteType savedType = p.defaultType;
+        int savedDots = p.defaultDots;
+        Duration d = p.eventReader.parseDuration();
+        p.defaultType = savedType;
+        p.defaultDots = savedDots;
+        return d == null ? new LyMusic.Empty() : new LyMusic.Partial(d.length());
+    }
+
+    /** {@code \mark \default}, a markup or string label, or a Scheme number that counts the letters. */
+    private LyMusic parseMark() {
+        s.skipWhitespace();
+        char c = s.peek();
+        if (c == '\\') {
+            String arg = s.peekCommandName();
+            s.readCommandName();
+            if (arg.equals("default")) {
+                return new LyMusic.Mark(null);
+            }
+            if (arg.equals(MARKUP)) {
+                return new LyMusic.Mark(p.markupReader.parseMarkupArgument().text());
+            }
+            return p.variables.get(arg) instanceof Markup m ? new LyMusic.Mark(m.text()) : new LyMusic.Empty();
+        }
+        if (c == '"') {
+            return new LyMusic.Mark(s.readString());
+        }
+        if (c == '#') {
+            String digits = s.skipSchemeAndReturn().trim().replaceAll("[^0-9]", "");
+            if (!digits.isEmpty()) {
+                int n = Integer.parseInt(digits);
+                return new LyMusic.Mark(String.valueOf((char) ('A' + Math.max(0, n - 1) % 26)));
             }
         }
+        return new LyMusic.Empty();
     }
 
     /** Property settings, tags, skips and the other commands whose arguments are only read past. Null when {@code name} is not one of them. */
@@ -375,31 +378,15 @@ final class LyCommands {
 
     /** Voice, stem, staff, beam and melisma switches, and the bar lines of chant notation. Null when {@code name} is not one of them. */
     private LyMusic voiceAndStateCommand(String name) {
-        switch (name) {
-            case "voiceOne" -> {
-                return new LyMusic.VoiceStyle(1);
-            }
-            case "voiceTwo" -> {
-                return new LyMusic.VoiceStyle(2);
-            }
-            case "voiceThree" -> {
-                return new LyMusic.VoiceStyle(3);
-            }
-            case "voiceFour" -> {
-                return new LyMusic.VoiceStyle(4);
-            }
-            case "oneVoice" -> {
-                return new LyMusic.VoiceStyle(0);
-            }
-            case "stemUp" -> {
-                return new LyMusic.StemDirection(true);
-            }
-            case "stemDown" -> {
-                return new LyMusic.StemDirection(false);
-            }
-            case "stemNeutral" -> {
-                return new LyMusic.StemDirection(null);
-            }
+        return switch (name) {
+            case "voiceOne" -> new LyMusic.VoiceStyle(1);
+            case "voiceTwo" -> new LyMusic.VoiceStyle(2);
+            case "voiceThree" -> new LyMusic.VoiceStyle(3);
+            case "voiceFour" -> new LyMusic.VoiceStyle(4);
+            case "oneVoice" -> new LyMusic.VoiceStyle(0);
+            case "stemUp" -> new LyMusic.StemDirection(true);
+            case "stemDown" -> new LyMusic.StemDirection(false);
+            case "stemNeutral" -> new LyMusic.StemDirection(null);
             case "change" -> {
                 s.skipWhitespace();
                 s.readIdentifier();
@@ -408,52 +395,23 @@ final class LyCommands {
                     s.pos++;
                     s.skipWhitespace();
                 }
-                String staff = s.peek() == '"' ? s.readString() : s.readIdentifier();
-                return new LyMusic.ChangeStaff(staff);
+                yield new LyMusic.ChangeStaff(s.peek() == '"' ? s.readString() : s.readIdentifier());
             }
-            case "cadenzaOn" -> {
-                return new LyMusic.Cadenza(true);
-            }
-            case "cadenzaOff" -> {
-                return new LyMusic.Cadenza(false);
-            }
-            case "break", "pageBreak" -> {
-                return new LyMusic.Break();
-            }
-            case "numericTimeSignature" -> {
-                return new LyMusic.NumericTime();
-            }
-            case "autoBeamOff" -> {
-                return new LyMusic.AutoBeam(false);
-            }
-            case "autoBeamOn" -> {
-                return new LyMusic.AutoBeam(true);
-            }
-            case "hideNotes" -> {
-                return new LyMusic.HideNotes(true);
-            }
-            case "unHideNotes" -> {
-                return new LyMusic.HideNotes(false);
-            }
-            case "melisma" -> {
-                return new LyMusic.Melisma(true);
-            }
-            case "melismaEnd" -> {
-                return new LyMusic.Melisma(false);
-            }
-            case "divisioMinima", "divisioMaior", "divisioMaxima", "virgula_" -> {
-                return new LyMusic.BarLine("|");
-            }
-            case "finalis" -> {
-                return new LyMusic.BarLine("||");
-            }
-            case "[", "]" -> {
-                return new LyMusic.Empty();
-            }
-            default -> {
-                return null;
-            }
-        }
+            case "cadenzaOn" -> new LyMusic.Cadenza(true);
+            case "cadenzaOff" -> new LyMusic.Cadenza(false);
+            case "break", "pageBreak" -> new LyMusic.Break();
+            case "numericTimeSignature" -> new LyMusic.NumericTime();
+            case "autoBeamOff" -> new LyMusic.AutoBeam(false);
+            case "autoBeamOn" -> new LyMusic.AutoBeam(true);
+            case "hideNotes" -> new LyMusic.HideNotes(true);
+            case "unHideNotes" -> new LyMusic.HideNotes(false);
+            case "melisma" -> new LyMusic.Melisma(true);
+            case "melismaEnd" -> new LyMusic.Melisma(false);
+            case "divisioMinima", "divisioMaior", "divisioMaxima", "virgula_" -> new LyMusic.BarLine("|");
+            case "finalis" -> new LyMusic.BarLine("||");
+            case "[", "]" -> new LyMusic.Empty();
+            default -> null;
+        };
     }
 
 
