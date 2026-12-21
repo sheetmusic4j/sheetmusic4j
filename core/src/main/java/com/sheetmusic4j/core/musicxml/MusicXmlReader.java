@@ -1,5 +1,39 @@
 package com.sheetmusic4j.core.musicxml;
 
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.ALTER;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.ATTRIBUTES;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.BACKUP;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.BARLINE;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.BAR_STYLE;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.BASS;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.CLEF;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.DIRECTION_TYPE;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.DURATION;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.DYNAMICS;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.FORWARD;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.HARMONY;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.HEAVY_LIGHT;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.IDENTIFICATION;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.KIND;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.LIGHT_HEAVY;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.LINE;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.LOCATION;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.LYRIC;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.MEASURE;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.METRONOME;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.NOTE;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.OCTAVE;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.PART;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.PART_GROUP;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.PRINT;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.ROOT;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.SCORE_PART;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.SIGN;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.STEP;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.TEXT;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.TIME;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.TUPLET;
+import static com.sheetmusic4j.core.musicxml.MusicXmlNames.TYPE;
 import static com.sheetmusic4j.core.musicxml.MusicXmlNames.DIRECTION;
 import static com.sheetmusic4j.core.musicxml.MusicXmlNames.NUMBER;
 import static com.sheetmusic4j.core.musicxml.MusicXmlNames.PLACEMENT;
@@ -85,9 +119,6 @@ public final class MusicXmlReader implements ScoreReader {
      * fall back to {@code <credit>} elements (only used if the corresponding
      * role is not already in {@code <identification>}).
      */
-    private static final String MEASURE = "measure";
-    private static final String NOTE = "note";
-    private static final String FORWARD = "forward";
 
     private static final Set<String> KNOWN_CREATOR_ROLES = Set.of(
             "composer", "lyricist", "arranger", "poet", "translator", "transcriber");
@@ -229,14 +260,14 @@ public final class MusicXmlReader implements ScoreReader {
                 switch (name) {
                     case "work-title" -> score.workTitle(readText(reader));
                     case "movement-title" -> score.movementTitle(readText(reader));
-                    case "identification" -> readIdentification(reader, score);
+                    case IDENTIFICATION -> readIdentification(reader, score);
                     case "credit" -> readCredit(reader, score);
-                    case "score-part" -> {
+                    case SCORE_PART -> {
                         readScorePart(reader, scoreParts);
                         scorePartCount[0]++;
                     }
-                    case "part-group" -> handlePartGroup(reader, score, openGroups, scorePartCount[0]);
-                    case "part" -> {
+                    case PART_GROUP -> handlePartGroup(reader, score, openGroups, scorePartCount[0]);
+                    case PART -> {
                         String id = reader.getAttributeValue(null, "id");
                         Part.Builder part = partBuilder(id, scoreParts.get(id));
                         partBuilders.put(id, part);
@@ -282,7 +313,7 @@ public final class MusicXmlReader implements ScoreReader {
                                  Map<Integer, PendingGroup> openGroups, int currentIndex)
             throws XMLStreamException {
         int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
-        String type = reader.getAttributeValue(null, "type");
+        String type = reader.getAttributeValue(null, TYPE);
         ParsedPartGroup parsed = readPartGroup(reader);
         if (START.equalsIgnoreCase(type)) {
             openGroups.put(number, new PendingGroup(
@@ -329,7 +360,7 @@ public final class MusicXmlReader implements ScoreReader {
                     default -> skipElement(reader);
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT
-                    && "part-group".equals(reader.getLocalName())) {
+                    && PART_GROUP.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -366,7 +397,7 @@ public final class MusicXmlReader implements ScoreReader {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 if ("creator".equals(reader.getLocalName())) {
-                    String type = reader.getAttributeValue(null, "type");
+                    String type = reader.getAttributeValue(null, TYPE);
                     String text = readText(reader);
                     Creator creator = Creator.of(type, text);
                     if (creator != null && !score.hasCreatorRole(creator.role())) {
@@ -375,7 +406,7 @@ public final class MusicXmlReader implements ScoreReader {
                 } else {
                     skipElement(reader);
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "identification".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && IDENTIFICATION.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -475,7 +506,7 @@ public final class MusicXmlReader implements ScoreReader {
                     }
                     default -> { /* ignore other score-part children */ }
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "score-part".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && SCORE_PART.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -504,7 +535,7 @@ public final class MusicXmlReader implements ScoreReader {
                     int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 0);
                     part.addMeasure(readMeasure(reader, number, divisions, clefsByStaff, openEnding));
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "part".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && PART.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -557,15 +588,15 @@ public final class MusicXmlReader implements ScoreReader {
 
         void element(XMLStreamReader reader) throws XMLStreamException {
             switch (reader.getLocalName()) {
-                case "print" -> print(reader);
-                case "barline" -> readBarline(reader, measure, openEnding);
-                case "attributes" -> attributes(reader);
+                case PRINT -> print(reader);
+                case BARLINE -> readBarline(reader, measure, openEnding);
+                case ATTRIBUTES -> attributes(reader);
                 case NOTE -> note(reader);
-                case "backup" -> position = Fraction.max(Fraction.ZERO,
-                        position.minus(Fraction.of(readDuration(reader, "backup"), divisions[0])));
+                case BACKUP -> position = Fraction.max(Fraction.ZERO,
+                        position.minus(Fraction.of(readDuration(reader, BACKUP), divisions[0])));
                 case FORWARD -> position = position.plus(Fraction.of(readDuration(reader, FORWARD), divisions[0]));
                 case DIRECTION -> direction(reader);
-                case "harmony" -> harmony(reader);
+                case HARMONY -> harmony(reader);
                 default -> { /* other children ignored */ }
             }
         }
@@ -726,7 +757,7 @@ public final class MusicXmlReader implements ScoreReader {
      */
     private Tuplet readTuplet(XMLStreamReader reader) throws XMLStreamException {
         int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
-        String type = reader.getAttributeValue(null, "type");
+        String type = reader.getAttributeValue(null, TYPE);
         boolean bracket = !"no".equals(reader.getAttributeValue(null, "bracket"));
         Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
         int actual = 0;
@@ -748,7 +779,7 @@ public final class MusicXmlReader implements ScoreReader {
                     }
                     default -> { /* note types and dots of the portions are not kept */ }
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "tuplet".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && TUPLET.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -765,20 +796,20 @@ public final class MusicXmlReader implements ScoreReader {
      */
     private void readBarline(XMLStreamReader reader, Measure.Builder measure, String[] openEnding)
             throws XMLStreamException {
-        boolean left = "left".equals(reader.getAttributeValue(null, "location"));
+        boolean left = "left".equals(reader.getAttributeValue(null, LOCATION));
         String style = "";
         String repeat = "";
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
-                    case "bar-style" -> style = readText(reader).trim();
+                    case BAR_STYLE -> style = readText(reader).trim();
                     case "repeat" -> {
                         repeat = Objects.toString(reader.getAttributeValue(null, DIRECTION), "");
                         skipElement(reader);
                     }
                     case "ending" -> {
-                        if (START.equals(reader.getAttributeValue(null, "type"))) {
+                        if (START.equals(reader.getAttributeValue(null, TYPE))) {
                             openEnding[0] = reader.getAttributeValue(null, NUMBER);
                             measure.ending(openEnding[0]);
                         } else {
@@ -788,7 +819,7 @@ public final class MusicXmlReader implements ScoreReader {
                     }
                     default -> skipElement(reader);
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "barline".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && BARLINE.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -800,7 +831,7 @@ public final class MusicXmlReader implements ScoreReader {
         if (left) {
             if (FORWARD.equals(repeat)) {
                 measure.leadingBarline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.FORWARD));
-            } else if ("heavy-light".equals(style)) {
+            } else if (HEAVY_LIGHT.equals(style)) {
                 measure.leadingBarline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.NONE));
             }
         } else if ("backward".equals(repeat)) {
@@ -808,8 +839,8 @@ public final class MusicXmlReader implements ScoreReader {
         } else {
             switch (style) {
                 case "light-light" -> measure.barline(new Barline(Barline.Style.DOUBLE, Barline.Repeat.NONE));
-                case "light-heavy" -> measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
-                case "heavy-light" -> measure.barline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.NONE));
+                case LIGHT_HEAVY -> measure.barline(new Barline(Barline.Style.FINAL, Barline.Repeat.NONE));
+                case HEAVY_LIGHT -> measure.barline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.NONE));
                 default -> { /* plain single line */ }
             }
         }
@@ -824,7 +855,7 @@ public final class MusicXmlReader implements ScoreReader {
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                if ("duration".equals(reader.getLocalName())) {
+                if (DURATION.equals(reader.getLocalName())) {
                     duration = parseIntOr(readText(reader), 0);
                 } else {
                     skipElement(reader);
@@ -879,7 +910,7 @@ public final class MusicXmlReader implements ScoreReader {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 parse.element(reader);
-            } else if (event == XMLStreamConstants.END_ELEMENT && "attributes".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && ATTRIBUTES.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -911,11 +942,11 @@ public final class MusicXmlReader implements ScoreReader {
                     divisions[0] = divisionsValue;
                 }
                 case "fifths" -> fifths = parseIntOr(readText(reader), 0);
-                case "time" -> timeSymbol = timeSymbolOf(reader.getAttributeValue(null, "symbol"));
+                case TIME -> timeSymbol = timeSymbolOf(reader.getAttributeValue(null, "symbol"));
                 case "beats" -> beats = parseIntOr(readText(reader), 4);
                 case "beat-type" -> beatType = parseIntOr(readText(reader), 4);
                 case "staves" -> stavesValue = parseIntOr(readText(reader), 1);
-                case "clef" -> {
+                case CLEF -> {
                     int staffNumber = parseIntOr(reader.getAttributeValue(null, NUMBER), nextClefNumber);
                     Clef clef = readClef(reader);
                     if (clef != null) {
@@ -965,12 +996,12 @@ public final class MusicXmlReader implements ScoreReader {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
-                    case "sign" -> clefSign = ClefSign.fromXml(readText(reader));
-                    case "line" -> clefLine = parseIntOr(readText(reader), 2);
+                    case SIGN -> clefSign = ClefSign.fromXml(readText(reader));
+                    case LINE -> clefLine = parseIntOr(readText(reader), 2);
                     case "clef-octave-change" -> octaveChange = parseIntOr(readText(reader), 0);
                     default -> { /* ignore */ }
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "clef".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && CLEF.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -1000,7 +1031,7 @@ public final class MusicXmlReader implements ScoreReader {
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                if ("direction-type".equals(reader.getLocalName())) {
+                if (DIRECTION_TYPE.equals(reader.getLocalName())) {
                     DirectionType parsed = readDirectionType(reader);
                     if (type == null && parsed != null) {
                         type = parsed;
@@ -1057,8 +1088,8 @@ public final class MusicXmlReader implements ScoreReader {
                                 reader.getAttributeValue(null, "font-weight"), readText(reader));
                         yield null;
                     }
-                    case "metronome" -> readMetronome(reader);
-                    case "dynamics" -> readDynamics(reader);
+                    case METRONOME -> readMetronome(reader);
+                    case DYNAMICS -> readDynamics(reader);
                     case "rehearsal" -> rehearsal(readText(reader));
                     case "wedge" -> readWedge(reader);
                     default -> {
@@ -1068,7 +1099,7 @@ public final class MusicXmlReader implements ScoreReader {
                 };
                 result = result == null ? parsed : result;
             } else if (event == XMLStreamConstants.END_ELEMENT
-                    && "direction-type".equals(reader.getLocalName())) {
+                    && DIRECTION_TYPE.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -1080,7 +1111,7 @@ public final class MusicXmlReader implements ScoreReader {
     }
 
     private DirectionType readWedge(XMLStreamReader reader) {
-        String type = reader.getAttributeValue(null, "type");
+        String type = reader.getAttributeValue(null, TYPE);
         int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
         DirectionType.WedgeType wedgeType = switch (type == null ? "" : type) {
             case "crescendo" -> DirectionType.WedgeType.CRESCENDO;
@@ -1114,7 +1145,7 @@ public final class MusicXmlReader implements ScoreReader {
                     default -> skipElement(reader);
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT
-                    && "metronome".equals(reader.getLocalName())) {
+                    && METRONOME.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -1137,7 +1168,7 @@ public final class MusicXmlReader implements ScoreReader {
                 }
                 skipElement(reader);
             } else if (event == XMLStreamConstants.END_ELEMENT
-                    && "dynamics".equals(reader.getLocalName())) {
+                    && DYNAMICS.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -1162,20 +1193,20 @@ public final class MusicXmlReader implements ScoreReader {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
-                    case "root" -> root = readRoot(reader);
-                    case "kind" -> {
-                        String attr = reader.getAttributeValue(null, "text");
+                    case ROOT -> root = readRoot(reader);
+                    case KIND -> {
+                        String attr = reader.getAttributeValue(null, TEXT);
                         String body = readText(reader);
                         kind = HarmonyKind.fromXml(body);
                         if (attr != null && !attr.isBlank()) {
                             textOverride = attr;
                         }
                     }
-                    case "bass" -> bass = readBass(reader);
+                    case BASS -> bass = readBass(reader);
                     case "offset" -> offset[0] = parseIntOr(readText(reader), 0);
                     default -> skipElement(reader);
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "harmony".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && HARMONY.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -1198,7 +1229,7 @@ public final class MusicXmlReader implements ScoreReader {
      * {@code <root-step>} is mandatory; {@code <root-alter>} defaults to 0.
      */
     private Harmony.Root readRoot(XMLStreamReader reader) throws XMLStreamException {
-        StepAlter pitch = readStepAlter(reader, "root");
+        StepAlter pitch = readStepAlter(reader, ROOT);
         return pitch == null ? null : new Harmony.Root(pitch.step(), pitch.alter());
     }
 
@@ -1207,7 +1238,7 @@ public final class MusicXmlReader implements ScoreReader {
      * {@code <bass-step>} is mandatory; {@code <bass-alter>} defaults to 0.
      */
     private Harmony.Bass readBass(XMLStreamReader reader) throws XMLStreamException {
-        StepAlter pitch = readStepAlter(reader, "bass");
+        StepAlter pitch = readStepAlter(reader, BASS);
         return pitch == null ? null : new Harmony.Bass(pitch.step(), pitch.alter());
     }
 
@@ -1314,22 +1345,22 @@ public final class MusicXmlReader implements ScoreReader {
                 case "chord" -> chord = true;
                 case "grace" -> grace = true;
                 case "rest" -> rest = true;
-                case "step" -> step = Step.valueOf(readText(reader).trim().toUpperCase());
-                case "octave" -> octave = parseIntOr(readText(reader), 4);
-                case "alter" -> alter = parseIntOr(readText(reader), 0);
-                case "duration" -> duration = parseIntOr(readText(reader), 0);
-                case "type" -> type = NoteType.fromXml(readText(reader).trim());
+                case STEP -> step = Step.valueOf(readText(reader).trim().toUpperCase());
+                case OCTAVE -> octave = parseIntOr(readText(reader), 4);
+                case ALTER -> alter = parseIntOr(readText(reader), 0);
+                case DURATION -> duration = parseIntOr(readText(reader), 0);
+                case TYPE -> type = NoteType.fromXml(readText(reader).trim());
                 case "dot" -> dots++;
                 case "staff" -> staff = parseIntOr(readText(reader), 1);
                 case "voice" -> voice = Math.max(1, parseIntOr(readText(reader), 1));
                 case "accidental" -> accidental = parseAccidental(readText(reader));
                 case "beam" -> beams.add(new Beam(parseIntOr(reader.getAttributeValue(null, NUMBER), 1),
                         Beam.State.fromXml(readText(reader))));
-                case "lyric" -> addIfPresent(lyrics, readLyric(reader));
-                case "tie" -> tie(reader.getAttributeValue(null, "type"));
+                case LYRIC -> addIfPresent(lyrics, readLyric(reader));
+                case "tie" -> tie(reader.getAttributeValue(null, TYPE));
                 case "stem" -> stemUp = stemDirection(readText(reader));
                 case "slur" -> slur(reader);
-                case "tuplet" -> addIfPresent(tuplets, readTuplet(reader));
+                case TUPLET -> addIfPresent(tuplets, readTuplet(reader));
                 case "actual-notes" -> actualNotes = parseIntOr(readText(reader), 0);
                 case "normal-notes" -> normalNotes = parseIntOr(readText(reader), 0);
                 default -> { /* ignore */ }
@@ -1357,7 +1388,7 @@ public final class MusicXmlReader implements ScoreReader {
         private void slur(XMLStreamReader reader) {
             int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
             Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
-            String slurType = reader.getAttributeValue(null, "type");
+            String slurType = reader.getAttributeValue(null, TYPE);
             if (START.equals(slurType)) {
                 slurs.add(new Slur(number, Slur.Type.START, placement));
             } else if (STOP.equals(slurType)) {
@@ -1427,7 +1458,7 @@ public final class MusicXmlReader implements ScoreReader {
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
                     case "syllabic" -> syllabic = Syllabic.fromXml(readText(reader));
-                    case "text" -> {
+                    case TEXT -> {
                         String chunk = readText(reader);
                         if (chunk != null && !chunk.isEmpty()) {
                             if (!text.isEmpty()) {
@@ -1438,7 +1469,7 @@ public final class MusicXmlReader implements ScoreReader {
                     }
                     default -> skipElement(reader);
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "lyric".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && LYRIC.equals(reader.getLocalName())) {
                 break;
             }
         }
