@@ -60,6 +60,8 @@ import com.sheetmusic4j.core.model.Tuplet;
  * machine producer).
  */
 public final class LilyPondWriter implements ScoreWriter {
+    private static final String CLOSE_SIM = "    >>\n";
+
     private static final String TREBLE = "treble";
 
     /** LilyPond version declared at the top of emitted files. */
@@ -105,7 +107,7 @@ public final class LilyPondWriter implements ScoreWriter {
             writePart(w, parts.get(i), i, lengths);
             for (PartGroup group : groups) {
                 if (group.endPartIndex() == i) {
-                    w.write("    >>\n");
+                    w.write(CLOSE_SIM);
                 }
             }
         }
@@ -253,10 +255,10 @@ public final class LilyPondWriter implements ScoreWriter {
                 appendLyrics(lyrics, name, sung);
             }
             w.write(lyrics.toString());
-            w.write("    >>\n");
+            w.write(CLOSE_SIM);
         }
         if (grand) {
-            w.write("    >>\n");
+            w.write(CLOSE_SIM);
         }
     }
 

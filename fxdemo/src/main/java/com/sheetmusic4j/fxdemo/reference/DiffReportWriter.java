@@ -20,6 +20,10 @@ import java.nio.file.Path;
  * and see the diff without a web server.
  */
 public final class DiffReportWriter {
+    private static final String DOT = " &middot; ";
+    private static final String END_DIV = "</div>\n";
+    private static final String END_TD = "</td>";
+
 
     private DiffReportWriter() {
     }
@@ -73,24 +77,24 @@ public final class DiffReportWriter {
 
         sb.append("<h1>Sheetmusic4J diff: ").append(escape(name)).append("</h1>\n");
         sb.append("<div class=\"summary\">\n")
-                .append("Overall similarity: <b>").append(format(diagnostic.overallSimilarity())).append("</b> &middot; ")
-                .append("Rendered ink: ").append(format(diagnostic.renderedInkRatio())).append(" &middot; ")
-                .append("Reference ink: ").append(format(diagnostic.referenceInkRatio())).append(" &middot; ")
-                .append("Rendered staves: ").append(diagnostic.renderedStaves().size()).append(" &middot; ")
+                .append("Overall similarity: <b>").append(format(diagnostic.overallSimilarity())).append("</b>" + DOT)
+                .append("Rendered ink: ").append(format(diagnostic.renderedInkRatio())).append(DOT)
+                .append("Reference ink: ").append(format(diagnostic.referenceInkRatio())).append(DOT)
+                .append("Rendered staves: ").append(diagnostic.renderedStaves().size()).append(DOT)
                 .append("Reference staves: ").append(diagnostic.referenceStaves().size())
-                .append("</div>\n");
+                .append(END_DIV);
         if (renderedSystems > 0) {
             sb.append("<div class=\"summary\">\n")
                     .append("Rendered systems: ").append(renderedSystems)
-                    .append(" &middot; Reference bands: ").append(diagnostic.referenceStaves().size())
-                    .append("</div>\n");
+                    .append(DOT + "Reference bands: ").append(diagnostic.referenceStaves().size())
+                    .append(END_DIV);
         }
 
         sb.append("<div class=\"row\">\n")
                 .append("  <div class=\"pane\"><h3>Sheetmusic4J rendering</h3><img src=\"rendered.png\"></div>\n")
                 .append("  <div class=\"pane\"><h3>").append(escape(referenceCaption(referencePageCount))).append("</h3><img src=\"reference.png\"></div>\n")
                 .append("  <div class=\"pane\"><h3>Absolute pixel diff</h3><img src=\"diff.png\"></div>\n")
-                .append("</div>\n");
+                .append(END_DIV);
 
         sb.append("<h3>Per-measure similarity</h3>\n<table>\n");
         sb.append("<tr><th>Staff</th><th>Measure</th><th>Number</th><th>Similarity</th></tr>\n");
@@ -98,10 +102,10 @@ public final class DiffReportWriter {
         for (DiagnosticComparator.MeasureDiff md : diagnostic.measures()) {
             String cls = md.similarity() < worstThreshold ? " class=\"bad\"" : "";
             sb.append("<tr").append(cls).append(">")
-                    .append("<td>").append(md.staffIndex()).append("</td>")
-                    .append("<td>").append(md.measureIndex()).append("</td>")
-                    .append("<td>").append(md.measureNumber()).append("</td>")
-                    .append("<td>").append(format(md.similarity())).append("</td>")
+                    .append("<td>").append(md.staffIndex()).append(END_TD)
+                    .append("<td>").append(md.measureIndex()).append(END_TD)
+                    .append("<td>").append(md.measureNumber()).append(END_TD)
+                    .append("<td>").append(format(md.similarity())).append(END_TD)
                     .append("</tr>\n");
         }
         sb.append("</table>\n");
@@ -111,7 +115,7 @@ public final class DiffReportWriter {
                 .append("<div class=\"summary\">")
                 .append(presentCount).append(" / ").append(diagnostic.glyphs().size())
                 .append(" engraved glyph anchors have ink in the reference within a small window.")
-                .append("</div>\n");
+                .append(END_DIV);
 
         sb.append("</body></html>\n");
         Files.writeString(html, sb.toString());

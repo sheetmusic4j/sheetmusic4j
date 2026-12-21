@@ -34,6 +34,10 @@ import com.sheetmusic4j.core.model.Tuplet;
  * voice. {@link LilyPondScoreAssembler} turns the result into measures.
  */
 final class LilyPondInterpreter {
+    private static final String SCORE = "Score";
+    private static final String STAFF = "Staff";
+    private static final String VOICE = "Voice";
+
 
     /** The kind of a context, after resolving aliases and ancient-notation variants. */
     enum CtxKind {
@@ -279,7 +283,7 @@ final class LilyPondInterpreter {
 
     private LilyPondInterpreter(Map<String, LilyPondParser.ContextType> contextTypes) {
         this.contextTypes = contextTypes;
-        this.root = new Ctx(CtxKind.SCORE, "Score", null, null);
+        this.root = new Ctx(CtxKind.SCORE, SCORE, null, null);
         allContexts.add(root);
     }
 
@@ -390,7 +394,7 @@ final class LilyPondInterpreter {
             String name = i == 0 ? "one" : "two";
             Ctx voice = findChild(staff, CtxKind.VOICE, name);
             if (voice == null) {
-                voice = newContext(CtxKind.VOICE, "Voice", name, staff);
+                voice = newContext(CtxKind.VOICE, VOICE, name, staff);
                 voice.staff = staff;
             }
             voice.styleStemUp = i == 0;
@@ -494,7 +498,7 @@ final class LilyPondInterpreter {
             String voiceName = String.valueOf(i + 1);
             Ctx voice = findChild(staff, CtxKind.VOICE, voiceName);
             if (voice == null) {
-                voice = newContext(CtxKind.VOICE, "Voice", voiceName, staff);
+                voice = newContext(CtxKind.VOICE, VOICE, voiceName, staff);
                 voice.staff = staff;
             }
             voice.styleStemUp = (i % 2) == 0;
@@ -1229,11 +1233,11 @@ final class LilyPondInterpreter {
             }
         }
         return switch (t) {
-            case "Score" -> CtxKind.SCORE;
+            case SCORE -> CtxKind.SCORE;
             case "StaffGroup", "ChoirStaff", "Engraver_group_", "OneStaff" -> CtxKind.GROUP;
             case "PianoStaff", "GrandStaff" -> CtxKind.PIANO_STAFF;
-            case "Staff", "DrumStaff", "RhythmicStaff" -> CtxKind.STAFF;
-            case "Voice", "DrumVoice", "CueVoice", "NullVoice" -> CtxKind.VOICE;
+            case STAFF, "DrumStaff", "RhythmicStaff" -> CtxKind.STAFF;
+            case VOICE, "DrumVoice", "CueVoice", "NullVoice" -> CtxKind.VOICE;
             case "Lyrics" -> CtxKind.LYRICS;
             case "ChordNames" -> CtxKind.CHORD_NAMES;
             case "Dynamics", "Engraver_group", "NoteNames" -> CtxKind.DYNAMICS;
@@ -1323,7 +1327,7 @@ final class LilyPondInterpreter {
             holder = root;
         }
         if (holder.defaultStaff == null) {
-            holder.defaultStaff = newContext(CtxKind.STAFF, "Staff", null, holder);
+            holder.defaultStaff = newContext(CtxKind.STAFF, STAFF, null, holder);
         }
         return holder.defaultStaff;
     }
@@ -1340,7 +1344,7 @@ final class LilyPondInterpreter {
         }
         Ctx staff = staffFor(f, true);
         if (staff.defaultVoice == null) {
-            staff.defaultVoice = newContext(CtxKind.VOICE, "Voice", null, staff);
+            staff.defaultVoice = newContext(CtxKind.VOICE, VOICE, null, staff);
             staff.defaultVoice.staff = staff;
         }
         return staff.defaultVoice;
@@ -1372,7 +1376,7 @@ final class LilyPondInterpreter {
         if (contextName == null) {
             return at;
         }
-        if (contextName.equals("Score") || contextName.equals("Timing")) {
+        if (contextName.equals(SCORE) || contextName.equals("Timing")) {
             return root;
         }
         for (Ctx c = at; c != null; c = c.parent) {
@@ -1403,7 +1407,7 @@ final class LilyPondInterpreter {
             return at;
         }
         if (holder.defaultStaff == null) {
-            holder.defaultStaff = newContext(CtxKind.STAFF, "Staff", null, holder);
+            holder.defaultStaff = newContext(CtxKind.STAFF, STAFF, null, holder);
         }
         return holder.defaultStaff;
     }

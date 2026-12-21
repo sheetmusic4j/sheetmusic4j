@@ -60,7 +60,7 @@ final class LilyPondPitch {
             key = key.substring(slash + 1);
         }
         key = switch (key) {
-            case "dutch" -> "nederlands";
+            case "dutch" -> DEFAULT_LANGUAGE;
             case "german" -> "deutsch";
             case "italian" -> "italiano";
             case "french", "français" -> "francais";

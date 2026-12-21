@@ -52,6 +52,8 @@ import com.sheetmusic4j.core.model.Tuplet;
  * read/write/read round-trip is structurally stable.
  */
 public final class MusicXmlWriter implements ScoreWriter {
+    private static final String START = "start";
+
     private static final String BARLINE = "barline";
     private static final String DIRECTION = "direction";
     private static final String DURATION = "duration";
@@ -183,7 +185,7 @@ public final class MusicXmlWriter implements ScoreWriter {
     private void writePartGroupStart(IndentingWriter w, PartGroup group) throws XMLStreamException {
         w.start(PART_GROUP,
                 NUMBER, Integer.toString(group.number()),
-                "type", "start");
+                "type", START);
         if (group.name() != null && !group.name().isBlank()) {
             w.textElement("group-name", group.name());
         }
@@ -285,7 +287,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.textElement("bar-style", "heavy-light");
         }
         if (ending != null) {
-            w.start(ENDING, NUMBER, ending, "type", "start");
+            w.start(ENDING, NUMBER, ending, "type", START);
             w.end(ENDING);
         }
         if (repeatStart) {
@@ -448,7 +450,7 @@ public final class MusicXmlWriter implements ScoreWriter {
             w.end(PITCH);
             w.textElement(DURATION, Integer.toString(note.duration().value()));
             if (note.tieStart()) {
-                w.startEmptyWithAttr("tie", "type", "start");
+                w.startEmptyWithAttr("tie", "type", START);
             }
             if (note.tieStop()) {
                 w.startEmptyWithAttr("tie", "type", "stop");
@@ -520,7 +522,7 @@ public final class MusicXmlWriter implements ScoreWriter {
     private void writeSlur(IndentingWriter w, Slur slur) throws XMLStreamException {
         String placement = slur.placement().xmlValue();
         List<String> attributes = new ArrayList<>(List.of(NUMBER, Integer.toString(slur.number()),
-                "type", slur.type() == Slur.Type.START ? "start" : "stop"));
+                "type", slur.type() == Slur.Type.START ? START : "stop"));
         if (placement != null) {
             attributes.add(PLACEMENT);
             attributes.add(placement);
@@ -532,7 +534,7 @@ public final class MusicXmlWriter implements ScoreWriter {
         boolean start = tuplet.type() == Tuplet.Type.START;
         List<String> attributes = new ArrayList<>(List.of(
                 NUMBER, Integer.toString(tuplet.number()),
-                "type", start ? "start" : "stop",
+                "type", start ? START : "stop",
                 "bracket", tuplet.bracket() ? "yes" : "no"));
         if (start && tuplet.placement().xmlValue() != null) {
             attributes.add(PLACEMENT);

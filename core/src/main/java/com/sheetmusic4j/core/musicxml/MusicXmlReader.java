@@ -80,6 +80,7 @@ public final class MusicXmlReader implements ScoreReader {
      * fall back to {@code <credit>} elements (only used if the corresponding
      * role is not already in {@code <identification>}).
      */
+    private static final String START = "start";
     private static final String MEASURE = "measure";
     private static final String NUMBER = "number";
     private static final String NOTE = "note";
@@ -281,7 +282,7 @@ public final class MusicXmlReader implements ScoreReader {
         int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
         String type = reader.getAttributeValue(null, "type");
         ParsedPartGroup parsed = readPartGroup(reader);
-        if ("start".equalsIgnoreCase(type)) {
+        if (START.equalsIgnoreCase(type)) {
             openGroups.put(number, new PendingGroup(
                     number, currentIndex, parsed.symbol, parsed.barline,
                     parsed.name, parsed.abbreviation));
@@ -497,7 +498,7 @@ public final class MusicXmlReader implements ScoreReader {
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
-                if ("measure".equals(reader.getLocalName())) {
+                if (MEASURE.equals(reader.getLocalName())) {
                     int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 0);
                     part.addMeasure(readMeasure(reader, number, divisions, clefsByStaff, openEnding));
                 }
@@ -749,7 +750,7 @@ public final class MusicXmlReader implements ScoreReader {
                 break;
             }
         }
-        if ("start".equals(type)) {
+        if (START.equals(type)) {
             return new Tuplet(number, Tuplet.Type.START, bracket, actual, normal, placement);
         }
         return "stop".equals(type) ? new Tuplet(number, Tuplet.Type.STOP, bracket) : null;
@@ -771,11 +772,11 @@ public final class MusicXmlReader implements ScoreReader {
                 switch (reader.getLocalName()) {
                     case "bar-style" -> style = readText(reader).trim();
                     case "repeat" -> {
-                        repeat = Objects.toString(reader.getAttributeValue(null, "direction"), "");
+                        repeat = Objects.toString(reader.getAttributeValue(null, DIRECTION), "");
                         skipElement(reader);
                     }
                     case "ending" -> {
-                        if ("start".equals(reader.getAttributeValue(null, "type"))) {
+                        if (START.equals(reader.getAttributeValue(null, "type"))) {
                             openEnding[0] = reader.getAttributeValue(null, NUMBER);
                             measure.ending(openEnding[0]);
                         } else {
@@ -795,7 +796,7 @@ public final class MusicXmlReader implements ScoreReader {
     /** The bar line at the left or right of a measure from its style and repeat direction. */
     private static void applyBarline(Measure.Builder measure, boolean left, String style, String repeat) {
         if (left) {
-            if ("forward".equals(repeat)) {
+            if (FORWARD.equals(repeat)) {
                 measure.leadingBarline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.FORWARD));
             } else if ("heavy-light".equals(style)) {
                 measure.leadingBarline(new Barline(Barline.Style.HEAVY_LIGHT, Barline.Repeat.NONE));
@@ -1006,7 +1007,7 @@ public final class MusicXmlReader implements ScoreReader {
                     // <sound>, <offset>, <staff>, <voice>, ... — skip for MVP.
                     skipElement(reader);
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && "direction".equals(reader.getLocalName())) {
+            } else if (event == XMLStreamConstants.END_ELEMENT && DIRECTION.equals(reader.getLocalName())) {
                 break;
             }
         }
@@ -1340,7 +1341,7 @@ public final class MusicXmlReader implements ScoreReader {
         }
 
         private void tie(String tieType) {
-            tieStart |= "start".equals(tieType);
+            tieStart |= START.equals(tieType);
             tieStop |= "stop".equals(tieType);
         }
 
@@ -1355,7 +1356,7 @@ public final class MusicXmlReader implements ScoreReader {
             int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
             Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
             String slurType = reader.getAttributeValue(null, "type");
-            if ("start".equals(slurType)) {
+            if (START.equals(slurType)) {
                 slurs.add(new Slur(number, Slur.Type.START, placement));
             } else if ("stop".equals(slurType)) {
                 slurs.add(new Slur(number, Slur.Type.STOP, placement));
