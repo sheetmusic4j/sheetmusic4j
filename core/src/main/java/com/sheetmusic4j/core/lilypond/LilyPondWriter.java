@@ -257,9 +257,7 @@ public final class LilyPondWriter implements ScoreWriter {
     private List<Note> writeVoice(Writer w, Part part, int staff, int voice, boolean leading,
                                   List<Fraction> lengths) throws IOException {
         VoiceWriter out = new VoiceWriter();
-        TimeSignature meter = new TimeSignature(4, 4);
-        KeySignature key = null;
-        Clef clef = null;
+        Signatures current = new Signatures();
         List<Measure> measures = part.measures();
         // A part with beams of its own keeps exactly those; one without is left to LilyPond's beaming.
         if (hasBeams(part)) {
@@ -268,46 +266,14 @@ public final class LilyPondWriter implements ScoreWriter {
         for (int m = 0; m < lengths.size(); m++) {
             Measure measure = m < measures.size() ? measures.get(m) : null;
             Optional<Attributes> attributes = measure == null ? Optional.empty() : measure.attributes();
-            TimeSignature newMeter = attributes.flatMap(Attributes::timeSignature).orElse(meter);
-            boolean meterChanged = !newMeter.equals(meter);
-            meter = newMeter;
+            TimeSignature newMeter = attributes.flatMap(Attributes::timeSignature).orElse(current.meter);
+            boolean meterChanged = !newMeter.equals(current.meter);
+            current.meter = newMeter;
             if (leading) {
-                if (m > 0 && measure != null && (measure.preferSystemBreak() || measure.forceSystemBreak())) {
-                    out.add("\\break");
-                }
-                KeySignature newKey = attributes.flatMap(Attributes::keySignature)
-                        .orElse(key == null ? KeySignature.cMajor() : key);
-                Clef newClef = attributes.map(Attributes::clefs)
-                        .filter(c -> c.size() >= staff)
-                        .map(c -> c.get(staff - 1))
-                        .orElse(clef == null ? Clef.treble() : clef);
-                if (m == 0 || meterChanged) {
-                    // LilyPond prints C and cut C by default; figures have to be asked for.
-                    if (meter.symbol() == TimeSignature.Symbol.NUMBERS
-                            && (meter.beats() == 4 && meter.beatType() == 4
-                                    || meter.beats() == 2 && meter.beatType() == 2)) {
-                        out.add("\\numericTimeSignature");
-                    }
-                    out.add("\\time " + meter.beats() + "/" + meter.beatType());
-                }
-                if (key == null || newKey.fifths() != key.fifths()) {
-                    out.add("\\key " + LilyPondPitch.keyString(newKey));
-                    key = newKey;
-                }
-                if (!newClef.equals(clef)) {
-                    out.add("\\clef " + clefToken(newClef));
-                    clef = newClef;
-                }
-                if (measure != null && (measure.leadingRepeatStart()
-                        || measure.leadingBarline().map(b -> b.repeat() == Barline.Repeat.FORWARD).orElse(false))) {
-                    out.add("\\bar \".|:\"");
-                }
-                if (lengths.get(m).compareTo(nominalLength(meter)) < 0) {
-                    out.add("\\partial " + skipDuration(lengths.get(m)));
-                }
+                writeLeadingMarks(out, measure, attributes, m, meterChanged, staff, current, lengths.get(m));
             }
             // A bar longer than its time signature would be split up, so it is written unmetered.
-            boolean overlong = lengths.get(m).compareTo(nominalLength(meter)) > 0;
+            boolean overlong = lengths.get(m).compareTo(nominalLength(current.meter)) > 0;
             if (overlong) {
                 out.add("\\cadenzaOn");
             }
@@ -328,6 +294,51 @@ public final class LilyPondWriter implements ScoreWriter {
         return out.sung;
     }
 
+    /** The time signature, key and clef last written for a voice. */
+    private static final class Signatures {
+        TimeSignature meter = new TimeSignature(4, 4);
+        KeySignature key;
+        Clef clef;
+    }
+
+    /** Line breaks, signatures, clef, a repeat start and a pickup length: what only the leading voice writes. */
+    private void writeLeadingMarks(VoiceWriter out, Measure measure, Optional<Attributes> attributes, int m,
+                                   boolean meterChanged, int staff, Signatures current, Fraction length) {
+        if (m > 0 && measure != null && (measure.preferSystemBreak() || measure.forceSystemBreak())) {
+            out.add("\\break");
+        }
+        KeySignature newKey = attributes.flatMap(Attributes::keySignature)
+                .orElse(current.key == null ? KeySignature.cMajor() : current.key);
+        Clef newClef = attributes.map(Attributes::clefs)
+                .filter(c -> c.size() >= staff)
+                .map(c -> c.get(staff - 1))
+                .orElse(current.clef == null ? Clef.treble() : current.clef);
+        TimeSignature meter = current.meter;
+        if (m == 0 || meterChanged) {
+            // LilyPond prints C and cut C by default; figures have to be asked for.
+            if (meter.symbol() == TimeSignature.Symbol.NUMBERS
+                    && (meter.beats() == 4 && meter.beatType() == 4 || meter.beats() == 2 && meter.beatType() == 2)) {
+                out.add("\\numericTimeSignature");
+            }
+            out.add("\\time " + meter.beats() + "/" + meter.beatType());
+        }
+        if (current.key == null || newKey.fifths() != current.key.fifths()) {
+            out.add("\\key " + LilyPondPitch.keyString(newKey));
+            current.key = newKey;
+        }
+        if (!newClef.equals(current.clef)) {
+            out.add("\\clef " + clefToken(newClef));
+            current.clef = newClef;
+        }
+        if (measure != null && (measure.leadingRepeatStart()
+                || measure.leadingBarline().map(b -> b.repeat() == Barline.Repeat.FORWARD).orElse(false))) {
+            out.add("\\bar \".|:\"");
+        }
+        if (length.compareTo(nominalLength(meter)) < 0) {
+            out.add("\\partial " + skipDuration(length));
+        }
+    }
+
     private static boolean hasBeams(Part part) {
         return part.measures().stream()
                 .flatMap(measure -> measure.elements().stream())
@@ -337,25 +348,26 @@ public final class LilyPondWriter implements ScoreWriter {
 
     private void writeMeasureContent(VoiceWriter out, Measure measure, int staff, int voice, boolean leading,
                                      Fraction length) {
+        Fraction position = measure == null ? Fraction.ZERO
+                : writeElements(out, measure, staff, voice, leading, length);
+        if (position.compareTo(length) < 0) {
+            out.add("s" + skipDuration(length.minus(position)));
+            out.previousDuration = null;
+        }
+    }
+
+    /** Writes the voice's notes and rests, skips for gaps, and the directions of the first voice; returns the end. */
+    private Fraction writeElements(VoiceWriter out, Measure measure, int staff, int voice, boolean leading,
+                                   Fraction length) {
         Fraction position = Fraction.ZERO;
-        if (measure != null) {
-            List<MeasureTiming.Timed> elements = MeasureTiming.of(measure).elements();
-            List<Direction> pending = new ArrayList<>();
-            for (MeasureTiming.Timed timed : elements) {
-                MusicElement element = timed.element();
-                if (element instanceof Direction direction) {
-                    if (leading && staff == 1) {
-                        pending.add(direction);
-                    }
-                    continue;
+        List<Direction> pending = new ArrayList<>();
+        for (MeasureTiming.Timed timed : MeasureTiming.of(measure).elements()) {
+            MusicElement element = timed.element();
+            if (element instanceof Direction direction) {
+                if (leading && staff == 1) {
+                    pending.add(direction);
                 }
-                if (!MeasureTiming.isTimed(element)) {
-                    continue;
-                }
-                MeasureTiming.VoiceKey key = MeasureTiming.voiceKey(element);
-                if (key.staff() != staff || key.voice() != voice) {
-                    continue;
-                }
+            } else if (isInVoice(element, staff, voice)) {
                 if (timed.onset().compareTo(position) > 0) {
                     out.closeTuplet();
                     out.add("s" + skipDuration(timed.onset().minus(position)));
@@ -365,20 +377,25 @@ public final class LilyPondWriter implements ScoreWriter {
                 pending.clear();
                 position = timed.end();
             }
-            out.closeTuplet();
-            // Markings after the last note of the measure.
-            if (!pending.isEmpty()) {
-                StringBuilder marks = new StringBuilder("<>");
-                pending.forEach(d -> marks.append(postEvent(d)));
-                if (marks.length() > 2) {
-                    out.add(marks.toString());
-                }
+        }
+        out.closeTuplet();
+        // Markings after the last note of the measure.
+        if (!pending.isEmpty()) {
+            StringBuilder marks = new StringBuilder("<>");
+            pending.forEach(d -> marks.append(postEvent(d)));
+            if (marks.length() > 2) {
+                out.add(marks.toString());
             }
         }
-        if (position.compareTo(length) < 0) {
-            out.add("s" + skipDuration(length.minus(position)));
-            out.previousDuration = null;
+        return position;
+    }
+
+    private static boolean isInVoice(MusicElement element, int staff, int voice) {
+        if (!MeasureTiming.isTimed(element)) {
+            return false;
         }
+        MeasureTiming.VoiceKey key = MeasureTiming.voiceKey(element);
+        return key.staff() == staff && key.voice() == voice;
     }
 
     /** A length in quarters as a LilyPond duration, e.g. {@code 1*3/4}. */
@@ -456,14 +473,7 @@ public final class LilyPondWriter implements ScoreWriter {
         }
 
         void write(MusicElement element, List<Direction> directions, Fraction measureLength) {
-            for (Direction direction : directions) {
-                if (direction.type() instanceof DirectionType.Metronome m) {
-                    add("\\tempo " + LilyPondDuration.typeToNumber(m.beatUnit()) + (m.dotted() ? "." : "")
-                            + " = " + m.perMinute());
-                } else if (direction.type() instanceof DirectionType.Rehearsal r) {
-                    add("\\mark " + quote(r.label()));
-                }
-            }
+            directions.forEach(this::addCommandDirection);
             Note note = Chord.firstNoteOf(element);
             Rest rest = element instanceof Rest r ? r : null;
             NoteType type = note != null ? note.type() : rest.type();
@@ -471,16 +481,7 @@ public final class LilyPondWriter implements ScoreWriter {
             TimeModification modification = (note != null ? note.timeModification() : rest.timeModification())
                     .orElse(null);
             List<Tuplet> tuplets = note != null ? note.tuplets() : rest.tuplets();
-
-            boolean starts = tuplets.stream().anyMatch(t -> t.type() == Tuplet.Type.START);
-            if (tuplet != null && (starts || !tuplet.equals(modification))) {
-                closeTuplet();
-            }
-            if (tuplet == null && modification != null) {
-                add("\\tuplet " + modification.actualNotes() + "/" + modification.normalNotes() + " {");
-                tuplet = modification;
-                previousDuration = null;
-            }
+            openTuplet(tuplets, modification);
 
             String duration = duration(element.duration().quarters(), type, dots, modification);
             boolean wholeMeasure = rest != null && modification == null
@@ -492,24 +493,9 @@ public final class LilyPondWriter implements ScoreWriter {
             }
             if (rest != null) {
                 token.append(restLetter(rest, wholeMeasure));
-                if (wholeMeasure) {
-                    duration = skipDuration(measureLength);
-                }
-            } else if (element instanceof Chord chord) {
-                boolean allTied = chord.notes().stream().allMatch(Note::tieStart);
-                token.append('<');
-                for (Note member : chord.notes()) {
-                    if (token.length() > 1) {
-                        token.append(' ');
-                    }
-                    appendPitchToken(token, member.pitch());
-                    if (member.tieStart() && !allTied) {
-                        token.append('~');
-                    }
-                }
-                token.append('>');
+                duration = wholeMeasure ? skipDuration(measureLength) : duration;
             } else {
-                appendPitchToken(token, note.pitch());
+                appendPitches(token, element, note);
             }
             if (!duration.equals(previousDuration)) {
                 token.append(duration);
@@ -526,6 +512,49 @@ public final class LilyPondWriter implements ScoreWriter {
             if (tuplets.stream().anyMatch(t -> t.type() == Tuplet.Type.STOP)) {
                 closeTuplet();
             }
+        }
+
+        /** Tempo and rehearsal marks are commands before the note, unlike dynamics and words. */
+        private void addCommandDirection(Direction direction) {
+            if (direction.type() instanceof DirectionType.Metronome m) {
+                add("\\tempo " + LilyPondDuration.typeToNumber(m.beatUnit()) + (m.dotted() ? "." : "")
+                        + " = " + m.perMinute());
+            } else if (direction.type() instanceof DirectionType.Rehearsal r) {
+                add("\\mark " + quote(r.label()));
+            }
+        }
+
+        /** Closes the open tuplet when this event starts another or has another ratio, and opens its own. */
+        private void openTuplet(List<Tuplet> tuplets, TimeModification modification) {
+            boolean starts = tuplets.stream().anyMatch(t -> t.type() == Tuplet.Type.START);
+            if (tuplet != null && (starts || !tuplet.equals(modification))) {
+                closeTuplet();
+            }
+            if (tuplet == null && modification != null) {
+                add("\\tuplet " + modification.actualNotes() + "/" + modification.normalNotes() + " {");
+                tuplet = modification;
+                previousDuration = null;
+            }
+        }
+
+        /** A single pitch, or the pitches of a chord in angle brackets (tied together only when all are tied). */
+        private void appendPitches(StringBuilder token, MusicElement element, Note note) {
+            if (!(element instanceof Chord chord)) {
+                appendPitchToken(token, note.pitch());
+                return;
+            }
+            boolean allTied = chord.notes().stream().allMatch(Note::tieStart);
+            token.append('<');
+            for (Note member : chord.notes()) {
+                if (token.length() > 1) {
+                    token.append(' ');
+                }
+                appendPitchToken(token, member.pitch());
+                if (member.tieStart() && !allTied) {
+                    token.append('~');
+                }
+            }
+            token.append('>');
         }
 
         /** The written value of a note, scaled where its type and dots do not give its length. */
