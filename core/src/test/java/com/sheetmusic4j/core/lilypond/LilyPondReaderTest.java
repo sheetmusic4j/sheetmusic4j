@@ -46,14 +46,16 @@ class LilyPondReaderTest {
 
     @Test
     void readsHeaderFields() {
-        String ly = "\\version \"2.24.0\"\n"
-                + "\\header {\n"
-                + "    title = \"Test Tune\"\n"
-                + "    composer = \"Alice\"\n"
-                + "}\n"
-                + "\\score { \\new Staff { \\time 3/4 \\key g \\major \\clef treble\n"
-                + "  g'4 a'4 b'4 |\n"
-                + "} }\n";
+        String ly = """
+                \\version "2.24.0"
+                \\header {
+                    title = "Test Tune"
+                    composer = "Alice"
+                }
+                \\score { \\new Staff { \\time 3/4 \\key g \\major \\clef treble
+                  g'4 a'4 b'4 |
+                } }
+                """;
         Score score = read(ly);
         assertEquals("Test Tune", score.workTitle().orElse(null));
         assertFalse(score.creators().isEmpty());
@@ -90,9 +92,11 @@ class LilyPondReaderTest {
 
     @Test
     void readsAbsolutePitchesAndOctaves() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  c4 c'4 c''4 c,4 |\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  c4 c'4 c''4 c,4 |
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(4, notes.size());
         assertEquals(3, notes.get(0).pitch().octave());
@@ -109,9 +113,11 @@ class LilyPondReaderTest {
         // chart.ly whose melody starts with `\relative { d'4 … }`: the
         // first note must render as D4 (closest D to F3 is D3, then the
         // `'` shifts up one octave to D4), not D5.
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  \\relative { d'4 g4 b8 a }\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  \\relative { d'4 g4 b8 a }
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(Step.D, notes.get(0).pitch().step());
         assertEquals(4, notes.get(0).pitch().octave(),
@@ -120,9 +126,11 @@ class LilyPondReaderTest {
 
     @Test
     void readsRelativeMode() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  \\relative c' { c4 d4 e4 f4 | g4 a4 b4 c4 }\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  \\relative c' { c4 d4 e4 f4 | g4 a4 b4 c4 }
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(8, notes.size());
         // c' starts at C4; each next step within a fourth stays close.
@@ -139,9 +147,11 @@ class LilyPondReaderTest {
 
     @Test
     void readsAccidentals() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  fis'4 bes4 c''4 c,4 |\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  fis'4 bes4 c''4 c,4 |
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(Step.F, notes.get(0).pitch().step());
         assertEquals(1, notes.get(0).pitch().alter());
@@ -151,9 +161,11 @@ class LilyPondReaderTest {
 
     @Test
     void readsDottedDurationsAndCarry() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  c'8. d'16 e'4 f' | g'2 a'2 |\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  c'8. d'16 e'4 f' | g'2 a'2 |
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         // Note 0: dotted eighth
         assertEquals(com.sheetmusic4j.core.model.NoteType.EIGHTH, notes.get(0).type());
@@ -168,9 +180,11 @@ class LilyPondReaderTest {
 
     @Test
     void readsChord() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  <c' e' g'>4 c'4 c'4 c'4 |\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  <c' e' g'>4 c'4 c'4 c'4 |
+                } }
+                """;
         Part part = read(ly).parts().get(0);
         List<MusicElement> els = part.measures().get(0).elements();
         assertTrue(els.get(0) instanceof Chord);
@@ -180,9 +194,11 @@ class LilyPondReaderTest {
 
     @Test
     void readsTiesAndSlurs() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  c'4~ c'4 d'4( e'4) |\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  c'4~ c'4 d'4( e'4) |
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertTrue(notes.get(0).tieStart());
         assertTrue(notes.get(1).tieStop());
@@ -194,9 +210,11 @@ class LilyPondReaderTest {
 
     @Test
     void readsTuplet() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  \\tuplet 3/2 { c'8 d'8 e'8 } f'4 g'4 |\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  \\tuplet 3/2 { c'8 d'8 e'8 } f'4 g'4 |
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(5, notes.size());
         Note first = notes.get(0);
@@ -211,10 +229,12 @@ class LilyPondReaderTest {
 
     @Test
     void readsBarRepeat() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  \\bar \"|:\" c'4 d'4 e'4 f'4 \\bar \":|\" |\n"
-                + "  g'4 a'4 b'4 c''4 |\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  \\bar "|:" c'4 d'4 e'4 f'4 \\bar ":|" |
+                  g'4 a'4 b'4 c''4 |
+                } }
+                """;
         Part part = read(ly).parts().get(0);
         assertFalse(part.measures().isEmpty());
         Measure first = part.measures().get(0);
@@ -223,11 +243,13 @@ class LilyPondReaderTest {
 
     @Test
     void readsAddLyrics() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  c'4 d'4 e'4 f'4 |\n"
-                + "}\n"
-                + "\\addlyrics { do re mi fa }\n"
-                + "}\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  c'4 d'4 e'4 f'4 |
+                }
+                \\addlyrics { do re mi fa }
+                }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals("do", notes.get(0).lyrics().get(0).text());
         assertEquals("re", notes.get(1).lyrics().get(0).text());
@@ -237,11 +259,13 @@ class LilyPondReaderTest {
 
     @Test
     void readsChordMode() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  c'4 d'4 e'4 f'4 |\n"
-                + "}\n"
-                + "\\chordmode { c1:m }\n"
-                + "}\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  c'4 d'4 e'4 f'4 |
+                }
+                \\chordmode { c1:m }
+                }
+                """;
         Part part = read(ly).parts().get(0);
         boolean hasHarmony = false;
         for (Measure m : part.measures()) {
@@ -259,10 +283,12 @@ class LilyPondReaderTest {
         // Real-world LilyPond files usually assign the melody to a variable
         // and reference it inside \score. Our parser must expand the
         // variable to reach the notes.
-        String ly = "melody = \\relative c' { c4 d e f | g a b c }\n"
-                + "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  \\melody\n"
-                + "} }\n";
+        String ly = """
+                melody = \\relative c' { c4 d e f | g a b c }
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  \\melody
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(8, notes.size(), "variable body should have been expanded");
         assertEquals(Step.C, notes.get(0).pitch().step());
@@ -273,21 +299,25 @@ class LilyPondReaderTest {
     void descendsIntoContextAndNewBlocks() {
         // \context Voice = "vocal" { ... } and \new Staff { ... } must not
         // swallow their music — the parser needs to recurse into the block.
-        String ly = "\\score {\n"
-                + "  \\new Staff {\n"
-                + "    \\time 4/4 \\key c \\major \\clef treble\n"
-                + "    \\context Voice = \"vocal\" { c'4 d'4 e'4 f'4 }\n"
-                + "  }\n"
-                + "}\n";
+        String ly = """
+                \\score {
+                  \\new Staff {
+                    \\time 4/4 \\key c \\major \\clef treble
+                    \\context Voice = "vocal" { c'4 d'4 e'4 f'4 }
+                  }
+                }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(4, notes.size());
     }
 
     @Test
     void repeatVoltaExpandsInnerMusic() {
-        String ly = "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  \\repeat volta 2 { c'4 d'4 e'4 f'4 }\n"
-                + "} }\n";
+        String ly = """
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  \\repeat volta 2 { c'4 d'4 e'4 f'4 }
+                } }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertEquals(4, notes.size());
     }
@@ -296,12 +326,14 @@ class LilyPondReaderTest {
     void polyphonyDoublePointyBracketsDescends() {
         // `<< ... >>` runs sub-expressions in parallel; the MVP flattens
         // them but must at least pick up all notes.
-        String ly = "\\score {\n"
-                + "  \\new Staff {\n"
-                + "    \\time 4/4 \\key c \\major \\clef treble\n"
-                + "    << { c'4 d'4 } { e'4 f'4 } >>\n"
-                + "  }\n"
-                + "}\n";
+        String ly = """
+                \\score {
+                  \\new Staff {
+                    \\time 4/4 \\key c \\major \\clef treble
+                    << { c'4 d'4 } { e'4 f'4 } >>
+                  }
+                }
+                """;
         List<Note> notes = notesOf(read(ly).parts().get(0));
         assertTrue(notes.size() >= 4,
                 "expected at least 4 notes from the two parallel voices, got " + notes.size());
@@ -309,11 +341,13 @@ class LilyPondReaderTest {
 
     @Test
     void stripsLineAndBlockComments() {
-        String ly = "%{ big block comment %}\n"
-                + "\\version \"2.24.0\" % trailing comment\n"
-                + "\\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble\n"
-                + "  c'4 d'4 e'4 f'4 |  %{ inline block %}\n"
-                + "} }\n";
+        String ly = """
+                %{ big block comment %}
+                \\version "2.24.0" % trailing comment
+                \\score { \\new Staff { \\time 4/4 \\key c \\major \\clef treble
+                  c'4 d'4 e'4 f'4 |  %{ inline block %}
+                } }
+                """;
         Score score = read(ly);
         Part part = score.parts().get(0);
         assertEquals(4, notesOf(part).size());
