@@ -816,14 +816,12 @@ public final class ScorePainter {
                 continue;
             }
             Accidental override = accidentalOverrideFor(glyph.elementRef());
-            if (isAccidentalGlyph(glyph.glyph()) && override != null) {
-                // An override is active for this element - suppress the engraved accidental, the overlay
-                // drawn alongside the notehead below replaces it.
-                continue;
-            }
-            drawGlyph(surface, staff, glyph);
-            if (isNoteheadGlyph(glyph.glyph()) && override != null) {
-                drawOverlayAccidental(surface, staff, glyph, override);
+            // An active override suppresses the engraved accidental; the overlay drawn at the notehead replaces it.
+            if (!(isAccidentalGlyph(glyph.glyph()) && override != null)) {
+                drawGlyph(surface, staff, glyph);
+                if (isNoteheadGlyph(glyph.glyph()) && override != null) {
+                    drawOverlayAccidental(surface, staff, glyph, override);
+                }
             }
         }
     }

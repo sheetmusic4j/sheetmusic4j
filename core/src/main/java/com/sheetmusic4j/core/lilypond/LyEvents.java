@@ -142,16 +142,13 @@ final class LyEvents {
     LyMusic parseChord() {
         s.pos++; // '<'
         List<LyMusic.EventPitch> pitches = new ArrayList<>();
-        while (true) {
-            s.skipWhitespace();
-            if (s.atEnd()) {
-                break;
-            }
-            if (s.peek() == '>') {
-                s.pos++;
-                break;
-            }
+        s.skipWhitespace();
+        while (!s.atEnd() && s.peek() != '>') {
             readChordItem(pitches);
+            s.skipWhitespace();
+        }
+        if (!s.atEnd()) {
+            s.pos++; // '>'
         }
         if (pitches.isEmpty()) {
             Duration d = parseDuration();
@@ -257,15 +254,13 @@ final class LyEvents {
     /** Post-events after an event: ties, slurs, beams, articulations, dynamics, texts. */
     private List<LyMusic.Post> parsePostEvents() {
         List<LyMusic.Post> out = new ArrayList<>();
-        while (true) {
+        boolean more = true;
+        while (more) {
             int save = s.pos;
             s.skipWhitespace();
-            if (s.atEnd()) {
-                break;
-            }
-            if (!readPostEvent(out)) {
+            more = !s.atEnd() && readPostEvent(out);
+            if (!more) {
                 s.pos = save;
-                break;
             }
         }
         return out;
