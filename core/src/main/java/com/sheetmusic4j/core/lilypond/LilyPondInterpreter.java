@@ -700,24 +700,8 @@ final class LilyPondInterpreter {
         for (LyMusic.Post p : e.post()) {
             switch (p) {
                 case LyMusic.Tie tie -> tieAll = true;
-                case LyMusic.Slur slur -> {
-                    if (slur.start()) {
-                        ev.slurStarts++;
-                        voice.slurDepth++;
-                    } else {
-                        ev.slurStops++;
-                        voice.slurDepth = Math.max(0, voice.slurDepth - 1);
-                    }
-                }
-                case LyMusic.Beam beam -> {
-                    if (beam.start()) {
-                        ev.beamStart = true;
-                        voice.beamOpen = true;
-                    } else {
-                        ev.beamEnd = true;
-                        voice.beamOpen = false;
-                    }
-                }
+                case LyMusic.Slur slur -> slur(ev, voice, slur.start());
+                case LyMusic.Beam beam -> beam(ev, voice, beam.start());
                 case LyMusic.Artic artic -> ev.articulations.add(artic.articulation());
                 default -> {
                     Direction d = directionFor(p);
@@ -728,20 +712,44 @@ final class LilyPondInterpreter {
             }
         }
         if (ev.isNote()) {
-            boolean anyTie = false;
-            for (int i = 0; i < ev.pitches.size(); i++) {
-                boolean perPitch = e.kind() == LyMusic.Event.Kind.NOTE && i < e.pitches().size()
-                        && e.pitches().get(i).tie();
-                ev.tieStart[i] = tieAll || perPitch;
-                anyTie |= ev.tieStart[i];
-            }
-            if (anyTie) {
-                voice.pendingTie = ev;
-            }
+            startTies(ev, e, voice, tieAll);
             if (!voice.pendingGrace.isEmpty()) {
                 ev.grace.addAll(voice.pendingGrace);
                 voice.pendingGrace.clear();
             }
+        }
+    }
+
+    private static void slur(Ev ev, Ctx voice, boolean start) {
+        if (start) {
+            ev.slurStarts++;
+            voice.slurDepth++;
+        } else {
+            ev.slurStops++;
+            voice.slurDepth = Math.max(0, voice.slurDepth - 1);
+        }
+    }
+
+    private static void beam(Ev ev, Ctx voice, boolean start) {
+        if (start) {
+            ev.beamStart = true;
+        } else {
+            ev.beamEnd = true;
+        }
+        voice.beamOpen = start;
+    }
+
+    /** A pitch is tied on when the whole chord is or the pitch is written with its own tie. */
+    private static void startTies(Ev ev, LyMusic.Event e, Ctx voice, boolean tieAll) {
+        boolean anyTie = false;
+        for (int i = 0; i < ev.pitches.size(); i++) {
+            boolean perPitch = e.kind() == LyMusic.Event.Kind.NOTE && i < e.pitches().size()
+                    && e.pitches().get(i).tie();
+            ev.tieStart[i] = tieAll || perPitch;
+            anyTie |= ev.tieStart[i];
+        }
+        if (anyTie) {
+            voice.pendingTie = ev;
         }
     }
 
@@ -1007,39 +1015,22 @@ final class LilyPondInterpreter {
         String text = value == null ? null : value.strip();
         boolean schemeFalse = "##f".equals(text);
         switch (property) {
-            case "instrumentName", "vocalName" -> {
-                if (text != null && !text.startsWith("#") && !text.isBlank()) {
-                    target.instrumentName = text;
-                }
-            }
+            case "instrumentName", "vocalName" -> target.instrumentName = plainName(text, target.instrumentName);
+            case "shortInstrumentName", "shortVocalName" ->
+                target.shortInstrumentName = plainName(text, target.shortInstrumentName);
             case "systemStartDelimiter" -> {
                 String style = LilyPondParser.delimiterName(text);
                 if (style != null) {
                     target.delimiter = style;
                 }
             }
-            case "shortInstrumentName", "shortVocalName" -> {
-                if (text != null && !text.startsWith("#") && !text.isBlank()) {
-                    target.shortInstrumentName = text;
-                }
-            }
             case "currentBarNumber" -> {
-                if (text != null && t.isZero()) {
-                    String digits = text.replaceAll("[^0-9]", "");
-                    if (!digits.isEmpty()) {
-                        global.firstBarNumber = Integer.parseInt(digits);
-                    }
+                String digits = text != null && t.isZero() ? text.replaceAll("[^0-9]", "") : "";
+                if (!digits.isEmpty()) {
+                    global.firstBarNumber = Integer.parseInt(digits);
                 }
             }
-            case "autoBeaming" -> {
-                for (Ctx c = target; c != null; c = c.parent) {
-                    if (c.kind == CtxKind.VOICE) {
-                        c.autoBeam = !schemeFalse;
-                        return;
-                    }
-                }
-                setAutoBeamBelow(target, !schemeFalse);
-            }
+            case "autoBeaming" -> setAutoBeaming(target, !schemeFalse);
             case "timing" -> {
                 if (text != null && text.startsWith("##")) {
                     global.cadenza.put(t, schemeFalse);
@@ -1057,6 +1048,22 @@ final class LilyPondInterpreter {
                 // Other values need no handling.
             }
         }
+    }
+
+    /** A name given as plain text; a Scheme value or blank text leaves the current one. */
+    private static String plainName(String text, String current) {
+        return text != null && !text.startsWith("#") && !text.isBlank() ? text : current;
+    }
+
+    /** Beaming applies to the voice the context sits in, else to every voice below it. */
+    private static void setAutoBeaming(Ctx target, boolean on) {
+        for (Ctx c = target; c != null; c = c.parent) {
+            if (c.kind == CtxKind.VOICE) {
+                c.autoBeam = on;
+                return;
+            }
+        }
+        setAutoBeamBelow(target, on);
     }
 
     private static void setAutoBeamBelow(Ctx ctx, boolean on) {
