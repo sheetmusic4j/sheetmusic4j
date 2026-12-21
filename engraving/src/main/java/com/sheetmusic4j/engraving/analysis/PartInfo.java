@@ -284,15 +284,16 @@ public final class PartInfo {
      * {@code Attributes#staves()} value.
      */
     private static int determineStaveCount(Part part) {
-        for (Measure measure : part.measures()) {
-            if (measure.attributes().isPresent()) {
-                Attributes attr = measure.attributes().get();
-                if (attr.staves().isPresent()) {
-                    return Math.max(1, attr.staves().get());
-                }
-            }
-        }
-        return 1;
+        return part.measures().stream()
+                .flatMap(measure -> measure.attributes().stream())
+                .flatMap(attributes -> attributes.staves().stream())
+                .findFirst()
+                .map(staves -> Math.max(1, staves))
+                .orElse(1);
+    }
+
+    private static Clef standardClef(int staff) {
+        return staff == 0 ? Clef.treble() : Clef.bass();
     }
 
     /**
@@ -300,26 +301,16 @@ public final class PartInfo {
      * available and falling back to standard treble/bass grand-staff defaults.
      */
     private static List<Clef> defaultClefsFor(Part part, int staveCount) {
-        for (Measure measure : part.measures()) {
-            if (measure.attributes().isPresent()) {
-                Attributes attr = measure.attributes().get();
-                if (!attr.clefs().isEmpty()) {
-                    List<Clef> clefs = new ArrayList<>(staveCount);
-                    for (int i = 0; i < staveCount; i++) {
-                        if (i < attr.clefs().size()) {
-                            clefs.add(attr.clefs().get(i));
-                        } else {
-                            clefs.add(i == 0 ? Clef.treble() : Clef.bass());
-                        }
-                    }
-                    return clefs;
-                }
-            }
-        }
-        List<Clef> defaults = new ArrayList<>(staveCount);
+        List<Clef> declared = part.measures().stream()
+                .flatMap(measure -> measure.attributes().stream())
+                .map(Attributes::clefs)
+                .filter(clefs -> !clefs.isEmpty())
+                .findFirst()
+                .orElse(List.of());
+        List<Clef> clefs = new ArrayList<>(staveCount);
         for (int i = 0; i < staveCount; i++) {
-            defaults.add(i == 0 ? Clef.treble() : Clef.bass());
+            clefs.add(i < declared.size() ? declared.get(i) : standardClef(i));
         }
-        return defaults;
+        return clefs;
     }
 }
