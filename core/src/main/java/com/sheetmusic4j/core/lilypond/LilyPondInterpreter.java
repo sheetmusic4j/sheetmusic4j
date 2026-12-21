@@ -165,26 +165,7 @@ final class LilyPondInterpreter {
          */
         void absorb(Ev other, boolean skipDuplicates) {
             for (int i = 0; i < other.pitches.size(); i++) {
-                int midi = other.pitches.get(i).toMidiNumber();
-                int existing = -1;
-                for (int j = 0; j < pitches.size(); j++) {
-                    if (pitches.get(j).toMidiNumber() == midi) {
-                        existing = j;
-                    }
-                }
-                boolean otherTieStart = i < other.tieStart.length && other.tieStart[i];
-                boolean otherTieStop = i < other.tieStop.length && other.tieStop[i];
-                if (skipDuplicates && existing >= 0) {
-                    tieStart[existing] |= otherTieStart;
-                    tieStop[existing] |= otherTieStop;
-                    continue;
-                }
-                pitches.add(other.pitches.get(i));
-                forcedAccidental.add(i < other.forcedAccidental.size() && other.forcedAccidental.get(i));
-                tieStart = java.util.Arrays.copyOf(tieStart, pitches.size());
-                tieStop = java.util.Arrays.copyOf(tieStop, pitches.size());
-                tieStart[pitches.size() - 1] = otherTieStart;
-                tieStop[pitches.size() - 1] = otherTieStop;
+                absorbPitch(other, i, skipDuplicates);
             }
             for (Articulation a : other.articulations) {
                 if (!articulations.contains(a)) {
@@ -196,6 +177,29 @@ final class LilyPondInterpreter {
                     directions.add(d);
                 }
             }
+        }
+
+        private void absorbPitch(Ev other, int i, boolean skipDuplicates) {
+            int midi = other.pitches.get(i).toMidiNumber();
+            int existing = -1;
+            for (int j = 0; j < pitches.size(); j++) {
+                if (pitches.get(j).toMidiNumber() == midi) {
+                    existing = j;
+                }
+            }
+            boolean otherTieStart = i < other.tieStart.length && other.tieStart[i];
+            boolean otherTieStop = i < other.tieStop.length && other.tieStop[i];
+            if (skipDuplicates && existing >= 0) {
+                tieStart[existing] |= otherTieStart;
+                tieStop[existing] |= otherTieStop;
+                return;
+            }
+            pitches.add(other.pitches.get(i));
+            forcedAccidental.add(i < other.forcedAccidental.size() && other.forcedAccidental.get(i));
+            tieStart = java.util.Arrays.copyOf(tieStart, pitches.size());
+            tieStop = java.util.Arrays.copyOf(tieStop, pitches.size());
+            tieStart[pitches.size() - 1] = otherTieStart;
+            tieStop[pitches.size() - 1] = otherTieStop;
         }
     }
 
@@ -477,19 +481,7 @@ final class LilyPondInterpreter {
     private Fraction walkSimultaneous(LyMusic.Sim sim, Fraction t, Frame f) {
         Fraction end = t;
         if (!sim.voices()) {
-            // Staves exist from the start of the simultaneous music, in the
-            // order written, so a voice can \change to a staff written after it.
-            // Groups and other contexts are created up front too, to keep the written order.
-            for (LyMusic item : sim.items()) {
-                if (!(item instanceof LyMusic.Context c)) {
-                    continue;
-                }
-                CtxKind kind = kindOf(resolveType(c.type()));
-                if (kind != CtxKind.VOICE && kind != CtxKind.SCORE
-                        && (c.create() || (c.name() != null && findByName(kind, c.name()) == null))) {
-                    precreated.put(c, newContext(kind, c.type(), c.name(), parentFor(kind, f)));
-                }
-            }
+            precreateContexts(sim, f);
             for (LyMusic item : sim.items()) {
                 end = Fraction.max(end, walk(item, t, f));
             }
@@ -498,25 +490,41 @@ final class LilyPondInterpreter {
         // << a \\ b >>: each part in its own voice ("1", "2", ...) of the current staff.
         Ctx staff = staffFor(f, true);
         for (int i = 0; i < sim.items().size(); i++) {
-            String voiceName = String.valueOf(i + 1);
-            Ctx voice = findChild(staff, CtxKind.VOICE, voiceName);
-            if (voice == null) {
-                voice = newContext(CtxKind.VOICE, VOICE, voiceName, staff);
-                voice.staff = staff;
-            }
-            voice.styleStemUp = (i % 2) == 0;
-            if (i == 0 && sim.items().size() == 1) {
-                voice.styleStemUp = null;
-            }
+            Ctx voice = numberedVoice(staff, String.valueOf(i + 1));
+            voice.styleStemUp = i == 0 && sim.items().size() == 1 ? null : i % 2 == 0;
             end = Fraction.max(end, walk(sim.items().get(i), t, f.withCtx(voice)));
         }
         return end;
     }
 
+    /**
+     * Staves exist from the start of the simultaneous music, in the order written, so a voice can \change to a
+     * staff written after it. Groups and other contexts are created up front too, to keep the written order.
+     */
+    private void precreateContexts(LyMusic.Sim sim, Frame f) {
+        for (LyMusic item : sim.items()) {
+            if (item instanceof LyMusic.Context c) {
+                CtxKind kind = kindOf(resolveType(c.type()));
+                boolean wanted = c.create() || (c.name() != null && findByName(kind, c.name()) == null);
+                if (kind != CtxKind.VOICE && kind != CtxKind.SCORE && wanted) {
+                    precreated.put(c, newContext(kind, c.type(), c.name(), parentFor(kind, f)));
+                }
+            }
+        }
+    }
+
+    private Ctx numberedVoice(Ctx staff, String name) {
+        Ctx voice = findChild(staff, CtxKind.VOICE, name);
+        if (voice == null) {
+            voice = newContext(CtxKind.VOICE, VOICE, name, staff);
+            voice.staff = staff;
+        }
+        return voice;
+    }
+
     private Fraction walkContext(LyMusic.Context context, Fraction t, Frame f) {
         String declared = context.type();
-        String base = resolveType(declared);
-        CtxKind kind = kindOf(base);
+        CtxKind kind = kindOf(resolveType(declared));
         Ctx ctx = precreated.remove(context);
         boolean fresh = ctx != null;
         if (ctx == null && !context.create()) {
@@ -527,25 +535,30 @@ final class LilyPondInterpreter {
             fresh = true;
         }
         if (fresh) {
-            Ctx parent = ctx.parent;
-            LilyPondParser.ContextType alias = contextTypes.get(declared);
-            if (alias != null && alias.delimiter() != null) {
-                ctx.delimiter = alias.delimiter();
-            }
-            if (kind == CtxKind.VOICE) {
-                ctx.staff = nearest(parent, CtxKind.STAFF);
-            }
-            if (isUnmetered(declared) && !global.cadenza.containsKey(Fraction.ZERO)) {
-                global.cadenza.put(Fraction.ZERO, true);
-            }
-            if (kind == CtxKind.STAFF && (base.equals(DRUMSTAFF) || base.equals("RhythmicStaff"))) {
-                ctx.clefs.put(Fraction.ZERO, PERCUSSION);
-            }
+            initContext(ctx, declared, kind);
         }
         for (Map.Entry<String, String> e : context.with().entrySet()) {
             applyProperty(ctx, e.getKey(), e.getValue(), t);
         }
         return walk(context.body(), t, f.withCtx(ctx));
+    }
+
+    /** What a context takes from its declaration the first time it is created. */
+    private void initContext(Ctx ctx, String declared, CtxKind kind) {
+        String base = resolveType(declared);
+        LilyPondParser.ContextType alias = contextTypes.get(declared);
+        if (alias != null && alias.delimiter() != null) {
+            ctx.delimiter = alias.delimiter();
+        }
+        if (kind == CtxKind.VOICE) {
+            ctx.staff = nearest(ctx.parent, CtxKind.STAFF);
+        }
+        if (isUnmetered(declared) && !global.cadenza.containsKey(Fraction.ZERO)) {
+            global.cadenza.put(Fraction.ZERO, true);
+        }
+        if (kind == CtxKind.STAFF && (base.equals(DRUMSTAFF) || base.equals("RhythmicStaff"))) {
+            ctx.clefs.put(Fraction.ZERO, PERCUSSION);
+        }
     }
 
     private Fraction walkTuplet(LyMusic.Tuplet tuplet, Fraction t, Frame f) {
@@ -572,16 +585,7 @@ final class LilyPondInterpreter {
             return walk(repeat.body(), t, inner);
         }
         if (type.equals("unfold") || type.equals("percent")) {
-            Fraction cursor = t;
-            List<LyMusic> alts = repeat.alternatives();
-            for (int i = 0; i < count; i++) {
-                cursor = walk(repeat.body(), cursor, f);
-                if (!alts.isEmpty()) {
-                    int altIndex = Math.max(0, alts.size() - (count - i));
-                    cursor = walk(alts.get(Math.min(altIndex, alts.size() - 1)), cursor, f);
-                }
-            }
-            return cursor;
+            return walkUnfolded(repeat, count, t, f);
         }
         Fraction bodyEnd = walk(repeat.body(), t, f);
         List<Fraction[]> spans = new ArrayList<>();
@@ -592,6 +596,20 @@ final class LilyPondInterpreter {
             cursor = altEnd;
         }
         global.repeats.add(new RepeatSpan(t, bodyEnd, count, spans));
+        return cursor;
+    }
+
+    /** The body once per repeat; the alternatives fill the last repeats. */
+    private Fraction walkUnfolded(LyMusic.Repeat repeat, int count, Fraction t, Frame f) {
+        Fraction cursor = t;
+        List<LyMusic> alts = repeat.alternatives();
+        for (int i = 0; i < count; i++) {
+            cursor = walk(repeat.body(), cursor, f);
+            if (!alts.isEmpty()) {
+                int altIndex = Math.max(0, alts.size() - (count - i));
+                cursor = walk(alts.get(Math.min(altIndex, alts.size() - 1)), cursor, f);
+            }
+        }
         return cursor;
     }
 
