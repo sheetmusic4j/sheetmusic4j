@@ -464,8 +464,34 @@ final class LilyPondScoreAssembler {
     private Part buildPart(PartPlan plan, String id, Map<Ctx, List<Ev>> eventsByStaff,
                            List<Timed<MusicElement>> markings) {
         int measureCount = bars.size() - 1;
-        int staffCount = plan.staves.size();
         // pieces[staff][lane][measure]
+        List<List<List<List<Piece>>>> pieces = piecesByStaff(plan, eventsByStaff, measureCount);
+        for (int s = 0; s < plan.staves.size(); s++) {
+            for (int m = 0; m < measureCount; m++) {
+                assignAccidentals(plan.staves.get(s), pieces.get(s), m);
+                for (List<List<Piece>> lane : pieces.get(s)) {
+                    assignBeams(lane.get(m), m);
+                }
+            }
+        }
+        List<List<Timed<MusicElement>>> markingsByMeasure = markingsByMeasure(markings, pieces, measureCount);
+
+        Part.Builder part = Part.builder(id);
+        nameOf(plan, part);
+        int firstNumber = global.firstBarNumber != null ? global.firstBarNumber : 1;
+        if (global.partials.containsKey(Fraction.ZERO)) {
+            firstNumber--;
+        }
+        PreviousSignatures previous = new PreviousSignatures();
+        for (int m = 0; m < measureCount; m++) {
+            part.addMeasure(buildMeasure(plan, pieces, markingsByMeasure, m, firstNumber + m, previous));
+        }
+        return part.build();
+    }
+
+    /** The pieces of every staff: per lane (voice), per measure, the notes and rests in it. */
+    private List<List<List<List<Piece>>>> piecesByStaff(PartPlan plan, Map<Ctx, List<Ev>> eventsByStaff,
+                                                        int measureCount) {
         List<List<List<List<Piece>>>> pieces = new ArrayList<>();
         for (Ctx staff : plan.staves) {
             List<List<Ev>> lanes = lanes(eventsByStaff.getOrDefault(staff, List.of()));
@@ -490,43 +516,38 @@ final class LilyPondScoreAssembler {
             }
             pieces.add(staffPieces);
         }
+        return pieces;
+    }
 
-        for (int s = 0; s < staffCount; s++) {
-            for (int m = 0; m < measureCount; m++) {
-                assignAccidentals(plan.staves.get(s), pieces.get(s), m);
-                for (List<List<Piece>> lane : pieces.get(s)) {
-                    assignBeams(lane.get(m), m);
-                }
-            }
-        }
-
-        // Markings by measure.
-        List<List<Timed<MusicElement>>> markingsByMeasure = new ArrayList<>();
+    /** The marks of each measure: the part's own, plus the directions written on its notes. */
+    private List<List<Timed<MusicElement>>> markingsByMeasure(List<Timed<MusicElement>> markings,
+            List<List<List<List<Piece>>>> pieces, int measureCount) {
+        List<List<Timed<MusicElement>>> byMeasure = new ArrayList<>();
         for (int m = 0; m < measureCount; m++) {
-            markingsByMeasure.add(new ArrayList<>());
+            byMeasure.add(new ArrayList<>());
         }
         for (Timed<MusicElement> t : markings) {
-            markingsByMeasure.get(measureIndexAt(t.time())).add(t);
+            byMeasure.get(measureIndexAt(t.time())).add(t);
         }
-        for (int s = 0; s < staffCount; s++) {
-            for (List<List<Piece>> lane : pieces.get(s)) {
+        for (List<List<List<Piece>>> staff : pieces) {
+            for (List<List<Piece>> lane : staff) {
                 for (int m = 0; m < measureCount; m++) {
                     for (Piece p : lane.get(m)) {
                         if (p.first && p.ev != null) {
-                            for (com.sheetmusic4j.core.model.Direction d : p.ev.directions) {
-                                markingsByMeasure.get(m).add(new Timed<>(p.start, d));
-                            }
+                            p.ev.directions.forEach(d -> byMeasure.get(measureIndexAt(p.start))
+                                    .add(new Timed<>(p.start, d)));
                         }
                     }
                 }
             }
         }
+        return byMeasure;
+    }
 
-        Part.Builder part = Part.builder(id);
-        Ctx nameSource = plan.owner;
-        String name = nameSource.instrumentName;
-        String abbreviation = nameSource.shortInstrumentName;
-        if (name == null && staffCount == 1) {
+    private void nameOf(PartPlan plan, Part.Builder part) {
+        String name = plan.owner.instrumentName;
+        String abbreviation = plan.owner.shortInstrumentName;
+        if (name == null && plan.staves.size() == 1) {
             name = plan.staves.get(0).instrumentName;
             abbreviation = plan.staves.get(0).shortInstrumentName;
         }
@@ -540,104 +561,113 @@ final class LilyPondScoreAssembler {
         if (abbreviation != null) {
             part.abbreviation(abbreviation);
         }
+    }
 
-        boolean pickup = global.partials.containsKey(Fraction.ZERO);
-        int firstNumber = global.firstBarNumber != null ? global.firstBarNumber : 1;
-        if (pickup) {
-            firstNumber--;
+    /** The key, time signature and clefs of the measure before, to tell what changed. */
+    private static final class PreviousSignatures {
+        KeySignature key;
+        TimeSignature time;
+        List<Clef> clefs;
+    }
+
+    private Measure buildMeasure(PartPlan plan, List<List<List<List<Piece>>>> pieces,
+                                 List<List<Timed<MusicElement>>> markingsByMeasure, int m, int number,
+                                 PreviousSignatures previous) {
+        Fraction start = bars.get(m);
+        Fraction end = bars.get(m + 1);
+        Measure.Builder mb = Measure.builder(number);
+        KeySignature key = keyAt(plan.staves.get(0), start);
+        // Unmetered music (chant, cadenza from the start) shows no time signature.
+        boolean unmetered = global.timeSignaturesHidden
+                || (global.times.isEmpty() && Boolean.TRUE.equals(global.cadenza.get(Fraction.ZERO)));
+        TimeSignature time = timeAt(start);
+        TimeSignature shownTime = unmetered ? null : printed(time == null ? TimeSignature.fourFour() : time);
+        List<Clef> clefs = new ArrayList<>();
+        plan.staves.forEach(staff -> clefs.add(clefAt(staff, start)));
+        Attributes attributes = attributes(m, key, shownTime, clefs, plan.staves.size(), previous);
+        if (attributes != null) {
+            mb.attributes(attributes);
         }
-        KeySignature previousKey = null;
-        TimeSignature previousTime = null;
-        List<Clef> previousClefs = null;
-        for (int m = 0; m < measureCount; m++) {
-            Fraction start = bars.get(m);
-            Fraction end = bars.get(m + 1);
-            Measure.Builder mb = Measure.builder(firstNumber + m);
+        previous.key = key;
+        previous.time = shownTime;
+        previous.clefs = clefs;
 
-            KeySignature key = keyAt(plan.staves.get(0), start);
-            TimeSignature time = timeAt(start);
-            // Unmetered music (chant, cadenza from the start) shows no time signature.
-            boolean unmetered = global.timeSignaturesHidden
-                    || (global.times.isEmpty() && Boolean.TRUE.equals(global.cadenza.get(Fraction.ZERO)));
-            TimeSignature effectiveTime = time == null ? TimeSignature.fourFour() : time;
-            TimeSignature shownTime = unmetered ? null : printed(effectiveTime);
-            List<Clef> clefs = new ArrayList<>();
-            for (Ctx staff : plan.staves) {
-                clefs.add(clefAt(staff, start));
-            }
-            if (m == 0) {
-                Attributes.Builder ab = Attributes.builder().divisions(divisions).keySignature(key)
-                        .timeSignature(shownTime).clefs(clefs);
-                if (staffCount > 1) {
-                    ab.staves(staffCount);
-                }
-                mb.attributes(ab.build());
-            } else {
-                Attributes.Builder ab = Attributes.builder();
-                boolean changed = false;
-                if (!key.equals(previousKey)) {
-                    ab.keySignature(key);
-                    changed = true;
-                }
-                if (shownTime != null && !shownTime.equals(previousTime)) {
-                    ab.timeSignature(shownTime);
-                    changed = true;
-                }
-                if (!clefs.equals(previousClefs)) {
-                    ab.clefs(clefs);
-                    changed = true;
-                }
-                if (changed) {
-                    mb.attributes(ab.build());
-                }
-            }
-            previousKey = key;
-            previousTime = shownTime;
-            previousClefs = clefs;
+        mb.elements(measureElements(pieces, markingsByMeasure.get(m), m, start, end));
+        boolean last = m == bars.size() - 2;
+        Barline closing = closingBarline(end, last);
+        if (closing != null) {
+            mb.barline(closing);
+        }
+        if (opensRepeat(start)) {
+            mb.leadingRepeatStart(true);
+        }
+        String ending = endingAt(start);
+        if (ending != null) {
+            mb.ending(ending);
+        }
+        if (m > 0 && global.breaks.contains(start)) {
+            mb.forceSystemBreak(true);
+        }
+        return mb.build();
+    }
 
-            // Elements: staff by staff, voice by voice; markings go with the first voice.
-            List<MusicElement> elements = new ArrayList<>();
-            for (int s = 0; s < staffCount; s++) {
-                List<List<List<Piece>>> lanes = pieces.get(s);
-                for (int lane = 0; lane < lanes.size(); lane++) {
-                    List<Piece> measurePieces = lanes.get(lane).get(m);
-                    if (measurePieces.isEmpty()) {
-                        continue;
-                    }
-                    List<Timed<MusicElement>> laneMarkings = s == 0 && lane == 0
-                            ? sortedMarkings(markingsByMeasure.get(m)) : List.of();
-                    int nextMarking = 0;
-                    for (Piece p : measurePieces) {
-                        while (nextMarking < laneMarkings.size()
-                                && laneMarkings.get(nextMarking).time().compareTo(p.start) <= 0) {
-                            elements.add(laneMarkings.get(nextMarking++).value());
-                        }
-                        elements.add(toElement(p, s + 1, lane + 1, start, end));
-                    }
-                    while (nextMarking < laneMarkings.size()) {
+    /** The attributes of measure {@code m}: everything in the first, only the changes after it (or null). */
+    private Attributes attributes(int m, KeySignature key, TimeSignature shownTime, List<Clef> clefs,
+                                  int staffCount, PreviousSignatures previous) {
+        Attributes.Builder ab = Attributes.builder();
+        if (m == 0) {
+            ab.divisions(divisions).keySignature(key).timeSignature(shownTime).clefs(clefs);
+            if (staffCount > 1) {
+                ab.staves(staffCount);
+            }
+            return ab.build();
+        }
+        boolean keyChanged = !key.equals(previous.key);
+        boolean timeChanged = shownTime != null && !shownTime.equals(previous.time);
+        boolean clefsChanged = !clefs.equals(previous.clefs);
+        if (!keyChanged && !timeChanged && !clefsChanged) {
+            return null;
+        }
+        if (keyChanged) {
+            ab.keySignature(key);
+        }
+        if (timeChanged) {
+            ab.timeSignature(shownTime);
+        }
+        if (clefsChanged) {
+            ab.clefs(clefs);
+        }
+        return ab.build();
+    }
+
+    /** The elements of a measure, staff by staff and voice by voice; the marks go with the first voice. */
+    private List<MusicElement> measureElements(List<List<List<List<Piece>>>> pieces,
+                                               List<Timed<MusicElement>> measureMarkings, int m, Fraction start,
+                                               Fraction end) {
+        List<MusicElement> elements = new ArrayList<>();
+        for (int s = 0; s < pieces.size(); s++) {
+            List<List<List<Piece>>> lanes = pieces.get(s);
+            for (int lane = 0; lane < lanes.size(); lane++) {
+                List<Piece> measurePieces = lanes.get(lane).get(m);
+                if (measurePieces.isEmpty()) {
+                    continue;
+                }
+                List<Timed<MusicElement>> laneMarkings = s == 0 && lane == 0
+                        ? sortedMarkings(measureMarkings) : List.of();
+                int nextMarking = 0;
+                for (Piece p : measurePieces) {
+                    while (nextMarking < laneMarkings.size()
+                            && laneMarkings.get(nextMarking).time().compareTo(p.start) <= 0) {
                         elements.add(laneMarkings.get(nextMarking++).value());
                     }
+                    elements.add(toElement(p, s + 1, lane + 1, start, end));
+                }
+                while (nextMarking < laneMarkings.size()) {
+                    elements.add(laneMarkings.get(nextMarking++).value());
                 }
             }
-            mb.elements(elements);
-
-            Barline closing = closingBarline(end, m == measureCount - 1);
-            if (closing != null) {
-                mb.barline(closing);
-            }
-            if (opensRepeat(start)) {
-                mb.leadingRepeatStart(true);
-            }
-            String ending = endingAt(start);
-            if (ending != null) {
-                mb.ending(ending);
-            }
-            if (m > 0 && global.breaks.contains(start)) {
-                mb.forceSystemBreak(true);
-            }
-            part.addMeasure(mb.build());
         }
-        return part.build();
+        return elements;
     }
 
     private static List<Timed<MusicElement>> sortedMarkings(List<Timed<MusicElement>> markings) {
