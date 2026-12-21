@@ -336,7 +336,6 @@ final class LilyPondScoreAssembler {
         return ts == null ? FOUR_FOUR : Fraction.of(4L * ts.beats(), ts.beatType());
     }
 
-    /** Bar line times from 0 to the end of the music, both included. */
     private List<Fraction> barGrid() {
         List<Fraction> out = new ArrayList<>();
         out.add(Fraction.ZERO);
@@ -360,55 +359,62 @@ final class LilyPondScoreAssembler {
             if (carry == null && partial != null && partial.isPositive()) {
                 length = partial;
             }
-            carry = null;
-            Fraction remaining = length;
-            Fraction cursor = t;
-            Fraction next = null;
-            List<Fraction> extra = new ArrayList<>();
-            for (int i = 0; i < 1000 && next == null; i++) {
-                Fraction candidate = cursor.plus(remaining);
-                Fraction[] cad = cadenzaFrom(cursor, candidate);
-                if (cad != null) {
-                    Fraction a = Fraction.max(cad[0], cursor);
-                    remaining = remaining.minus(a.minus(cursor));
-                    Fraction cut = firstBetween(explicit, Fraction.max(t, a), cad[1], t);
-                    if (cut != null) {
-                        next = cut;
-                        carry = remaining.isPositive() ? remaining : null;
-                    } else if (cad[1].compareTo(end) >= 0) {
-                        next = end;
-                    } else {
-                        cursor = cad[1];
-                    }
-                } else {
-                    next = candidate;
-                    for (Fraction change : global.times.keySet()) {
-                        if (change.compareTo(t) > 0 && change.compareTo(next) < 0) {
-                            next = change;
-                        }
-                    }
-                    for (Fraction b : explicit) {
-                        if (b.compareTo(t) > 0 && b.compareTo(next) < 0) {
-                            extra.add(b);
-                        }
-                    }
-                }
-            }
-            if (next == null || next.compareTo(t) <= 0) {
-                next = t.plus(measureLength(timeAt(t)));
-            }
-            if (next.compareTo(end) > 0) {
-                next = end;
-            }
-            for (Fraction b : extra) {
-                if (b.compareTo(next) < 0) {
-                    out.add(b);
-                }
-            }
-            out.add(next);
-            t = next;
+            BarEnd bar = nextBarEnd(t, length, end, explicit);
+            out.addAll(bar.extra());
+            out.add(bar.end());
+            carry = bar.carry();
+            t = bar.end();
         }
         return out;
+    }
+
+    /**
+     * Where the bar starting at {@code t} ends.
+     *
+     * @param end      the end of the music
+     * @param explicit the positions of the bar lines written in the music
+     */
+    private BarEnd nextBarEnd(Fraction t, Fraction length, Fraction end, List<Fraction> explicit) {
+        Fraction remaining = length;
+        Fraction cursor = t;
+        Fraction next = null;
+        Fraction carry = null;
+        List<Fraction> extra = new ArrayList<>();
+        for (int i = 0; i < 1000 && next == null; i++) {
+            Fraction candidate = cursor.plus(remaining);
+            Fraction[] cad = cadenzaFrom(cursor, candidate);
+            if (cad == null) {
+                next = candidate;
+                for (Fraction change : global.times.keySet()) {
+                    if (change.compareTo(t) > 0 && change.compareTo(next) < 0) {
+                        next = change;
+                    }
+                }
+                explicit.stream().filter(b -> b.compareTo(t) > 0 && b.compareTo(candidate) < 0).forEach(extra::add);
+                continue;
+            }
+            // Within a cadenza the music is unmetered: the bar ends at a written bar line or after the cadenza.
+            Fraction a = Fraction.max(cad[0], cursor);
+            remaining = remaining.minus(a.minus(cursor));
+            Fraction cut = firstBetween(explicit, Fraction.max(t, a), cad[1], t);
+            if (cut != null) {
+                next = cut;
+                carry = remaining.isPositive() ? remaining : null;
+            } else if (cad[1].compareTo(end) >= 0) {
+                next = end;
+            } else {
+                cursor = cad[1];
+            }
+        }
+        if (next == null || next.compareTo(t) <= 0) {
+            next = t.plus(measureLength(timeAt(t)));
+        }
+        Fraction barEnd = next.compareTo(end) > 0 ? end : next;
+        return new BarEnd(barEnd, carry, extra.stream().filter(b -> b.compareTo(barEnd) < 0).toList());
+    }
+
+    /** The end of a bar, the part of a bar a cadenza carries over, and bar lines written before the end. */
+    private record BarEnd(Fraction end, Fraction carry, List<Fraction> extra) {
     }
 
     /** The first cadenza that starts in (or is running at) {@code [from, to)}. */
