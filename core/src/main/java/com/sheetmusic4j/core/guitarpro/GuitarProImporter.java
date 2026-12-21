@@ -368,32 +368,43 @@ public final class GuitarProImporter implements ScoreReader {
         int[] voiceIds = intList(textOf(firstChild(bar, "Voices")));
         for (int slot = 0; slot < voiceIds.length; slot++) {
             Element voice = voiceIds[slot] >= 0 ? lookup.voices().get(voiceIds[slot]) : null;
-            if (voice == null) {
-                continue;
-            }
-            List<BeatItem> items = new ArrayList<>();
-            // The chord named at a beat, by the beat's position in the voice.
-            Map<Integer, MusicElement> chords = new HashMap<>();
-            for (int beatId : intList(textOf(firstChild(voice, "Beats")))) {
-                Element beat = lookup.beats().get(beatId);
-                BeatItem item = beatItem(beat, lookup.rhythms(), lookup.notes(), state.staves.get(staffIndex),
-                        staffIndex + 1, state.key);
-                if (item != null) {
-                    String chordId = textOf(firstChild(beat, "Chord"));
-                    if (chordId != null && state.chordNames.containsKey(chordId.trim())) {
-                        chords.put(items.size(), chordSymbol(state.chordNames.get(chordId.trim())));
-                    }
-                    items.add(item);
-                }
-            }
-            assignBeams(items, state.time);
-            for (int i = 0; i < items.size(); i++) {
-                if (chords.containsKey(i)) {
-                    measure.addElement(chords.get(i));
-                }
-                measure.addElement(toElement(items.get(i), slot + 1));
+            if (voice != null) {
+                addVoice(measure, voice, slot + 1, staffIndex, state, lookup);
             }
         }
+    }
+
+    private void addVoice(Measure.Builder measure, Element voice, int voiceNumber, int staffIndex, PartState state,
+                          Lookup lookup) {
+        List<BeatItem> items = new ArrayList<>();
+        // The chord named at a beat, by the beat's position in the voice.
+        Map<Integer, MusicElement> chords = new HashMap<>();
+        for (int beatId : intList(textOf(firstChild(voice, "Beats")))) {
+            Element beat = lookup.beats().get(beatId);
+            BeatItem item = beatItem(beat, lookup.rhythms(), lookup.notes(), state.staves.get(staffIndex),
+                    staffIndex + 1, state.key);
+            if (item != null) {
+                MusicElement chord = chordAt(beat, state);
+                if (chord != null) {
+                    chords.put(items.size(), chord);
+                }
+                items.add(item);
+            }
+        }
+        assignBeams(items, state.time);
+        for (int i = 0; i < items.size(); i++) {
+            if (chords.containsKey(i)) {
+                measure.addElement(chords.get(i));
+            }
+            measure.addElement(toElement(items.get(i), voiceNumber));
+        }
+    }
+
+    /** The chord symbol named at a beat, or null. */
+    private MusicElement chordAt(Element beat, PartState state) {
+        String chordId = textOf(firstChild(beat, "Chord"));
+        String name = chordId == null ? null : state.chordNames.get(chordId.trim());
+        return name == null ? null : chordSymbol(name);
     }
 
     /** The names of a track's chord diagrams by the id its beats refer to. */
@@ -548,15 +559,19 @@ public final class GuitarProImporter implements ScoreReader {
                 }
                 // <Tie origin="true" destination="false"/>: origin starts a tie, destination ends one.
                 Element tie = firstChild(note, "Tie");
-                if (tie != null && "true".equals(tie.getAttribute("origin"))) {
+                if (isTrue(tie, "origin")) {
                     tieStarts.add(pitch);
                 }
-                if (tie != null && "true".equals(tie.getAttribute("destination"))) {
+                if (isTrue(tie, "destination")) {
                     tieStops.add(pitch);
                 }
             }
         }
         return new BeatItem(pitches, duration, staffNumber, beamLevels, tieStarts, tieStops, positions);
+    }
+
+    private static boolean isTrue(Element element, String attribute) {
+        return element != null && "true".equals(element.getAttribute(attribute));
     }
 
     /** Build the model element for a resolved beat, attaching any beams. */
