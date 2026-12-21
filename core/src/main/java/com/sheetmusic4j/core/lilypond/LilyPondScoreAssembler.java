@@ -382,12 +382,7 @@ final class LilyPondScoreAssembler {
             Fraction candidate = cursor.plus(remaining);
             Fraction[] cad = cadenzaFrom(cursor, candidate);
             if (cad == null) {
-                next = candidate;
-                for (Fraction change : global.times.keySet()) {
-                    if (change.compareTo(t) > 0 && change.compareTo(next) < 0) {
-                        next = change;
-                    }
-                }
+                next = firstChangeBefore(t, candidate);
                 explicit.stream().filter(b -> b.compareTo(t) > 0 && b.compareTo(candidate) < 0).forEach(extra::add);
                 continue;
             }
@@ -409,6 +404,17 @@ final class LilyPondScoreAssembler {
         }
         Fraction barEnd = next.compareTo(end) > 0 ? end : next;
         return new BarEnd(barEnd, carry, extra.stream().filter(b -> b.compareTo(barEnd) < 0).toList());
+    }
+
+    /** The bar's end: its full length, or earlier where the time signature changes. */
+    private Fraction firstChangeBefore(Fraction t, Fraction candidate) {
+        Fraction next = candidate;
+        for (Fraction change : global.times.keySet()) {
+            if (change.compareTo(t) > 0 && change.compareTo(next) < 0) {
+                next = change;
+            }
+        }
+        return next;
     }
 
     /** The end of a bar, the part of a bar a cadenza carries over, and bar lines written before the end. */
@@ -663,26 +669,30 @@ final class LilyPondScoreAssembler {
         for (int s = 0; s < pieces.size(); s++) {
             List<List<List<Piece>>> lanes = pieces.get(s);
             for (int lane = 0; lane < lanes.size(); lane++) {
-                List<Piece> measurePieces = lanes.get(lane).get(m);
-                if (measurePieces.isEmpty()) {
-                    continue;
-                }
                 List<Timed<MusicElement>> laneMarkings = s == 0 && lane == 0
                         ? sortedMarkings(measureMarkings) : List.of();
-                int nextMarking = 0;
-                for (Piece p : measurePieces) {
-                    while (nextMarking < laneMarkings.size()
-                            && laneMarkings.get(nextMarking).time().compareTo(p.start) <= 0) {
-                        elements.add(laneMarkings.get(nextMarking++).value());
-                    }
-                    elements.add(toElement(p, s + 1, lane + 1, start, end));
-                }
-                while (nextMarking < laneMarkings.size()) {
-                    elements.add(laneMarkings.get(nextMarking++).value());
-                }
+                addLane(elements, lanes.get(lane).get(m), laneMarkings, s + 1, lane + 1, start, end);
             }
         }
         return elements;
+    }
+
+    /** The lane's elements, each preceded by the marks that fall at or before it; the rest follow the last. */
+    private void addLane(List<MusicElement> elements, List<Piece> measurePieces,
+                         List<Timed<MusicElement>> markings, int staff, int voice, Fraction start, Fraction end) {
+        if (measurePieces.isEmpty()) {
+            return;
+        }
+        int next = 0;
+        for (Piece p : measurePieces) {
+            while (next < markings.size() && markings.get(next).time().compareTo(p.start) <= 0) {
+                elements.add(markings.get(next++).value());
+            }
+            elements.add(toElement(p, staff, voice, start, end));
+        }
+        while (next < markings.size()) {
+            elements.add(markings.get(next++).value());
+        }
     }
 
     private static List<Timed<MusicElement>> sortedMarkings(List<Timed<MusicElement>> markings) {
