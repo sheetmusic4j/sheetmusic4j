@@ -1102,69 +1102,82 @@ final class LilyPondScoreAssembler {
     private MusicElement toElement(Piece p, int staff, int voice, Fraction measureStart, Fraction measureEnd) {
         Ev ev = p.ev;
         if (ev == null || p.invisible || ev.kind != Ev.Kind.NOTE) {
-            Rest.Builder rb = Rest.builder()
-                    .duration(duration(p.length))
-                    .type(p.type)
-                    .dots(p.dots)
-                    .staff(staff)
-                    .voice(voice)
-                    .visible(!p.invisible && ev != null);
-            if (ev != null && ev.actualNotes != ev.normalNotes && !p.invisible) {
-                rb.timeModification(new TimeModification(ev.actualNotes, ev.normalNotes));
-                if (p.first) {
-                    ev.tuplets.stream().filter(t -> t.type() == Tuplet.Type.START).forEach(rb::addTuplet);
-                }
-                if (p.last) {
-                    ev.tuplets.stream().filter(t -> t.type() == Tuplet.Type.STOP).forEach(rb::addTuplet);
-                }
-            }
-            return rb.build();
+            return restOf(p, staff, voice);
         }
         List<Note> notes = new ArrayList<>();
         for (int i = 0; i < ev.pitches.size(); i++) {
-            Note.Builder nb = Note.builder()
-                    .pitch(ev.pitches.get(i))
-                    .duration(duration(p.length))
-                    .type(p.type)
-                    .dots(p.dots)
-                    .staff(staff)
-                    .voice(voice)
-                    .tieStart(!p.last || (i < ev.tieStart.length && ev.tieStart[i]))
-                    .tieStop(!p.first || (i < ev.tieStop.length && ev.tieStop[i]));
-            if (p.accidentals != null && i < p.accidentals.length && p.accidentals[i] != null) {
-                nb.displayedAccidental(p.accidentals[i]);
-            }
-            if (ev.stemUp != null) {
-                nb.stemUp(ev.stemUp);
-            }
-            if (i == 0) {
-                nb.beams(p.beams);
-                if (ev.actualNotes != ev.normalNotes) {
-                    nb.timeModification(new TimeModification(ev.actualNotes, ev.normalNotes));
-                    if (p.first) {
-                        ev.tuplets.stream().filter(t -> t.type() == Tuplet.Type.START).forEach(nb::addTuplet);
-                    }
-                    if (p.last) {
-                        ev.tuplets.stream().filter(t -> t.type() == Tuplet.Type.STOP).forEach(nb::addTuplet);
-                    }
-                }
-                if (p.first) {
-                    nb.lyrics(ev.lyrics);
-                    nb.articulations(ev.articulations);
-                    nb.graceNotes(ev.grace);
-                    for (int k = 0; k < ev.slurStarts; k++) {
-                        nb.addSlur(new Slur(1, Slur.Type.START, Placement.DEFAULT));
-                    }
-                }
-                if (p.last) {
-                    for (int k = 0; k < ev.slurStops; k++) {
-                        nb.addSlur(new Slur(1, Slur.Type.STOP, Placement.DEFAULT));
-                    }
-                }
-            }
-            notes.add(nb.build());
+            notes.add(noteOf(p, i, staff, voice));
         }
         return notes.size() == 1 ? notes.get(0) : new Chord(notes);
+    }
+
+    private Rest restOf(Piece p, int staff, int voice) {
+        Ev ev = p.ev;
+        Rest.Builder rb = Rest.builder()
+                .duration(duration(p.length))
+                .type(p.type)
+                .dots(p.dots)
+                .staff(staff)
+                .voice(voice)
+                .visible(!p.invisible && ev != null);
+        if (ev != null && ev.actualNotes != ev.normalNotes && !p.invisible) {
+            rb.timeModification(new TimeModification(ev.actualNotes, ev.normalNotes));
+            tupletMarks(p).forEach(rb::addTuplet);
+        }
+        return rb.build();
+    }
+
+    /** The tuplet starts on the first piece of an event and the stops on its last. */
+    private static List<Tuplet> tupletMarks(Piece p) {
+        List<Tuplet> marks = new ArrayList<>();
+        if (p.first) {
+            p.ev.tuplets.stream().filter(t -> t.type() == Tuplet.Type.START).forEach(marks::add);
+        }
+        if (p.last) {
+            p.ev.tuplets.stream().filter(t -> t.type() == Tuplet.Type.STOP).forEach(marks::add);
+        }
+        return marks;
+    }
+
+    /** Note {@code i} of the piece's chord; the first note carries what belongs to the chord as a whole. */
+    private Note noteOf(Piece p, int i, int staff, int voice) {
+        Ev ev = p.ev;
+        Note.Builder nb = Note.builder()
+                .pitch(ev.pitches.get(i))
+                .duration(duration(p.length))
+                .type(p.type)
+                .dots(p.dots)
+                .staff(staff)
+                .voice(voice)
+                .tieStart(!p.last || (i < ev.tieStart.length && ev.tieStart[i]))
+                .tieStop(!p.first || (i < ev.tieStop.length && ev.tieStop[i]));
+        if (p.accidentals != null && i < p.accidentals.length && p.accidentals[i] != null) {
+            nb.displayedAccidental(p.accidentals[i]);
+        }
+        if (ev.stemUp != null) {
+            nb.stemUp(ev.stemUp);
+        }
+        if (i == 0) {
+            nb.beams(p.beams);
+            if (ev.actualNotes != ev.normalNotes) {
+                nb.timeModification(new TimeModification(ev.actualNotes, ev.normalNotes));
+                tupletMarks(p).forEach(nb::addTuplet);
+            }
+            if (p.first) {
+                nb.lyrics(ev.lyrics);
+                nb.articulations(ev.articulations);
+                nb.graceNotes(ev.grace);
+                for (int k = 0; k < ev.slurStarts; k++) {
+                    nb.addSlur(new Slur(1, Slur.Type.START, Placement.DEFAULT));
+                }
+            }
+            if (p.last) {
+                for (int k = 0; k < ev.slurStops; k++) {
+                    nb.addSlur(new Slur(1, Slur.Type.STOP, Placement.DEFAULT));
+                }
+            }
+        }
+        return nb.build();
     }
 
     // ----- attributes and bar lines --------------------------------------------------------------
