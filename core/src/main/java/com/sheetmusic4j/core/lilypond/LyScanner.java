@@ -79,13 +79,13 @@ final class LyScanner {
                 char next = src.charAt(pos + 1);
                 sb.append(next == 'n' ? '\n' : next);
                 pos += 2;
-                continue;
+            } else {
+                pos++;
+                if (c == '"') {
+                    break;
+                }
+                sb.append(c);
             }
-            pos++;
-            if (c == '"') {
-                break;
-            }
-            sb.append(c);
         }
         return sb.toString();
     }
@@ -221,22 +221,19 @@ final class LyScanner {
             char c = peek();
             if (c == '"') {
                 readString();
-                continue;
-            }
-            if (c == '#' || c == '$') {
+            } else if (c == '#' || c == '$') {
                 skipScheme();
-                continue;
-            }
-            if (c == '{') {
-                depth++;
-            } else if (c == '}') {
-                depth--;
+            } else {
+                if (c == '{') {
+                    depth++;
+                } else if (c == '}') {
+                    depth--;
+                }
+                pos++;
                 if (depth == 0) {
-                    pos++;
                     return;
                 }
             }
-            pos++;
         }
     }
 

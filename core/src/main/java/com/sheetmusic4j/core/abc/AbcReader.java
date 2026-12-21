@@ -124,39 +124,41 @@ public final class AbcReader implements ScoreReader {
         return out;
     }
 
+    /**
+     * Files a line under the tune being read (or a new one at {@code X:}) and returns the tune that follows it.
+     * Lines before any {@code X:} (file-level info) are ignored; a blank line ends a tune that has content.
+     */
+    private List<String> readTuneLine(String raw, List<String> current, List<List<String>> out) {
+        String directive = raw.stripLeading();
+        if (current != null && AbcVoices.isLayoutDirective(directive)) {
+            current.add(directive);
+            return current;
+        }
+        // A full-line % comment must not count as a blank line, which would end the tune it sits inside.
+        if (directive.startsWith("%")) {
+            return current;
+        }
+        String stripped = stripInlineComment(raw);
+        if (isBlank(stripped)) {
+            return current != null && !current.isEmpty() ? null : current;
+        }
+        if (stripped.startsWith("X:")) {
+            List<String> tune = new ArrayList<>();
+            out.add(tune);
+            tune.add(stripped);
+            return tune;
+        }
+        if (current != null) {
+            current.add(stripped);
+        }
+        return current;
+    }
+
     private List<List<String>> splitTunes(List<String> lines) {
         List<List<String>> out = new ArrayList<>();
         List<String> current = null;
         for (String raw : lines) {
-            String directive = raw.stripLeading();
-            if (current != null && AbcVoices.isLayoutDirective(directive)) {
-                current.add(directive);
-                continue;
-            }
-            if (directive.startsWith("%")) {
-                // Pure comment line (full-line %/%% directive): ignored, and
-                // must NOT be treated as a blank separator line below, since
-                // stripping its content would otherwise make it look blank
-                // and prematurely terminate the tune it appears inside of.
-                continue;
-            }
-            String stripped = stripInlineComment(raw);
-            if (isBlank(stripped)) {
-                if (current != null && !current.isEmpty()) {
-                    // Blank line terminates a tune only when the tune has
-                    // already accumulated content; otherwise skip.
-                    current = null;
-                }
-                continue;
-            }
-            if (stripped.startsWith("X:")) {
-                current = new ArrayList<>();
-                out.add(current);
-                current.add(stripped);
-            } else if (current != null) {
-                current.add(stripped);
-            }
-            // Lines before any X: (file-level info) are ignored for MVP.
+            current = readTuneLine(raw, current, out);
         }
         return out;
     }

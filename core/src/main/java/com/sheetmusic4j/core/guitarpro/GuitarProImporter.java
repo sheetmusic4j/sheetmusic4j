@@ -178,20 +178,14 @@ public final class GuitarProImporter implements ScoreReader {
     /** The score of a Guitar Pro archive held in memory (no temporary file is written). */
     private byte[] extractGpif(byte[] archive) throws IOException {
         InMemoryZip zip = new InMemoryZip(archive);
-        InMemoryZip.Entry chosen = null;
-        for (InMemoryZip.Entry entry : zip.entries()) {
-            String name = entry.name().toLowerCase(Locale.ROOT);
-            if (entry.isDirectory()) {
-                continue;
-            }
-            if (name.endsWith("score.gpif")) {
-                chosen = entry;
-                break;
-            }
-            if (name.endsWith(".gpif") && chosen == null) {
-                chosen = entry;
-            }
-        }
+        // A score.gpif wins; any other .gpif is the fallback.
+        List<InMemoryZip.Entry> candidates = zip.entries().stream()
+                .filter(entry -> !entry.isDirectory() && entry.name().toLowerCase(Locale.ROOT).endsWith(".gpif"))
+                .toList();
+        InMemoryZip.Entry chosen = candidates.stream()
+                .filter(entry -> entry.name().toLowerCase(Locale.ROOT).endsWith("score.gpif"))
+                .findFirst()
+                .orElse(candidates.isEmpty() ? null : candidates.get(0));
         if (chosen == null) {
             throw new GuitarProException("Not a Guitar Pro 8 (.gp) file: no score.gpif entry found");
         }
