@@ -118,6 +118,11 @@ public final class StaffRowEngraver {
         boolean firstMeasureInRow = true;
         // Layout x of musical time zero for the time-proportional STRIP path.
         double timeZeroX = x + row.rowHeader() + options.staffLineGap() * 0.5;
+        if (row.isStrip() && row.start() < partInfo.measures().size()
+                && MeasureStart.openingBarline(partInfo, row.start(), true) != null) {
+            // An opening barline (such as a repeat start) follows the header: time zero lies after it.
+            timeZeroX = Math.max(timeZeroX, x + row.contentOffset(row.start()));
+        }
 
         for (int idx = row.start(); idx < row.endExclusive(); idx++) {
             if (idx >= partInfo.measures().size()) {
