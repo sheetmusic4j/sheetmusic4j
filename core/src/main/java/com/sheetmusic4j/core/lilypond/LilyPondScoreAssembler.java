@@ -538,23 +538,28 @@ final class LilyPondScoreAssembler {
             }
             List<List<List<Piece>>> staffPieces = new ArrayList<>();
             for (int lane = 0; lane < lanes.size(); lane++) {
-                List<List<Piece>> byMeasure = new ArrayList<>();
-                for (int m = 0; m < measureCount; m++) {
-                    byMeasure.add(new ArrayList<>());
-                }
-                for (Ev ev : lanes.get(lane)) {
-                    for (Piece p : piecesOf(ev)) {
-                        byMeasure.get(measureIndexAt(p.start)).add(p);
-                    }
-                }
-                for (int m = 0; m < measureCount; m++) {
-                    fillGaps(byMeasure.get(m), m, lane == 0);
-                }
-                staffPieces.add(byMeasure);
+                staffPieces.add(lanePieces(lanes.get(lane), measureCount, lane == 0));
             }
             pieces.add(staffPieces);
         }
         return pieces;
+    }
+
+    /** One lane's pieces per measure, gaps filled. */
+    private List<List<Piece>> lanePieces(List<Ev> lane, int measureCount, boolean first) {
+        List<List<Piece>> byMeasure = new ArrayList<>();
+        for (int m = 0; m < measureCount; m++) {
+            byMeasure.add(new ArrayList<>());
+        }
+        for (Ev ev : lane) {
+            for (Piece p : piecesOf(ev)) {
+                byMeasure.get(measureIndexAt(p.start)).add(p);
+            }
+        }
+        for (int m = 0; m < measureCount; m++) {
+            fillGaps(byMeasure.get(m), m, first);
+        }
+        return byMeasure;
     }
 
     /** The marks of each measure: the part's own, plus the directions written on its notes. */
@@ -567,18 +572,10 @@ final class LilyPondScoreAssembler {
         for (Timed<MusicElement> t : markings) {
             byMeasure.get(measureIndexAt(t.time())).add(t);
         }
-        for (List<List<List<Piece>>> staff : pieces) {
-            for (List<List<Piece>> lane : staff) {
-                for (int m = 0; m < measureCount; m++) {
-                    for (Piece p : lane.get(m)) {
-                        if (p.first && p.ev != null) {
-                            p.ev.directions.forEach(d -> byMeasure.get(measureIndexAt(p.start))
-                                    .add(new Timed<>(p.start, d)));
-                        }
-                    }
-                }
-            }
-        }
+        pieces.stream().flatMap(List::stream).flatMap(List::stream).flatMap(List::stream)
+                .filter(p -> p.first && p.ev != null)
+                .forEach(p -> p.ev.directions.forEach(d -> byMeasure.get(measureIndexAt(p.start))
+                        .add(new Timed<>(p.start, d))));
         return byMeasure;
     }
 
