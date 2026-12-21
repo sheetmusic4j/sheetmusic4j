@@ -1188,43 +1188,33 @@ public final class MusicXmlReader implements ScoreReader {
      * {@code <function>}, {@code <frame>}) are skipped for MVP.
      */
     private Harmony readHarmony(XMLStreamReader reader, int[] offset) throws XMLStreamException {
-        Harmony.Root root = null;
-        HarmonyKind kind = null;
-        String textOverride = null;
-        Harmony.Bass bass = null;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                switch (reader.getLocalName()) {
-                    case ROOT -> root = readRoot(reader);
-                    case KIND -> {
-                        String attr = reader.getAttributeValue(null, TEXT);
-                        String body = readText(reader);
-                        kind = HarmonyKind.fromXml(body);
-                        if (attr != null && !attr.isBlank()) {
-                            textOverride = attr;
-                        }
+        Harmony.Root[] root = new Harmony.Root[1];
+        Harmony.Bass[] bass = new Harmony.Bass[1];
+        HarmonyKind[] kind = new HarmonyKind[1];
+        String[] textOverride = new String[1];
+        eachChild(reader, HARMONY, name -> {
+            switch (name) {
+                case ROOT -> root[0] = readRoot(reader);
+                case KIND -> {
+                    String attr = reader.getAttributeValue(null, TEXT);
+                    kind[0] = HarmonyKind.fromXml(readText(reader));
+                    if (attr != null && !attr.isBlank()) {
+                        textOverride[0] = attr;
                     }
-                    case BASS -> bass = readBass(reader);
-                    case "offset" -> offset[0] = parseIntOr(readText(reader), 0);
-                    default -> skipElement(reader);
                 }
-            } else if (event == XMLStreamConstants.END_ELEMENT && HARMONY.equals(reader.getLocalName())) {
-                break;
+                case BASS -> bass[0] = readBass(reader);
+                case "offset" -> offset[0] = parseIntOr(readText(reader), 0);
+                default -> skipElement(reader);
             }
-        }
-        if (root == null && kind == null) {
+        });
+        if (root[0] == null && kind[0] == null) {
             return null;
         }
-        if (root == null) {
-            // Defensive: MusicXML requires a root, but if the source omitted
-            // it we still keep the kind by anchoring to a synthetic C root.
-            root = new Harmony.Root(Step.C, 0);
-        }
-        return new Harmony(root,
-                kind != null ? kind : HarmonyKind.OTHER,
-                Optional.ofNullable(bass),
-                Optional.ofNullable(textOverride));
+        // MusicXML requires a root; if the source omitted it, the kind is kept on a synthetic C root.
+        return new Harmony(root[0] != null ? root[0] : new Harmony.Root(Step.C, 0),
+                kind[0] != null ? kind[0] : HarmonyKind.OTHER,
+                Optional.ofNullable(bass[0]),
+                Optional.ofNullable(textOverride[0]));
     }
 
     /**
@@ -1250,24 +1240,18 @@ public final class MusicXmlReader implements ScoreReader {
 
     /** The {@code <X-step>} and {@code <X-alter>} of an element named {@code name}; null without a valid step. */
     private StepAlter readStepAlter(XMLStreamReader reader, String name) throws XMLStreamException {
-        Step step = null;
-        int alter = 0;
-        while (reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                String element = reader.getLocalName();
-                if (element.equals(name + "-step")) {
-                    step = stepOf(readText(reader));
-                } else if (element.equals(name + "-alter")) {
-                    alter = parseIntOr(readText(reader), 0);
-                } else {
-                    skipElement(reader);
-                }
-            } else if (event == XMLStreamConstants.END_ELEMENT && name.equals(reader.getLocalName())) {
-                break;
+        Step[] step = new Step[1];
+        int[] alter = {0};
+        eachChild(reader, name, element -> {
+            if (element.equals(name + "-step")) {
+                step[0] = stepOf(readText(reader));
+            } else if (element.equals(name + "-alter")) {
+                alter[0] = parseIntOr(readText(reader), 0);
+            } else {
+                skipElement(reader);
             }
-        }
-        return step == null ? null : new StepAlter(step, alter);
+        });
+        return step[0] == null ? null : new StepAlter(step[0], alter[0]);
     }
 
     /** The step named by the text, or null when it is empty or not a step. */
@@ -1403,17 +1387,22 @@ public final class MusicXmlReader implements ScoreReader {
             TimeModification timeModification = actualNotes > 0 && normalNotes > 0
                     ? new TimeModification(actualNotes, normalNotes) : null;
             Duration dur = new Duration(Math.max(duration, 0), divisions);
-            if (rest) {
-                Rest.Builder rb = Rest.builder().duration(dur).dots(dots).tuplets(tuplets).staff(staff)
-                        .voice(voice).visible(printed);
-                if (type != null) {
-                    rb.type(type);
-                }
-                if (timeModification != null) {
-                    rb.timeModification(timeModification);
-                }
-                return ParsedNote.rest(rb.build(), grace);
+            return rest ? buildRest(dur, timeModification) : buildNote(dur, timeModification, graceNotes);
+        }
+
+        private ParsedNote buildRest(Duration dur, TimeModification timeModification) {
+            Rest.Builder rb = Rest.builder().duration(dur).dots(dots).tuplets(tuplets).staff(staff)
+                    .voice(voice).visible(printed);
+            if (type != null) {
+                rb.type(type);
             }
+            if (timeModification != null) {
+                rb.timeModification(timeModification);
+            }
+            return ParsedNote.rest(rb.build(), grace);
+        }
+
+        private ParsedNote buildNote(Duration dur, TimeModification timeModification, List<Pitch> graceNotes) {
             Note.Builder nb = Note.builder()
                     .pitch(new Pitch(step != null ? step : Step.C, octave, alter))
                     .duration(dur)
