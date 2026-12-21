@@ -312,142 +312,159 @@ final class LilyPondInterpreter {
     }
 
     private Fraction walkNode(LyMusic music, Fraction t, Frame f) {
-        switch (music) {
-            case LyMusic.Seq seq -> {
-                Fraction cursor = t;
-                for (LyMusic item : seq.items()) {
-                    cursor = walk(item, cursor, f);
-                }
-                return cursor;
-            }
-            case LyMusic.Sim sim -> {
-                return walkSimultaneous(sim, t, f);
-            }
-            case LyMusic.Context context -> {
-                return walkContext(context, t, f);
-            }
-            case LyMusic.Relative relative -> {
-                PitchMode saved = pitchMode;
-                pitchMode = new PitchMode();
-                pitchMode.relative = true;
-                pitchMode.previous = relative.reference() == null ? new Pitch(Step.F, 3)
-                        : new Pitch(relative.reference().step(), 3 + relative.reference().octaveMarks(),
-                        relative.reference().alter());
-                Fraction end = walk(relative.body(), t, f);
-                pitchMode = saved;
-                return end;
-            }
-            case LyMusic.Fixed fixed -> {
-                PitchMode saved = pitchMode;
-                pitchMode = new PitchMode();
-                pitchMode.octaveOffset = fixed.reference() == null ? 0 : fixed.reference().octaveMarks();
-                Fraction end = walk(fixed.body(), t, f);
-                pitchMode = saved;
-                return end;
-            }
-            case LyMusic.Transpose transpose -> {
-                int steps = diatonic(transpose.to()) - diatonic(transpose.from());
-                int semis = chromatic(transpose.to()) - chromatic(transpose.from());
-                Frame inner = new Frame(f.ctx(), f.scale(), f.retype(), f.grace(), f.tuplets(),
-                        f.transposeSteps() + steps, f.transposeSemitones() + semis, f.keepTags(), f.removeTags());
-                return walk(transpose.body(), t, inner);
-            }
-            case LyMusic.Tuplet tuplet -> {
-                return walkTuplet(tuplet, t, f);
-            }
-            case LyMusic.Scale scale -> {
-                Frame inner = new Frame(f.ctx(), f.scale().times(scale.factor()), f.retype(),
-                        f.grace(), f.tuplets(), f.transposeSteps(), f.transposeSemitones(), f.keepTags(),
-                        f.removeTags());
-                return walk(scale.body(), t, inner);
-            }
-            case LyMusic.Repeat repeat -> {
-                return walkRepeat(repeat, t, f);
-            }
-            case LyMusic.PartCombine combine -> {
-                Ctx staff = staffFor(f, true);
-                Ctx[] voices = new Ctx[2];
-                for (int i = 0; i < 2; i++) {
-                    String name = i == 0 ? "one" : "two";
-                    Ctx voice = findChild(staff, CtxKind.VOICE, name);
-                    if (voice == null) {
-                        voice = newContext(CtxKind.VOICE, "Voice", name, staff);
-                        voice.staff = staff;
-                    }
-                    voice.styleStemUp = i == 0;
-                    voices[i] = voice;
-                }
-                partCombines.add(voices);
-                Fraction first = walk(combine.first(), t, f.withCtx(voices[0]));
-                Fraction second = walk(combine.second(), t, f.withCtx(voices[1]));
-                return Fraction.max(first, second);
-            }
-            case LyMusic.Grace grace -> {
-                Frame inner = new Frame(f.ctx(), f.scale(), f.retype(), true, f.tuplets(), f.transposeSteps(),
-                        f.transposeSemitones(), f.keepTags(), f.removeTags());
-                walk(grace.body(), t, inner);
-                return t;
-            }
-            case LyMusic.TagFilter filter -> {
-                List<Set<String>> keep = new ArrayList<>(f.keepTags());
-                List<Set<String>> remove = new ArrayList<>(f.removeTags());
-                (filter.keep() ? keep : remove).add(filter.tags());
-                Frame inner = new Frame(f.ctx(), f.scale(), f.retype(), f.grace(), f.tuplets(), f.transposeSteps(),
-                        f.transposeSemitones(), keep, remove);
-                return walk(filter.body(), t, inner);
-            }
-            case LyMusic.Tagged tagged -> {
-                for (Set<String> keep : f.keepTags()) {
-                    if (keep.stream().noneMatch(tagged.tags()::contains)) {
-                        return t;
-                    }
-                }
-                for (Set<String> remove : f.removeTags()) {
-                    if (remove.stream().anyMatch(tagged.tags()::contains)) {
-                        return t;
-                    }
-                }
-                return walk(tagged.body(), t, f);
-            }
-            case LyMusic.AddLyrics addLyrics -> {
-                Ctx[] tracker = new Ctx[1];
-                voiceTrackers.push(tracker);
-                Fraction end = walk(addLyrics.music(), t, f);
-                voiceTrackers.pop();
-                Ctx voice = tracker[0] != null ? tracker[0] : lastVoice;
-                for (LyMusic.Lyrics lyrics : addLyrics.lyrics()) {
-                    lyricRequests.add(new LyricRequest(null, voice, lyrics));
-                }
-                return end;
-            }
-            case LyMusic.LyricsTo lyricsTo -> {
-                lyricRequests.add(new LyricRequest(lyricsTo.voice(), null, lyricsTo.lyrics()));
-                return t;
-            }
-            case LyMusic.Lyrics lyrics -> {
-                Ctx lyricsCtx = f.ctx().kind == CtxKind.LYRICS ? f.ctx() : null;
-                String voiceName = lyricsCtx == null ? null : lyricsCtx.associatedVoice;
-                lyricRequests.add(new LyricRequest(voiceName, voiceName == null ? lastVoice : null, lyrics));
-                return t;
-            }
-            case LyMusic.ChordSymbol chord -> {
-                Fraction length = chord.length().times(f.scale());
-                if (chord.harmony() != null && !f.grace() && f.ctx().kind != CtxKind.IGNORED) {
-                    Ctx target = f.ctx().kind == CtxKind.CHORD_NAMES ? f.ctx() : chordNamesFor(f);
-                    target.harmonies.add(new Timed<>(t, chord.harmony()));
-                }
-                global.end = Fraction.max(global.end, t.plus(length));
-                return t.plus(length);
-            }
-            case LyMusic.Event event -> {
-                return walkEvent(event, t, f);
-            }
+        return switch (music) {
+            case LyMusic.Seq seq -> walkSeq(seq, t, f);
+            case LyMusic.Sim sim -> walkSimultaneous(sim, t, f);
+            case LyMusic.Context context -> walkContext(context, t, f);
+            case LyMusic.Relative relative -> walkRelative(relative, t, f);
+            case LyMusic.Fixed fixed -> walkFixed(fixed, t, f);
+            case LyMusic.Transpose transpose -> walkTranspose(transpose, t, f);
+            case LyMusic.Tuplet tuplet -> walkTuplet(tuplet, t, f);
+            case LyMusic.Scale scale -> walkScale(scale, t, f);
+            case LyMusic.Repeat repeat -> walkRepeat(repeat, t, f);
+            case LyMusic.PartCombine combine -> walkPartCombine(combine, t, f);
+            case LyMusic.Grace grace -> walkGrace(grace, t, f);
+            case LyMusic.TagFilter filter -> walkTagFilter(filter, t, f);
+            case LyMusic.Tagged tagged -> walkTagged(tagged, t, f);
+            case LyMusic.AddLyrics addLyrics -> walkAddLyrics(addLyrics, t, f);
+            case LyMusic.LyricsTo lyricsTo -> walkLyricsTo(lyricsTo, t, f);
+            case LyMusic.Lyrics lyrics -> walkLyrics(lyrics, t, f);
+            case LyMusic.ChordSymbol chord -> walkChordSymbol(chord, t, f);
+            case LyMusic.Event event -> walkEvent(event, t, f);
             default -> {
                 command(music, t, f);
+                yield t;
+            }
+        };
+    }
+
+    private Fraction walkSeq(LyMusic.Seq seq, Fraction t, Frame f) {
+        Fraction cursor = t;
+        for (LyMusic item : seq.items()) {
+            cursor = walk(item, cursor, f);
+        }
+        return cursor;
+    }
+
+    private Fraction walkRelative(LyMusic.Relative relative, Fraction t, Frame f) {
+        PitchMode saved = pitchMode;
+        pitchMode = new PitchMode();
+        pitchMode.relative = true;
+        pitchMode.previous = relative.reference() == null ? new Pitch(Step.F, 3)
+                : new Pitch(relative.reference().step(), 3 + relative.reference().octaveMarks(),
+                relative.reference().alter());
+        Fraction end = walk(relative.body(), t, f);
+        pitchMode = saved;
+        return end;
+    }
+
+    private Fraction walkFixed(LyMusic.Fixed fixed, Fraction t, Frame f) {
+        PitchMode saved = pitchMode;
+        pitchMode = new PitchMode();
+        pitchMode.octaveOffset = fixed.reference() == null ? 0 : fixed.reference().octaveMarks();
+        Fraction end = walk(fixed.body(), t, f);
+        pitchMode = saved;
+        return end;
+    }
+
+    private Fraction walkTranspose(LyMusic.Transpose transpose, Fraction t, Frame f) {
+        int steps = diatonic(transpose.to()) - diatonic(transpose.from());
+        int semis = chromatic(transpose.to()) - chromatic(transpose.from());
+        Frame inner = new Frame(f.ctx(), f.scale(), f.retype(), f.grace(), f.tuplets(),
+                f.transposeSteps() + steps, f.transposeSemitones() + semis, f.keepTags(), f.removeTags());
+        return walk(transpose.body(), t, inner);
+    }
+
+    private Fraction walkScale(LyMusic.Scale scale, Fraction t, Frame f) {
+        Frame inner = new Frame(f.ctx(), f.scale().times(scale.factor()), f.retype(),
+                f.grace(), f.tuplets(), f.transposeSteps(), f.transposeSemitones(), f.keepTags(),
+                f.removeTags());
+        return walk(scale.body(), t, inner);
+    }
+
+    private Fraction walkPartCombine(LyMusic.PartCombine combine, Fraction t, Frame f) {
+        Ctx staff = staffFor(f, true);
+        Ctx[] voices = new Ctx[2];
+        for (int i = 0; i < 2; i++) {
+            String name = i == 0 ? "one" : "two";
+            Ctx voice = findChild(staff, CtxKind.VOICE, name);
+            if (voice == null) {
+                voice = newContext(CtxKind.VOICE, "Voice", name, staff);
+                voice.staff = staff;
+            }
+            voice.styleStemUp = i == 0;
+            voices[i] = voice;
+        }
+        partCombines.add(voices);
+        Fraction first = walk(combine.first(), t, f.withCtx(voices[0]));
+        Fraction second = walk(combine.second(), t, f.withCtx(voices[1]));
+        return Fraction.max(first, second);
+    }
+
+    private Fraction walkGrace(LyMusic.Grace grace, Fraction t, Frame f) {
+        Frame inner = new Frame(f.ctx(), f.scale(), f.retype(), true, f.tuplets(), f.transposeSteps(),
+                f.transposeSemitones(), f.keepTags(), f.removeTags());
+        walk(grace.body(), t, inner);
+        return t;
+    }
+
+    private Fraction walkTagFilter(LyMusic.TagFilter filter, Fraction t, Frame f) {
+        List<Set<String>> keep = new ArrayList<>(f.keepTags());
+        List<Set<String>> remove = new ArrayList<>(f.removeTags());
+        (filter.keep() ? keep : remove).add(filter.tags());
+        Frame inner = new Frame(f.ctx(), f.scale(), f.retype(), f.grace(), f.tuplets(), f.transposeSteps(),
+                f.transposeSemitones(), keep, remove);
+        return walk(filter.body(), t, inner);
+    }
+
+    private Fraction walkTagged(LyMusic.Tagged tagged, Fraction t, Frame f) {
+        for (Set<String> keep : f.keepTags()) {
+            if (keep.stream().noneMatch(tagged.tags()::contains)) {
                 return t;
             }
         }
+        for (Set<String> remove : f.removeTags()) {
+            if (remove.stream().anyMatch(tagged.tags()::contains)) {
+                return t;
+            }
+        }
+        return walk(tagged.body(), t, f);
     }
+
+    private Fraction walkAddLyrics(LyMusic.AddLyrics addLyrics, Fraction t, Frame f) {
+        Ctx[] tracker = new Ctx[1];
+        voiceTrackers.push(tracker);
+        Fraction end = walk(addLyrics.music(), t, f);
+        voiceTrackers.pop();
+        Ctx voice = tracker[0] != null ? tracker[0] : lastVoice;
+        for (LyMusic.Lyrics lyrics : addLyrics.lyrics()) {
+            lyricRequests.add(new LyricRequest(null, voice, lyrics));
+        }
+        return end;
+    }
+
+    private Fraction walkLyricsTo(LyMusic.LyricsTo lyricsTo, Fraction t, Frame f) {
+        lyricRequests.add(new LyricRequest(lyricsTo.voice(), null, lyricsTo.lyrics()));
+        return t;
+    }
+
+    private Fraction walkLyrics(LyMusic.Lyrics lyrics, Fraction t, Frame f) {
+        Ctx lyricsCtx = f.ctx().kind == CtxKind.LYRICS ? f.ctx() : null;
+        String voiceName = lyricsCtx == null ? null : lyricsCtx.associatedVoice;
+        lyricRequests.add(new LyricRequest(voiceName, voiceName == null ? lastVoice : null, lyrics));
+        return t;
+    }
+
+    private Fraction walkChordSymbol(LyMusic.ChordSymbol chord, Fraction t, Frame f) {
+        Fraction length = chord.length().times(f.scale());
+        if (chord.harmony() != null && !f.grace() && f.ctx().kind != CtxKind.IGNORED) {
+            Ctx target = f.ctx().kind == CtxKind.CHORD_NAMES ? f.ctx() : chordNamesFor(f);
+            target.harmonies.add(new Timed<>(t, chord.harmony()));
+        }
+        global.end = Fraction.max(global.end, t.plus(length));
+        return t.plus(length);
+    }
+
 
     private Fraction walkSimultaneous(LyMusic.Sim sim, Fraction t, Frame f) {
         Fraction end = t;
@@ -608,6 +625,16 @@ final class LilyPondInterpreter {
             }
             return end;
         }
+        Ev ev = createEvent(e, t, length, f, voice);
+        resolveTiesInto(ev, voice);
+        applyPostEvents(ev, e, voice);
+        applyTuplets(ev, f, voice, length);
+        voice.events.add(ev);
+        return end;
+    }
+
+    /** The event with its kind, pitches and the voice state it was written in. */
+    private Ev createEvent(LyMusic.Event e, Fraction t, Fraction length, Frame f, Ctx voice) {
         Ev ev = new Ev();
         ev.start = t;
         ev.length = length;
@@ -635,6 +662,11 @@ final class LilyPondInterpreter {
         ev.tieStart = new boolean[ev.pitches.size()];
         ev.tieStop = new boolean[ev.pitches.size()];
 
+        return ev;
+    }
+
+    /** Ties running into this event: the previous event's tied pitches that sound again here stay tied. */
+    private static void resolveTiesInto(Ev ev, Ctx voice) {
         // Ties into this event.
         if (voice.pendingTie != null) {
             Ev previous = voice.pendingTie;
@@ -657,6 +689,10 @@ final class LilyPondInterpreter {
             }
             voice.pendingTie = null;
         }
+    }
+
+    /** Slurs, beams, ties, articulations and directions written after the event. */
+    private void applyPostEvents(Ev ev, LyMusic.Event e, Ctx voice) {
         // Melisma state before this event's own slurs/beams start.
         ev.melisma = voice.manualMelisma || voice.slurDepth > 0 || (voice.beamOpen && !voice.autoBeam);
         boolean tieAll = false;
@@ -706,6 +742,9 @@ final class LilyPondInterpreter {
                 voice.pendingGrace.clear();
             }
         }
+    }
+
+    private void applyTuplets(Ev ev, Frame f, Ctx voice, Fraction length) {
         // Tuplet brackets: \hide TupletNumber drops the indicator, \hide TupletBracket just its line.
         int actual = 1;
         int normal = 1;
@@ -733,8 +772,6 @@ final class LilyPondInterpreter {
         }
         ev.actualNotes = actual;
         ev.normalNotes = normal;
-        voice.events.add(ev);
-        return end;
     }
 
     /** Whether tuplet numbers (or brackets) are hidden for this voice or its staff. */
