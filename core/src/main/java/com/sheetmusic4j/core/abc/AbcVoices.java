@@ -66,39 +66,25 @@ final class AbcVoices {
         return value == null || value.isBlank() ? null : value.trim().split("\\s+")[0];
     }
 
-    static void read(Score.Builder score, List<String> tune, BiConsumer<Score.Builder, List<String>> readTune) {
-        Map<String, Voice> voices = new LinkedHashMap<>();
-        List<String> header = new ArrayList<>();
-        List<String> shared = new ArrayList<>();
+    /** A tune taken apart: its header, the lines shared by all voices, each voice's lines, the key and layout. */
+    private static final class Split {
+        final Map<String, Voice> voices = new LinkedHashMap<>();
+        final List<String> header = new ArrayList<>();
+        final List<String> shared = new ArrayList<>();
         String key = "K:C";
         String layout = "";
-        Voice current = null;
-        boolean body = false;
-        for (String line : tune) {
+        private Voice current;
+        private boolean body;
+
+        void add(String line) {
             if (isLayoutDirective(line)) {
                 layout = line.substring(line.indexOf(' ') + 1);
-                continue;
+                return;
             }
             String id = voiceId(line);
             if (id != null) {
-                Voice voice = voices.computeIfAbsent(id, x -> new Voice());
-                Matcher inline = INLINE_VOICE.matcher(line);
-                boolean isInline = !line.startsWith("V:") && inline.find();
-                String properties = isInline ? inline.group(1) : line.substring(2);
-                AbcClef.parse(properties.trim().substring(id.length())).ifPresent(clef -> voice.clef = clef);
-                Matcher name = NAME.matcher(properties);
-                if (name.find()) {
-                    voice.name = name.group(1) != null ? name.group(1) : name.group(2);
-                }
-                if (body) {
-                    current = voice;
-                    if (isInline) {
-                        voice.lines.add(line.substring(inline.end()));
-                    }
-                }
-                continue;
-            }
-            if (!body) {
+                addVoiceLine(id, line);
+            } else if (!body) {
                 if (line.startsWith("K:")) {
                     key = line;
                     body = true;
@@ -112,21 +98,33 @@ final class AbcVoices {
             }
         }
 
-        Map<String, Part> parts = new LinkedHashMap<>();
-        for (Map.Entry<String, Voice> entry : voices.entrySet()) {
-            Voice voice = entry.getValue();
-            List<String> lines = new ArrayList<>(header);
-            // One tempo mark is enough, the first voice carries it.
-            if (!parts.isEmpty()) {
-                lines.removeIf(l -> l.startsWith("Q:"));
+        /** A {@code V:} line, or an inline {@code [V:]} field in the body, declares the voice and its properties. */
+        private void addVoiceLine(String id, String line) {
+            Voice voice = voices.computeIfAbsent(id, x -> new Voice());
+            Matcher inline = INLINE_VOICE.matcher(line);
+            boolean isInline = !line.startsWith("V:") && inline.find();
+            String properties = isInline ? inline.group(1) : line.substring(2);
+            AbcClef.parse(properties.trim().substring(id.length())).ifPresent(clef -> voice.clef = clef);
+            Matcher name = NAME.matcher(properties);
+            if (name.find()) {
+                voice.name = name.group(1) != null ? name.group(1) : name.group(2);
             }
-            lines.add(voice.clef == null ? key
-                    : CLEF_PARAMETER.matcher(key).replaceAll("") + " clef=" + clefName(voice.clef));
-            lines.addAll(shared);
-            lines.addAll(voice.lines);
-            Score.Builder single = Score.builder();
-            readTune.accept(single, lines);
-            Score result = single.build();
+            if (body) {
+                current = voice;
+                if (isInline) {
+                    voice.lines.add(line.substring(inline.end()));
+                }
+            }
+        }
+    }
+
+    static void read(Score.Builder score, List<String> tune, BiConsumer<Score.Builder, List<String>> readTune) {
+        Split split = new Split();
+        tune.forEach(split::add);
+
+        Map<String, Part> parts = new LinkedHashMap<>();
+        for (Map.Entry<String, Voice> entry : split.voices.entrySet()) {
+            Score result = readVoice(split, entry.getValue(), !parts.isEmpty(), readTune);
             if (result.parts().isEmpty()) {
                 continue;
             }
@@ -137,12 +135,33 @@ final class AbcVoices {
             }
             parts.put(entry.getKey(), result.parts().get(0));
         }
+        addParts(score, split, parts);
+    }
 
+    /** One voice read as a tune of its own: the header, its clef on the key line, the shared and its own lines. */
+    private static Score readVoice(Split split, Voice voice, boolean notFirst,
+                                   BiConsumer<Score.Builder, List<String>> readTune) {
+        List<String> lines = new ArrayList<>(split.header);
+        // One tempo mark is enough, the first voice carries it.
+        if (notFirst) {
+            lines.removeIf(l -> l.startsWith("Q:"));
+        }
+        lines.add(voice.clef == null ? split.key
+                : CLEF_PARAMETER.matcher(split.key).replaceAll("") + " clef=" + clefName(voice.clef));
+        lines.addAll(split.shared);
+        lines.addAll(voice.lines);
+        Score.Builder single = Score.builder();
+        readTune.accept(single, lines);
+        return single.build();
+    }
+
+    /** The parts as the {@code %%score} line lays them out, with one bracket over the bracketed ones. */
+    private static void addParts(Score.Builder score, Split split, Map<String, Part> parts) {
         int partIndex = 0;
         int firstBracketed = -1;
         int lastBracketed = -1;
-        for (Staves staves : layout(layout, List.copyOf(parts.keySet()))) {
-            score.addPart(merge("P" + (partIndex + 1), staves, parts, voices));
+        for (Staves staves : layout(split.layout, List.copyOf(parts.keySet()))) {
+            score.addPart(merge("P" + (partIndex + 1), staves, parts, split.voices));
             if (staves.bracketed()) {
                 firstBracketed = firstBracketed < 0 ? partIndex : firstBracketed;
                 lastBracketed = partIndex;
@@ -190,13 +209,12 @@ final class AbcVoices {
                     staff = null;
                 }
                 default -> {
-                    if (!remaining.remove(token.group())) {
-                        continue;
-                    }
-                    if (staff != null) {
-                        staff.add(token.group());
-                    } else {
-                        addStaff(parts, braced, List.of(token.group()), bracket);
+                    if (remaining.remove(token.group())) {
+                        if (staff != null) {
+                            staff.add(token.group());
+                        } else {
+                            addStaff(parts, braced, List.of(token.group()), bracket);
+                        }
                     }
                 }
             }
@@ -226,37 +244,38 @@ final class AbcVoices {
             clefs.add(clef == null ? Clef.treble() : clef);
         }
         for (int m = 0; m < length; m++) {
-            Measure source = null;
-            for (List<String> staff : staves) {
-                for (String voice : staff) {
-                    if (source == null && m < parts.get(voice).measures().size()) {
-                        source = parts.get(voice).measures().get(m);
-                    }
-                }
-            }
-            Measure.Builder measure = Measure.builder(source.number())
-                    .leadingRepeatStart(source.leadingRepeatStart())
-                    .forceSystemBreak(source.forceSystemBreak())
-                    .preferSystemBreak(source.preferSystemBreak());
-            source.barline().ifPresent(measure::barline);
-            source.leadingBarline().ifPresent(measure::leadingBarline);
-            source.ending().ifPresent(measure::ending);
-            source.sectionTitle().ifPresent(measure::sectionTitle);
-            source.attributes().ifPresent(a -> measure.attributes(staves.size() == 1 ? a : grandStaff(a, clefs)));
-            for (int s = 0; s < staves.size(); s++) {
-                for (int v = 0; v < staves.get(s).size(); v++) {
-                    Part voice = parts.get(staves.get(s).get(v));
-                    if (m < voice.measures().size()) {
-                        for (MusicElement element : voice.measures().get(m).elements()) {
-                            measure.addElement(place(element, s + 1, s * 4 + v + 1));
-                        }
-                    }
-                }
-            }
-            merged.addMeasure(measure.build());
+            merged.addMeasure(mergeMeasure(m, staves, parts, clefs));
         }
         first.postTuneText().forEach(merged::addPostTuneText);
         return merged.build();
+    }
+
+    /** Measure {@code m} of the merged part: the first voice's measure properties, every voice's elements. */
+    private static Measure mergeMeasure(int m, List<List<String>> staves, Map<String, Part> parts, List<Clef> clefs) {
+        Measure source = staves.stream().flatMap(List::stream)
+                .filter(voice -> m < parts.get(voice).measures().size())
+                .map(voice -> parts.get(voice).measures().get(m))
+                .findFirst().orElseThrow();
+        Measure.Builder measure = Measure.builder(source.number())
+                .leadingRepeatStart(source.leadingRepeatStart())
+                .forceSystemBreak(source.forceSystemBreak())
+                .preferSystemBreak(source.preferSystemBreak());
+        source.barline().ifPresent(measure::barline);
+        source.leadingBarline().ifPresent(measure::leadingBarline);
+        source.ending().ifPresent(measure::ending);
+        source.sectionTitle().ifPresent(measure::sectionTitle);
+        source.attributes().ifPresent(a -> measure.attributes(staves.size() == 1 ? a : grandStaff(a, clefs)));
+        for (int s = 0; s < staves.size(); s++) {
+            for (int v = 0; v < staves.get(s).size(); v++) {
+                Part voice = parts.get(staves.get(s).get(v));
+                if (m < voice.measures().size()) {
+                    for (MusicElement element : voice.measures().get(m).elements()) {
+                        measure.addElement(place(element, s + 1, s * 4 + v + 1));
+                    }
+                }
+            }
+        }
+        return measure.build();
     }
 
     private static Attributes grandStaff(Attributes source, List<Clef> clefs) {
