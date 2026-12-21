@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import com.sheetmusic4j.core.model.Accidental;
 import com.sheetmusic4j.core.model.Articulation;
 import com.sheetmusic4j.core.model.Attributes;
@@ -1434,62 +1435,39 @@ final class AbcBodyParser {
     }
 
     private void setLastNoteSlurStop() {
-        for (int i = pendingElements.size() - 1; i >= 0; i--) {
-            MusicElement el = pendingElements.get(i);
-            if (el instanceof Note note) {
-                Note replaced = AbcReader.rebuildNote(note, nb -> nb.addSlur(
-                        new Slur(1, Slur.Type.STOP, com.sheetmusic4j.core.model.Placement.DEFAULT)));
-                pendingElements.set(i, replaced);
-                updateBeamGroupReference(note, replaced);
-                for (int j = 0; j < lyricNoteAnchors.size(); j++) {
-                    if (lyricNoteAnchors.get(j) == note) {
-                        lyricNoteAnchors.set(j, replaced);
-                    }
-                }
-                return;
-            }
-            if (el instanceof Chord chord) {
-                List<Note> newNotes = new ArrayList<>();
-                Note first = chord.notes().get(0);
-                for (int k = 0; k < chord.notes().size(); k++) {
-                    Note note = chord.notes().get(k);
-                    if (k == 0) {
-                        newNotes.add(AbcReader.rebuildNote(note, nb -> nb.addSlur(
-                                new Slur(1, Slur.Type.STOP, com.sheetmusic4j.core.model.Placement.DEFAULT))));
-                    } else {
-                        newNotes.add(note);
-                    }
-                    // reference first only
-                    if (note != first) {
-                        // keep other notes as-is
-                    }
-                }
-                pendingElements.set(i, new Chord(newNotes));
-                return;
-            }
-        }
+        // A slur ends on the first note of a chord; a tie starts on every one of them.
+        modifyLastNote(true, nb -> nb.addSlur(
+                new Slur(1, Slur.Type.STOP, com.sheetmusic4j.core.model.Placement.DEFAULT)));
     }
 
     private void setLastNoteTieStart() {
+        modifyLastNote(false, nb -> nb.tieStart(true));
+    }
+
+    /**
+     * Rebuilds the last note (or chord) read with the change, keeping the beam group and lyric anchors that
+     * refer to it pointing at the new note.
+     *
+     * @param firstOfChordOnly whether a chord changes in its first note only, or in all of its notes
+     */
+    private void modifyLastNote(boolean firstOfChordOnly, Consumer<Note.Builder> change) {
         for (int i = pendingElements.size() - 1; i >= 0; i--) {
-            MusicElement el = pendingElements.get(i);
-            if (el instanceof Note note) {
-                Note replaced = AbcReader.rebuildNote(note, nb -> nb.tieStart(true));
+            MusicElement element = pendingElements.get(i);
+            if (element instanceof Note note) {
+                Note replaced = AbcReader.rebuildNote(note, change);
                 pendingElements.set(i, replaced);
                 updateBeamGroupReference(note, replaced);
-                for (int j = 0; j < lyricNoteAnchors.size(); j++) {
-                    if (lyricNoteAnchors.get(j) == note) {
-                        lyricNoteAnchors.set(j, replaced);
-                    }
-                }
+                lyricNoteAnchors.replaceAll(anchor -> anchor == note ? replaced : anchor);
                 return;
             }
-            if (el instanceof Chord chord) {
-                List<Note> newNotes = new ArrayList<>();
-                for (Note note : chord.notes()) {
-                    newNotes.add(AbcReader.rebuildNote(note, nb -> nb.tieStart(true)));
+            if (element instanceof Chord chord) {
+                List<Note> notes = chord.notes();
+                List<Note> changed = new ArrayList<>();
+                for (int k = 0; k < notes.size(); k++) {
+                    changed.add(!firstOfChordOnly || k == 0 ? AbcReader.rebuildNote(notes.get(k), change)
+                            : notes.get(k));
                 }
-                pendingElements.set(i, new Chord(newNotes));
+                pendingElements.set(i, new Chord(changed));
                 return;
             }
         }
