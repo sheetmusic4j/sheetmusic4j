@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -133,17 +134,11 @@ public final class MusicXmlWriter implements ScoreWriter {
      */
     private void writePartList(IndentingWriter w, Score score) throws XMLStreamException {
         w.start("part-list");
-        // Sort defensively by (startPartIndex ascending, endPartIndex
-        // descending) so nested inner groups always follow their
-        // enclosing outer group.
+        // Sort defensively by (startPartIndex ascending, endPartIndex descending) so nested inner groups always
+        // follow their enclosing outer group.
         List<PartGroup> groups = new java.util.ArrayList<>(score.partGroups());
-        groups.sort((a, b) -> {
-            int cmp = Integer.compare(a.startPartIndex(), b.startPartIndex());
-            if (cmp != 0) {
-                return cmp;
-            }
-            return Integer.compare(b.endPartIndex(), a.endPartIndex());
-        });
+        groups.sort(Comparator.comparingInt(PartGroup::startPartIndex)
+                .thenComparing(Comparator.comparingInt(PartGroup::endPartIndex).reversed()));
         List<Part> parts = score.parts();
         for (int i = 0; i < parts.size(); i++) {
             for (PartGroup group : groups) {
@@ -151,29 +146,33 @@ public final class MusicXmlWriter implements ScoreWriter {
                     writePartGroupStart(w, group);
                 }
             }
-            Part part = parts.get(i);
-            w.start("score-part", "id", part.id());
-            String partName = part.name() != null ? part.name() : "";
-            if (part.namePrinted()) {
-                w.textElement("part-name", partName);
-            } else {
-                w.textElementWithAttr("part-name", "print-object", "no", partName);
-            }
-            if (part.abbreviation() != null && part.abbreviationPrinted()) {
-                w.textElement("part-abbreviation", part.abbreviation());
-            } else if (part.abbreviation() != null) {
-                w.textElementWithAttr("part-abbreviation", "print-object", "no", part.abbreviation());
-            }
-            w.end("score-part");
+            writeScorePart(w, parts.get(i));
             // Close inner groups first: iterate in reverse start-order.
             for (int j = groups.size() - 1; j >= 0; j--) {
-                PartGroup group = groups.get(j);
-                if (group.endPartIndex() == i) {
-                    writePartGroupStop(w, group);
+                if (groups.get(j).endPartIndex() == i) {
+                    writePartGroupStop(w, groups.get(j));
                 }
             }
         }
         w.end("part-list");
+    }
+
+    private void writeScorePart(IndentingWriter w, Part part) throws XMLStreamException {
+        w.start("score-part", "id", part.id());
+        writeName(w, "part-name", part.name() != null ? part.name() : "", part.namePrinted());
+        if (part.abbreviation() != null) {
+            writeName(w, "part-abbreviation", part.abbreviation(), part.abbreviationPrinted());
+        }
+        w.end("score-part");
+    }
+
+    private void writeName(IndentingWriter w, String element, String text, boolean printed)
+            throws XMLStreamException {
+        if (printed) {
+            w.textElement(element, text);
+        } else {
+            w.textElementWithAttr(element, "print-object", "no", text);
+        }
     }
 
     /**
