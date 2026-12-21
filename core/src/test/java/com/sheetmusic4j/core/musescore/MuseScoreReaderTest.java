@@ -57,13 +57,13 @@ class MuseScoreReaderTest {
 
     @Test
     void spellsPitchesFromTonalPitchClass() {
-        assertEquals(new Pitch(Step.F, 4, 0), MuseScoreReader.pitch(65, 13));
-        assertEquals(new Pitch(Step.G, 4, 1), MuseScoreReader.pitch(68, 22));
-        assertEquals(new Pitch(Step.A, 4, -1), MuseScoreReader.pitch(68, 10));
-        assertEquals(new Pitch(Step.B, 4, -1), MuseScoreReader.pitch(70, 12));
-        assertEquals(new Pitch(Step.C, 4, 0), MuseScoreReader.pitch(60, 14));
-        assertEquals(new Pitch(Step.B, 3, 1), MuseScoreReader.pitch(60, 26));
-        assertEquals(new Pitch(Step.C, 4, -1), MuseScoreReader.pitch(59, 7));
+        assertEquals(new Pitch(Step.F, 4, 0), TonalPitch.pitch(65, 13));
+        assertEquals(new Pitch(Step.G, 4, 1), TonalPitch.pitch(68, 22));
+        assertEquals(new Pitch(Step.A, 4, -1), TonalPitch.pitch(68, 10));
+        assertEquals(new Pitch(Step.B, 4, -1), TonalPitch.pitch(70, 12));
+        assertEquals(new Pitch(Step.C, 4, 0), TonalPitch.pitch(60, 14));
+        assertEquals(new Pitch(Step.B, 3, 1), TonalPitch.pitch(60, 26));
+        assertEquals(new Pitch(Step.C, 4, -1), TonalPitch.pitch(59, 7));
     }
 
     @Test
