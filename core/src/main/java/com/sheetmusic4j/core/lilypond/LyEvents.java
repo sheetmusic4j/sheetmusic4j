@@ -141,42 +141,11 @@ final class LyEvents {
             if (s.atEnd()) {
                 break;
             }
-            char c = s.peek();
-            if (c == '>') {
+            if (s.peek() == '>') {
                 s.pos++;
                 break;
             }
-            if (Character.isLetter(c)) {
-                String word = s.readNoteWord();
-                LilyPondPitch.StepAlter sa = LilyPondPitch.lookup(word, p.language);
-                if (sa == null) {
-                    continue;
-                }
-                LyMusic.EventPitch pitch = parsePitchSuffix(sa, false);
-                boolean tie = false;
-                for (LyMusic.Post p : parsePostEvents()) {
-                    if (p instanceof LyMusic.Tie) {
-                        tie = true;
-                    }
-                }
-                pitches.add(tie ? new LyMusic.EventPitch(pitch.pitch(), pitch.octaveCheck(),
-                        pitch.forcedAccidental(), true) : pitch);
-                continue;
-            }
-            if (c == '\\') {
-                String command = s.readCommandName();
-                p.commandReader.skipCommandArguments(command);
-                continue;
-            }
-            if (c == '#' || c == '$') {
-                s.skipScheme();
-                continue;
-            }
-            if (c == '"') {
-                s.readString();
-                continue;
-            }
-            s.pos++;
+            readChordItem(pitches);
         }
         if (pitches.isEmpty()) {
             Duration d = parseDuration();
@@ -186,6 +155,28 @@ final class LyEvents {
                     d.type(), d.dots(), d.length(), List.of());
         }
         return parseEvent(LyMusic.Event.Kind.NOTE, pitches);
+    }
+
+    /** A pitch of a chord with its marks; commands, Scheme and strings inside the chord are read past. */
+    private void readChordItem(List<LyMusic.EventPitch> pitches) {
+        char c = s.peek();
+        if (Character.isLetter(c)) {
+            LilyPondPitch.StepAlter sa = LilyPondPitch.lookup(s.readNoteWord(), p.language);
+            if (sa != null) {
+                LyMusic.EventPitch pitch = parsePitchSuffix(sa, false);
+                boolean tie = parsePostEvents().stream().anyMatch(LyMusic.Tie.class::isInstance);
+                pitches.add(tie ? new LyMusic.EventPitch(pitch.pitch(), pitch.octaveCheck(),
+                        pitch.forcedAccidental(), true) : pitch);
+            }
+        } else if (c == '\\') {
+            p.commandReader.skipCommandArguments(s.readCommandName());
+        } else if (c == '#' || c == '$') {
+            s.skipScheme();
+        } else if (c == '"') {
+            s.readString();
+        } else {
+            s.pos++;
+        }
     }
 
     private void skipTremolo() {
