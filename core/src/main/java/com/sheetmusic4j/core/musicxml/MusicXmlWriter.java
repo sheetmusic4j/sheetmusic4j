@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import javax.xml.stream.XMLOutputFactory;
@@ -503,78 +504,70 @@ public final class MusicXmlWriter implements ScoreWriter {
         }
         w.start("notations");
         for (Slur slur : slurs) {
-            String placementAttr = slur.placement().xmlValue();
-            if (placementAttr != null) {
-                w.emptyElementWithAttrs("slur",
-                        NUMBER, Integer.toString(slur.number()),
-                        "type", slur.type() == Slur.Type.START ? "start" : "stop",
-                        PLACEMENT, placementAttr);
-            } else {
-                w.emptyElementWithAttrs("slur",
-                        NUMBER, Integer.toString(slur.number()),
-                        "type", slur.type() == Slur.Type.START ? "start" : "stop");
-            }
+            writeSlur(w, slur);
         }
         for (Tuplet tuplet : tuplets) {
-            boolean start = tuplet.type() == Tuplet.Type.START;
-            List<String> attributes = new ArrayList<>(List.of(
-                    NUMBER, Integer.toString(tuplet.number()),
-                    "type", start ? "start" : "stop",
-                    "bracket", tuplet.bracket() ? "yes" : "no"));
-            if (start && tuplet.placement().xmlValue() != null) {
-                attributes.add(PLACEMENT);
-                attributes.add(tuplet.placement().xmlValue());
-            }
-            if (start && tuplet.actualNotes() > 0 && tuplet.normalNotes() > 0) {
-                w.start(TUPLET, attributes.toArray(String[]::new));
-                writeTupletPortion(w, "tuplet-actual", tuplet.actualNotes());
-                writeTupletPortion(w, "tuplet-normal", tuplet.normalNotes());
-                w.end(TUPLET);
-            } else {
-                w.emptyElementWithAttrs(TUPLET, attributes.toArray(String[]::new));
-            }
+            writeTuplet(w, tuplet);
         }
-        List<Articulation> ornaments = articulations.stream()
-                .filter(a -> a == Articulation.ROLL)
-                .toList();
-        if (!ornaments.isEmpty()) {
-            w.start("ornaments");
-            for (Articulation ignored : ornaments) {
-                w.emptyElement("turn");
-            }
-            w.end("ornaments");
-        }
-        List<Articulation> technical = articulations.stream()
-                .filter(a -> a == Articulation.DOWN_BOW || a == Articulation.UP_BOW)
-                .toList();
-        if (!technical.isEmpty()) {
-            w.start("technical");
-            for (Articulation articulation : technical) {
-                w.emptyElement(articulation == Articulation.DOWN_BOW ? "down-bow" : "up-bow");
-            }
-            w.end("technical");
-        }
-        List<Articulation> plain = articulations.stream()
-                .filter(a -> a == Articulation.STACCATO || a == Articulation.ACCENT || a == Articulation.TENUTO
-                        || a == Articulation.STACCATISSIMO || a == Articulation.MARCATO)
-                .toList();
-        if (!plain.isEmpty()) {
-            w.start("articulations");
-            for (Articulation articulation : plain) {
-                w.emptyElement(switch (articulation) {
-                    case STACCATO -> "staccato";
-                    case TENUTO -> "tenuto";
-                    case STACCATISSIMO -> "staccatissimo";
-                    case MARCATO -> "strong-accent";
-                    default -> "accent";
-                });
-            }
-            w.end("articulations");
-        }
+        writeArticulationGroup(w, "ornaments", articulations, ORNAMENTS);
+        writeArticulationGroup(w, "technical", articulations, TECHNICAL);
+        writeArticulationGroup(w, "articulations", articulations, ARTICULATIONS);
         if (articulations.contains(Articulation.FERMATA)) {
             w.emptyElement("fermata");
         }
         w.end("notations");
+    }
+
+    private void writeSlur(IndentingWriter w, Slur slur) throws XMLStreamException {
+        String placement = slur.placement().xmlValue();
+        List<String> attributes = new ArrayList<>(List.of(NUMBER, Integer.toString(slur.number()),
+                "type", slur.type() == Slur.Type.START ? "start" : "stop"));
+        if (placement != null) {
+            attributes.add(PLACEMENT);
+            attributes.add(placement);
+        }
+        w.emptyElementWithAttrs("slur", attributes.toArray(String[]::new));
+    }
+
+    private void writeTuplet(IndentingWriter w, Tuplet tuplet) throws XMLStreamException {
+        boolean start = tuplet.type() == Tuplet.Type.START;
+        List<String> attributes = new ArrayList<>(List.of(
+                NUMBER, Integer.toString(tuplet.number()),
+                "type", start ? "start" : "stop",
+                "bracket", tuplet.bracket() ? "yes" : "no"));
+        if (start && tuplet.placement().xmlValue() != null) {
+            attributes.add(PLACEMENT);
+            attributes.add(tuplet.placement().xmlValue());
+        }
+        if (start && tuplet.actualNotes() > 0 && tuplet.normalNotes() > 0) {
+            w.start(TUPLET, attributes.toArray(String[]::new));
+            writeTupletPortion(w, "tuplet-actual", tuplet.actualNotes());
+            writeTupletPortion(w, "tuplet-normal", tuplet.normalNotes());
+            w.end(TUPLET);
+        } else {
+            w.emptyElementWithAttrs(TUPLET, attributes.toArray(String[]::new));
+        }
+    }
+
+    /** The MusicXML element of each articulation, grouped by the container element it is written in. */
+    private static final Map<Articulation, String> ORNAMENTS = Map.of(Articulation.ROLL, "turn");
+    private static final Map<Articulation, String> TECHNICAL = Map.of(
+            Articulation.DOWN_BOW, "down-bow", Articulation.UP_BOW, "up-bow");
+    private static final Map<Articulation, String> ARTICULATIONS = Map.of(
+            Articulation.STACCATO, "staccato", Articulation.ACCENT, "accent", Articulation.TENUTO, "tenuto",
+            Articulation.STACCATISSIMO, "staccatissimo", Articulation.MARCATO, "strong-accent");
+
+    private void writeArticulationGroup(IndentingWriter w, String container, List<Articulation> articulations,
+                                        Map<Articulation, String> elements) throws XMLStreamException {
+        List<Articulation> present = articulations.stream().filter(elements::containsKey).toList();
+        if (present.isEmpty()) {
+            return;
+        }
+        w.start(container);
+        for (Articulation articulation : present) {
+            w.emptyElement(elements.get(articulation));
+        }
+        w.end(container);
     }
 
     private void writeTupletPortion(IndentingWriter w, String element, int notes) throws XMLStreamException {
