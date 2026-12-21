@@ -32,6 +32,22 @@ final class InkSimilarity {
     }
 
     static Result compare(BufferedImage ours, BufferedImage reference) {
+        return compare(ours, reference, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Like {@link #compare(BufferedImage, BufferedImage)}, but only the ink within {@code width} pixels of the
+     * start of the first staff counts: the clef, key, time signature, barline and the first notes.
+     */
+    static Result compare(BufferedImage ours, BufferedImage reference, int width) {
+        return compare(ours, reference, width, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Like {@link #compare(BufferedImage, BufferedImage, int)}, and only the ink down to {@code height} pixels
+     * below the top line of the first staff counts: the first system of a page of several.
+     */
+    static Result compare(BufferedImage ours, BufferedImage reference, int width, int height) {
         boolean[][] a = mask(ours);
         boolean[][] b = mask(reference);
         Point originA = staffOrigin(a);
@@ -43,7 +59,38 @@ final class InkSimilarity {
         int h = top + Math.max(a.length - originA.y, b.length - originB.y);
         a = shift(a, left - originA.x, top - originA.y, w, h);
         b = shift(b, left - originB.x, top - originB.y, w, h);
+        a = cutBelow(cutRightOf(a, saturatedSum(left, width)), saturatedSum(top, height));
+        b = cutBelow(cutRightOf(b, saturatedSum(left, width)), saturatedSum(top, height));
         return new Result(f1(withoutStaffLines(a), withoutStaffLines(b)), f1(a, b), overlay(a, b));
+    }
+
+    private static int saturatedSum(int a, int b) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) a + b);
+    }
+
+    /** The ink above row {@code y}; the rest is cleared. */
+    private static boolean[][] cutBelow(boolean[][] m, int y) {
+        if (y >= m.length) {
+            return m;
+        }
+        boolean[][] out = new boolean[m.length][];
+        for (int row = 0; row < m.length; row++) {
+            out[row] = row < y ? m[row] : new boolean[m[row].length];
+        }
+        return out;
+    }
+
+    /** The ink left of column {@code x}; the rest is cleared. */
+    private static boolean[][] cutRightOf(boolean[][] m, int x) {
+        if (x >= m[0].length) {
+            return m;
+        }
+        boolean[][] out = new boolean[m.length][];
+        for (int y = 0; y < m.length; y++) {
+            out[y] = m[y].clone();
+            java.util.Arrays.fill(out[y], Math.max(0, x), out[y].length, false);
+        }
+        return out;
     }
 
     /** Left end of the top line of the first five-line staff, or (0, 0) without one. */
