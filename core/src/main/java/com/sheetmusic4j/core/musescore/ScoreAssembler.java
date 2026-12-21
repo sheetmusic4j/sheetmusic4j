@@ -132,7 +132,7 @@ final class ScoreAssembler {
             }
         }
         return measureAssembler.build(m + 1, parsed,
-                new MeasureAssembler.Signatures(running.clefs, running.key, running.time, clefChanged, keyChanged,
+                new MeasureAssembler.Signatures(List.of(running.clefs), running.key, running.time, clefChanged, keyChanged,
                         timeChanged),
                 m == measureCount - 1);
     }

@@ -38,11 +38,53 @@ public final class PartInfo {
     private final MeasureTiming[] timings;
 
     /** The clef, key and time signature in force at every measure. */
-    private record Notation(Clef[][] clefs, KeySignature[] keys, TimeSignature[] times) {
+    private static final class Notation {
+        private final Clef[][] clefs;
+        private final KeySignature[] keys;
+        private final TimeSignature[] times;
+
+        Notation(Clef[][] clefs, KeySignature[] keys, TimeSignature[] times) {
+            this.clefs = clefs;
+            this.keys = keys;
+            this.times = times;
+        }
+
+        Clef[][] clefs() {
+            return clefs;
+        }
+
+        KeySignature[] keys() {
+            return keys;
+        }
+
+        TimeSignature[] times() {
+            return times;
+        }
     }
 
     /** Which measures need room for directions above the staff and chord symbols, and whether any go below. */
-    private record Markings(boolean[] directionsAbove, boolean directionsBelow, boolean[] harmony) {
+    private static final class Markings {
+        private final boolean[] directionsAbove;
+        private final boolean directionsBelow;
+        private final boolean[] harmony;
+
+        Markings(boolean[] directionsAbove, boolean directionsBelow, boolean[] harmony) {
+            this.directionsAbove = directionsAbove;
+            this.directionsBelow = directionsBelow;
+            this.harmony = harmony;
+        }
+
+        boolean[] directionsAbove() {
+            return directionsAbove;
+        }
+
+        boolean directionsBelow() {
+            return directionsBelow;
+        }
+
+        boolean[] harmony() {
+            return harmony;
+        }
     }
 
     private PartInfo(Part part, int staveCount, int tabStrings, Notation notation, int lyricVerses,

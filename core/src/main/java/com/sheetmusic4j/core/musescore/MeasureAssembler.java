@@ -20,7 +20,7 @@ import com.sheetmusic4j.core.model.TimeSignature;
 final class MeasureAssembler {
 
     /** The key, time signature and clefs in force and what changed at this measure. */
-    record Signatures(Clef[] clefs, KeySignature key, TimeSignature time, boolean clefChanged, boolean keyChanged,
+    record Signatures(List<Clef> clefs, KeySignature key, TimeSignature time, boolean clefChanged, boolean keyChanged,
                       boolean timeChanged) {
     }
 
@@ -71,9 +71,9 @@ final class MeasureAssembler {
         }
         if (sig.clefChanged() || first) {
             if (staves == 1) {
-                attributes.clef(sig.clefs()[0]);
+                attributes.clef(sig.clefs().get(0));
             } else {
-                attributes.clefs(List.of(sig.clefs()));
+                attributes.clefs(sig.clefs());
             }
         }
         return attributes.build();

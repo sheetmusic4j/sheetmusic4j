@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -310,6 +311,7 @@ public final class GuitarProImporter implements ScoreReader {
     }
 
     private Part buildPart(int t, Element track, List<StaffInfo> staves, int barOffset, Layout layout) {
+        Objects.requireNonNull(track, "track");
         Part.Builder part = Part.builder("P" + (t + 1))
                 .name(blankToNull(textOf(firstChild(track, "Name"))))
                 .abbreviation(blankToNull(textOf(firstChild(track, "ShortName"))))

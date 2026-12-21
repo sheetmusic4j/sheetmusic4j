@@ -426,9 +426,6 @@ public final class AbcReader implements ScoreReader {
      * dropped, matching pre-existing behaviour for non-chord annotations.
      */
     static Harmony parseChordSymbol(String raw) {
-        if (raw == null) {
-            return null;
-        }
         String s = raw.trim();
         if (s.isEmpty()) {
             return null;

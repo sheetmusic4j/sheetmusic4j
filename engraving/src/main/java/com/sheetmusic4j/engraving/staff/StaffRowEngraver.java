@@ -133,8 +133,70 @@ public final class StaffRowEngraver {
     }
 
     /** Where one measure sits on this staff and how its onsets map to x. */
-    private record Frame(int idx, Measure measure, Clef clef, MeasureColumns columns, double cursorX, double width,
-                         double startQ, double durQ, double contentStart, double[] columnX) {
+    private static final class Frame {
+        private final int idx;
+        private final Measure measure;
+        private final Clef clef;
+        private final MeasureColumns columns;
+        private final double cursorX;
+        private final double width;
+        private final double startQ;
+        private final double durQ;
+        private final double contentStart;
+        private final double[] columnX;
+
+        Frame(int idx, Measure measure, Clef clef, MeasureColumns columns, double cursorX, double width, double startQ, double durQ, double contentStart, double[] columnX) {
+            this.idx = idx;
+            this.measure = measure;
+            this.clef = clef;
+            this.columns = columns;
+            this.cursorX = cursorX;
+            this.width = width;
+            this.startQ = startQ;
+            this.durQ = durQ;
+            this.contentStart = contentStart;
+            this.columnX = columnX;
+        }
+
+        int idx() {
+            return idx;
+        }
+
+        Measure measure() {
+            return measure;
+        }
+
+        Clef clef() {
+            return clef;
+        }
+
+        MeasureColumns columns() {
+            return columns;
+        }
+
+        double cursorX() {
+            return cursorX;
+        }
+
+        double width() {
+            return width;
+        }
+
+        double startQ() {
+            return startQ;
+        }
+
+        double durQ() {
+            return durQ;
+        }
+
+        double contentStart() {
+            return contentStart;
+        }
+
+        double[] columnX() {
+            return columnX;
+        }
         double xAt(MeasureTiming.Timed timed) {
             return columns.xAt(columnX, timed.onset(), contentStart);
         }
