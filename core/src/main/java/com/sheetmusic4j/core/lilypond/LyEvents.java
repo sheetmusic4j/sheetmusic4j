@@ -89,34 +89,40 @@ final class LyEvents {
 
     /** Octave marks, accidental marks and octave check after a note name. */
     private LyMusic.EventPitch parsePitchSuffix(LilyPondPitch.StepAlter sa, boolean absolute) {
-        int marks = absolute ? 1 : 0;
-        while (!s.atEnd() && (s.peek() == '\'' || s.peek() == ',')) {
-            marks += s.peek() == '\'' ? 1 : -1;
-            s.pos++;
-        }
+        int marks = (absolute ? 1 : 0) + readOctaveMarks();
         boolean forced = false;
         while (!s.atEnd() && (s.peek() == '!' || s.peek() == '?')) {
             forced = true;
             s.pos++;
         }
-        Integer check = null;
-        if (s.peek() == '=' && s.peek(1) != '=') {
-            int save = s.pos;
+        return new LyMusic.EventPitch(new LyMusic.RawPitch(sa.step(), sa.alter(), marks), readOctaveCheck(), forced,
+                false);
+    }
+
+    /** Reads ' (up) and , (down) marks; returns the net octave shift. */
+    private int readOctaveMarks() {
+        int marks = 0;
+        while (!s.atEnd() && (s.peek() == '\'' || s.peek() == ',')) {
+            marks += s.peek() == '\'' ? 1 : -1;
             s.pos++;
-            int checkMarks = 0;
-            boolean any = false;
-            while (!s.atEnd() && (s.peek() == '\'' || s.peek() == ',')) {
-                checkMarks += s.peek() == '\'' ? 1 : -1;
-                any = true;
-                s.pos++;
-            }
-            if (any || Character.isDigit(s.peek()) || Character.isWhitespace(s.peek())) {
-                check = checkMarks;
-            } else {
-                s.pos = save;
-            }
         }
-        return new LyMusic.EventPitch(new LyMusic.RawPitch(sa.step(), sa.alter(), marks), check, forced, false);
+        return marks;
+    }
+
+    /** An octave check ({@code c'=''}) or null; a lone {@code =} that is no check is left unread. */
+    private Integer readOctaveCheck() {
+        if (s.peek() != '=' || s.peek(1) == '=') {
+            return null;
+        }
+        int save = s.pos;
+        s.pos++;
+        int start = s.pos;
+        int checkMarks = readOctaveMarks();
+        if (s.pos > start || Character.isDigit(s.peek()) || Character.isWhitespace(s.peek())) {
+            return checkMarks;
+        }
+        s.pos = save;
+        return null;
     }
 
     /** Duration, tremolo and post-events following an event's pitch(es). */
@@ -480,8 +486,7 @@ final class LyEvents {
     LyMusic parseChordModeEvent() {
         String word = s.readNoteWord();
         if (word.equals("r") || word.equals("s") || word.equals("R")) {
-            Duration d = parseDuration();
-            Fraction length = d == null ? p.defaultType.quarters(p.defaultDots) : d.length();
+            Fraction length = lengthOrDefault(parseDuration());
             parsePostEvents();
             return new LyMusic.ChordSymbol(null, length);
         }
@@ -489,44 +494,49 @@ final class LyEvents {
         if (root == null) {
             return new LyMusic.Empty();
         }
-        while (s.peek() == '\'' || s.peek() == ',') {
+        readOctaveMarks();
+        Fraction length = lengthOrDefault(parseDuration());
+        String quality = readChordQuality();
+        Harmony.Bass bass = readChordBass();
+        parsePostEvents();
+        HarmonyKind kind = CHORD_QUALITIES.get(quality.toLowerCase(Locale.ROOT));
+        Optional<String> text = kind == null ? Optional.of(quality) : Optional.empty();
+        return new LyMusic.ChordSymbol(new Harmony(new Harmony.Root(root.step(), root.alter()),
+                kind == null ? HarmonyKind.OTHER : kind, Optional.ofNullable(bass), text), length);
+    }
+
+    private Fraction lengthOrDefault(Duration d) {
+        return d == null ? p.defaultType.quarters(p.defaultDots) : d.length();
+    }
+
+    /** The modifiers after a colon, such as {@code m7}; empty without one. */
+    private String readChordQuality() {
+        if (s.peek() != ':') {
+            return "";
+        }
+        s.pos++;
+        int start = s.pos;
+        while (!s.atEnd() && !Character.isWhitespace(s.peek()) && "/}\\~|".indexOf(s.peek()) < 0) {
             s.pos++;
         }
-        Duration d = parseDuration();
-        Fraction length = d == null ? p.defaultType.quarters(p.defaultDots) : d.length();
-        String quality = "";
-        if (s.peek() == ':') {
-            s.pos++;
-            int start = s.pos;
-            while (!s.atEnd() && !Character.isWhitespace(s.peek()) && "/}\\~|".indexOf(s.peek()) < 0) {
-                s.pos++;
-            }
-            quality = s.src.substring(start, s.pos);
-        }
+        return s.src.substring(start, s.pos);
+    }
+
+    /** The first slash bass of a chord name; further ones are read and dropped. */
+    private Harmony.Bass readChordBass() {
         Harmony.Bass bass = null;
         while (s.peek() == '/') {
             s.pos++;
             if (s.peek() == '+') {
                 s.pos++;
             }
-            String bassWord = s.readNoteWord();
-            LilyPondPitch.StepAlter b = LilyPondPitch.lookup(bassWord, p.language);
+            LilyPondPitch.StepAlter b = LilyPondPitch.lookup(s.readNoteWord(), p.language);
             if (b != null && bass == null) {
                 bass = new Harmony.Bass(b.step(), b.alter());
             }
-            while (s.peek() == '\'' || s.peek() == ',') {
-                s.pos++;
-            }
+            readOctaveMarks();
         }
-        parsePostEvents();
-        HarmonyKind kind = CHORD_QUALITIES.get(quality.toLowerCase(Locale.ROOT));
-        String text = null;
-        if (kind == null) {
-            kind = HarmonyKind.OTHER;
-            text = quality;
-        }
-        return new LyMusic.ChordSymbol(new Harmony(new Harmony.Root(root.step(), root.alter()), kind,
-                Optional.ofNullable(bass), Optional.ofNullable(text)), length);
+        return bass;
     }
 
     /** Chord-mode modifiers ({@code c1:m7}) mapped to a {@link HarmonyKind}. */
