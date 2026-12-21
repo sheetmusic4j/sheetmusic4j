@@ -111,60 +111,64 @@ public final class LilyPondReader implements ScoreReader {
         Matcher m = INCLUDE.matcher(text);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            String name = m.group(1);
-            String replacement = "";
-            String language = LilyPondPitch.language(name);
-            if (language != null) {
-                replacement = "\\language \"" + language + "\"";
-            } else if (dir != null && root != null && depth < MAX_INCLUDE_DEPTH) {
-                Path file = dir.resolve(name).normalize();
-                if (file.startsWith(root) && Files.isRegularFile(file)) {
-                    try {
-                        String included = stripComments(Files.readString(file, StandardCharsets.UTF_8));
-                        replacement = expandIncludes(included, file.getParent(), root, depth + 1);
-                    } catch (IOException e) {
-                        replacement = "";
-                    }
-                }
-            }
-            m.appendReplacement(out, Matcher.quoteReplacement(replacement));
+            m.appendReplacement(out, Matcher.quoteReplacement(includeText(m.group(1), dir, root, depth)));
         }
         m.appendTail(out);
         return out.toString();
+    }
+
+    /** A language file becomes a {@code \language} switch; a file under the root its content; else nothing. */
+    private static String includeText(String name, Path dir, Path root, int depth) {
+        String language = LilyPondPitch.language(name);
+        if (language != null) {
+            return "\\language \"" + language + "\"";
+        }
+        if (dir == null || root == null || depth >= MAX_INCLUDE_DEPTH) {
+            return "";
+        }
+        Path file = dir.resolve(name).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+            return "";
+        }
+        try {
+            String included = stripComments(Files.readString(file, StandardCharsets.UTF_8));
+            return expandIncludes(included, file.getParent(), root, depth + 1);
+        } catch (IOException e) {
+            return "";
+        }
     }
 
     /** Strip line ({@code % ...}) and block ({@code %{ ... %}}) comments, leaving strings intact. */
     static String stripComments(String text) {
         StringBuilder out = new StringBuilder(text.length());
         int i = 0;
-        int n = text.length();
-        while (i < n) {
+        while (i < text.length()) {
             char c = text.charAt(i);
             if (c == '"') {
-                int j = i + 1;
-                while (j < n && text.charAt(j) != '"') {
-                    j += text.charAt(j) == '\\' ? 2 : 1;
-                }
-                j = Math.min(n, j + 1);
-                out.append(text, i, j);
-                i = j;
-                continue;
+                int end = endOfString(text, i);
+                out.append(text, i, end);
+                i = end;
+            } else if (c == '%' && i + 1 < text.length() && text.charAt(i + 1) == '{') {
+                int end = text.indexOf("%}", i + 2);
+                i = end < 0 ? text.length() : end + 2;
+                out.append(' ');
+            } else if (c == '%') {
+                int end = text.indexOf('\n', i);
+                i = end < 0 ? text.length() : end;
+            } else {
+                out.append(c);
+                i++;
             }
-            if (c == '%') {
-                if (i + 1 < n && text.charAt(i + 1) == '{') {
-                    int end = text.indexOf("%}", i + 2);
-                    i = end < 0 ? n : end + 2;
-                    out.append(' ');
-                    continue;
-                }
-                while (i < n && text.charAt(i) != '\n') {
-                    i++;
-                }
-                continue;
-            }
-            out.append(c);
-            i++;
         }
         return out.toString();
+    }
+
+    /** The position after the string starting at {@code start}, honouring backslash escapes. */
+    private static int endOfString(String text, int start) {
+        int j = start + 1;
+        while (j < text.length() && text.charAt(j) != '"') {
+            j += text.charAt(j) == '\\' ? 2 : 1;
+        }
+        return Math.min(text.length(), j + 1);
     }
 }
