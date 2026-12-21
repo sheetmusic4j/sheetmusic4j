@@ -1,8 +1,6 @@
 package com.sheetmusic4j.fxdemo;
 
-import com.sheetmusic4j.core.io.ScoreFile;
 import com.sheetmusic4j.fxdemo.ui.ScoreLoader;
-import com.sheetmusic4j.core.io.ScoreFormat;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.fxdemo.ui.Ui;
 import com.sheetmusic4j.fxviewer.FlyOverSheetView;
@@ -21,7 +19,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -230,18 +227,7 @@ public final class FlyOverDemoApp extends Application {
     // ------------------------------------------------------------------
 
     private void chooseAndOpen() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Open score");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Score files",
-                ScoreFile.formats().stream().flatMap(f -> Ui.globs(f).stream()).toList()));
-        for (ScoreFormat format : ScoreFile.formats()) {
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(format.name(), Ui.globs(format)));
-        }
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("All files", "*.*"));
-        var file = chooser.showOpenDialog(stage);
-        if (file != null) {
-            openFile(file.toPath());
-        }
+        Ui.chooseScore(stage).ifPresent(this::openFile);
     }
 
     /**
@@ -249,11 +235,10 @@ public final class FlyOverDemoApp extends Application {
      */
     private void openFile(Path path) {
         stopPlayback();
-        statusLabel.setText("Loading " + path.getFileName() + " ...");
+        statusLabel.setText(Ui.loadingText(path));
         loader.load(path, score -> showScore(path, score), ex -> {
             logger.error("Failed to open score: {}", path, ex);
-            statusLabel.setText("Failed to open " + path.getFileName() + ": "
-                    + (ex != null ? ex.getMessage() : "unknown error"));
+            statusLabel.setText(Ui.failureText(path, ex));
             updateButtons();
         });
     }
@@ -268,7 +253,7 @@ public final class FlyOverDemoApp extends Application {
                     path.getFileName(), flyOver.totalDurationQuarters()));
         } catch (RuntimeException ex) {
             logger.error("Failed to open score: {}", path, ex);
-            statusLabel.setText("Failed to open " + path.getFileName() + ": " + ex.getMessage());
+            statusLabel.setText(Ui.failureText(path, ex));
         }
         updateTimeLabel();
         updateButtons();

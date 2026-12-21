@@ -1,12 +1,16 @@
 package com.sheetmusic4j.fxdemo.ui;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import com.sheetmusic4j.core.io.ScoreFile;
 import com.sheetmusic4j.core.io.ScoreFormat;
 import javafx.geometry.Insets;
 import javafx.scene.control.Label;
+import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
 /**
  * Small helpers shared by the demo's panes.
@@ -73,5 +77,28 @@ public final class Ui {
      */
     public static List<String> globs(ScoreFormat format) {
         return format.extensions().stream().sorted().map(ext -> "*." + ext).toList();
+    }
+
+    /** Asks for a score file: every readable format together, each format on its own, or any file. */
+    public static Optional<Path> chooseScore(Window owner) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Open score");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Score files",
+                ScoreFile.formats().stream().flatMap(f -> globs(f).stream()).toList()));
+        for (ScoreFormat format : ScoreFile.formats()) {
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(format.name(), globs(format)));
+        }
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("All files", "*.*"));
+        return Optional.ofNullable(chooser.showOpenDialog(owner)).map(java.io.File::toPath);
+    }
+
+    /** The message of a failed load, for the status line. */
+    public static String failureText(Path path, Throwable error) {
+        return "Failed to open " + path.getFileName() + ": " + (error != null ? error.getMessage() : "unknown error");
+    }
+
+    /** The status line while a score loads. */
+    public static String loadingText(Path path) {
+        return "Loading " + path.getFileName() + " ...";
     }
 }

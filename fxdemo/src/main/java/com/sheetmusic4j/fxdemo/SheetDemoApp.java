@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import com.sheetmusic4j.core.io.ScoreFile;
 import com.sheetmusic4j.fxdemo.ui.ScoreLoader;
-import com.sheetmusic4j.core.io.ScoreFormat;
 import com.sheetmusic4j.core.model.Score;
 import com.sheetmusic4j.engraving.glyph.MarkingCategory;
 import com.sheetmusic4j.fxdemo.inspector.ScoreInspector;
@@ -45,7 +43,6 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 /**
@@ -330,18 +327,7 @@ public final class SheetDemoApp extends Application {
     }
 
     private void chooseAndOpen() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Open score");
-        List<String> all = ScoreFile.formats().stream().flatMap(f -> Ui.globs(f).stream()).toList();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Score files", all));
-        for (ScoreFormat format : ScoreFile.formats()) {
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(format.name(), Ui.globs(format)));
-        }
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("All files", "*.*"));
-        var file = chooser.showOpenDialog(stage);
-        if (file != null) {
-            openFile(file.toPath());
-        }
+        Ui.chooseScore(stage).ifPresent(this::openFile);
     }
 
     /**

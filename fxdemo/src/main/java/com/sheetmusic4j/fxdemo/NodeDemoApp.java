@@ -3,9 +3,7 @@ package com.sheetmusic4j.fxdemo;
 import java.nio.file.Path;
 import java.util.List;
 
-import com.sheetmusic4j.core.io.ScoreFile;
 import com.sheetmusic4j.fxdemo.ui.ScoreLoader;
-import com.sheetmusic4j.core.io.ScoreFormat;
 import com.sheetmusic4j.core.model.MusicElement;
 import com.sheetmusic4j.core.model.Note;
 import com.sheetmusic4j.core.model.Pitch;
@@ -40,7 +38,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
-import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import org.slf4j.Logger;
@@ -301,23 +298,12 @@ public final class NodeDemoApp extends Application {
     }
 
     private void chooseAndOpen() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Open score");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Score files",
-                ScoreFile.formats().stream().flatMap(f -> Ui.globs(f).stream()).toList()));
-        for (ScoreFormat format : ScoreFile.formats()) {
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(format.name(), Ui.globs(format)));
-        }
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("All files", "*.*"));
-        var file = chooser.showOpenDialog(stage);
-        if (file != null) {
-            openFile(file.toPath());
-        }
+        Ui.chooseScore(stage).ifPresent(this::openFile);
     }
 
     /** Loads a score on a background thread, then shows it. */
     private void openFile(Path path) {
-        statusLabel.setText("Loading " + path.getFileName() + " ...");
+        statusLabel.setText(Ui.loadingText(path));
         loader.load(path, score -> {
             hidden.clear();
             moved.clear();
@@ -329,8 +315,7 @@ public final class NodeDemoApp extends Application {
             statusLabel.setText("Loaded " + path.getFileName() + ". Click to select, drag to move; Shift = sharp, Alt = flat.");
         }, ex -> {
             logger.error("Failed to open score: {}", path, ex);
-            statusLabel.setText("Failed to open " + path.getFileName() + ": "
-                    + (ex != null ? ex.getMessage() : "unknown error"));
+            statusLabel.setText(Ui.failureText(path, ex));
         });
     }
 
