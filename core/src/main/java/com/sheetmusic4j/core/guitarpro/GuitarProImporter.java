@@ -100,6 +100,7 @@ import com.sheetmusic4j.core.model.TimeSignature;
  * <p>Loading is one-directional: there is no GuitarPro export.
  */
 public final class GuitarProImporter implements ScoreReader {
+    private static final String PROPERTIES = "Properties";
 
     private static final Logger logger = LoggerFactory.getLogger(GuitarProImporter.class);
 
@@ -679,7 +680,7 @@ public final class GuitarProImporter implements ScoreReader {
         if (note == null) {
             return null;
         }
-        Element properties = firstChild(note, "Properties");
+        Element properties = firstChild(note, PROPERTIES);
         if (properties == null) {
             return null;
         }
@@ -708,7 +709,7 @@ public final class GuitarProImporter implements ScoreReader {
 
     /** GPIF counts strings from 0 for the lowest; a tablature staff counts from 1 at the top. */
     private TabPosition tabPosition(Element note, StaffInfo staff) {
-        Element properties = firstChild(note, "Properties");
+        Element properties = firstChild(note, PROPERTIES);
         if (properties == null || staff.tuning == null) {
             return null;
         }
@@ -892,7 +893,7 @@ public final class GuitarProImporter implements ScoreReader {
     }
 
     private StaffInfo staffInfo(Element element) {
-        Element properties = firstChild(element, "Properties");
+        Element properties = firstChild(element, PROPERTIES);
         List<Integer> tuning = null;
         int capo = 0;
         if (properties != null) {

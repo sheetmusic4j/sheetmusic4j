@@ -58,6 +58,7 @@ import javafx.stage.Stage;
  * class wires them together and owns the currently loaded score.
  */
 public final class SheetDemoApp extends Application {
+    private static final String SHEETMUSIC4J_DEMO = "Sheetmusic4J Demo";
 
     private final ScoreLoader loader = new ScoreLoader();
 
@@ -119,7 +120,7 @@ public final class SheetDemoApp extends Application {
         }
 
         Scene scene = new Scene(root, 1400, 800);
-        stage.setTitle("Sheetmusic4J Demo");
+        stage.setTitle(SHEETMUSIC4J_DEMO);
         stage.setScene(scene);
         stage.show();
     }
@@ -447,7 +448,7 @@ public final class SheetDemoApp extends Application {
         setPreviewVisible(false);
         diff.clear();
         updateDebug();
-        stage.setTitle("Sheetmusic4J Demo");
+        stage.setTitle(SHEETMUSIC4J_DEMO);
         statusLabel.setText("Closed.");
     }
 
@@ -478,7 +479,7 @@ public final class SheetDemoApp extends Application {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.initOwner(stage);
         alert.setTitle("About Sheetmusic4J Demo");
-        alert.setHeaderText("Sheetmusic4J Demo");
+        alert.setHeaderText(SHEETMUSIC4J_DEMO);
         alert.setContentText("""
                 A JavaFX testbed for the Sheetmusic4J sheet-music rendering library.
                 Open a score to preview how it is engraved, either via

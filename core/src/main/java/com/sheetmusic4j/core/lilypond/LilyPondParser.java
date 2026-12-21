@@ -31,6 +31,22 @@ import com.sheetmusic4j.core.model.Step;
  * {@code \tweak}, Scheme expressions, ...) is skipped with its arguments.
  */
 final class LilyPondParser {
+    private static final String BENDAFTER = "bendAfter";
+    private static final String HEADER = "header";
+    private static final String LAYOUT = "layout";
+    private static final String LYRICMODE = "lyricmode";
+    private static final String LYRICS = "lyrics";
+    private static final String MARKUP = "markup";
+    private static final String MARKUPLIST = "markuplist";
+    private static final String OFFSET = "offset";
+    private static final String OVERRIDE = "override";
+    private static final String PAPER = "paper";
+    private static final String REMOVE = "remove";
+    private static final String REVERT = "revert";
+    private static final String SHARP = "sharp";
+    private static final String STEM_DIRECTION = "Stem.direction";
+    private static final String TWEAK = "tweak";
+    private static final String UNSET = "unset";
 
     /** A parsed file: its header and the scores it contains. */
     record Document(Map<String, String> header, List<ScoreBlock> scores, Map<String, ContextType> contextTypes,
@@ -73,7 +89,7 @@ final class LilyPondParser {
             "startTextSpan", "stopTextSpan", "sustainOn", "sustainOff", "sostenutoOn", "sostenutoOff",
             "unaCorda", "treCorde", "harmonic", "flageolet", "open", "stopped", "snappizzicato",
             "thumb", "espressivo", "coda", "segno", "varcoda", "signumcongruentiae", "lheel", "rheel",
-            "ltoe", "rtoe", "halfopen", "startGroup", "stopGroup", "bendAfter", "noBeam",
+            "ltoe", "rtoe", "halfopen", "startGroup", "stopGroup", BENDAFTER, "noBeam",
             "staccatissimo_", "ictus", "accentus", "circulus", "semicirculus", "augmentum");
 
     /** Commands that only switch a layout setting on or off: no arguments, no effect. */
@@ -198,12 +214,12 @@ final class LilyPondParser {
                     }
                     return;
                 }
-                case "header" -> {
+                case HEADER -> {
                     readCommandName();
                     parseHeaderBlock(headerInto);
                     return;
                 }
-                case "paper", "layout", "midi" -> {
+                case PAPER, LAYOUT, "midi" -> {
                     readCommandName();
                     parseLayoutBlock();
                     return;
@@ -239,7 +255,7 @@ final class LilyPondParser {
                         }
                     }
                 }
-                case "markup", "markuplist" -> {
+                case MARKUP, MARKUPLIST -> {
                     readCommandName();
                     parseMarkupArgument();
                     return;
@@ -277,12 +293,12 @@ final class LilyPondParser {
         if (c == '\\') {
             String command = peekCommandName();
             switch (command) {
-                case "markup", "markuplist" -> {
+                case MARKUP, MARKUPLIST -> {
                     readCommandName();
                     variables.put(name, parseMarkupArgument());
                     return;
                 }
-                case "layout", "midi", "paper", "header" -> {
+                case LAYOUT, "midi", PAPER, HEADER -> {
                     readCommandName();
                     skipBalancedBlock();
                     return;
@@ -321,12 +337,12 @@ final class LilyPondParser {
             }
             if (peek() == '\\') {
                 String command = peekCommandName();
-                if (command.equals("header")) {
+                if (command.equals(HEADER)) {
                     readCommandName();
                     parseHeaderBlock(scoreHeader);
                     continue;
                 }
-                if (command.equals("layout") || command.equals("midi") || command.equals("paper")) {
+                if (command.equals(LAYOUT) || command.equals("midi") || command.equals(PAPER)) {
                     readCommandName();
                     parseLayoutBlock();
                     continue;
@@ -444,19 +460,19 @@ final class LilyPondParser {
                         skipWhitespace();
                         name = peek() == '"' ? readString() : readIdentifier();
                     }
-                    case "remove", "consists", "accepts", "denies", "alias", "defaultchild", "type",
+                    case REMOVE, "consists", "accepts", "denies", "alias", "defaultchild", "type",
                          "description" -> {
                         skipWhitespace();
                         String arg = peek() == '"' ? readString()
                                 : peek() == '#' ? skipSchemeAndReturn() : readIdentifier();
-                        if (command.equals("remove") && arg.contains("System_start_delimiter")) {
+                        if (command.equals(REMOVE) && arg.contains("System_start_delimiter")) {
                             delimiter = "none";
                         }
-                        if (command.equals("remove") && arg.contains("Time_signature_engraver")) {
+                        if (command.equals(REMOVE) && arg.contains("Time_signature_engraver")) {
                             timeSignaturesHidden = true;
                         }
                     }
-                    case "override", "set", "revert", "unset" -> skipPropertySetting(command);
+                    case OVERRIDE, "set", REVERT, UNSET -> skipPropertySetting(command);
                     case "omit" -> {
                         skipWhitespace();
                         if (readPropertyPath().endsWith("TimeSignature")) {
@@ -520,19 +536,19 @@ final class LilyPondParser {
             if (c == '\\') {
                 String command = readCommandName();
                 switch (command) {
-                    case "override" -> {
+                    case OVERRIDE -> {
                         String[] setting = readOverride();
-                        if (setting[0].endsWith("Stem.direction") && setting[1] != null) {
-                            out.put("Stem.direction", setting[1]);
+                        if (setting[0].endsWith(STEM_DIRECTION) && setting[1] != null) {
+                            out.put(STEM_DIRECTION, setting[1]);
                         }
                     }
-                    case "set", "revert", "unset" -> skipPropertySetting(command);
+                    case "set", REVERT, UNSET -> skipPropertySetting(command);
                     case "hide", "omit" -> {
                         skipWhitespace();
                         String path = readPropertyPath();
                         out.put("hide." + path.substring(path.lastIndexOf('.') + 1), "##t");
                     }
-                    case "consists", "remove", "accepts", "denies", "name", "alias" -> {
+                    case "consists", REMOVE, "accepts", "denies", "name", "alias" -> {
                         skipWhitespace();
                         if (peek() == '"') {
                             readString();
@@ -600,12 +616,12 @@ final class LilyPondParser {
                 skipScheme();
             } else if (c == '"') {
                 readString();
-            } else if (c == '\\' && (peekCommandName().equals("markup"))) {
+            } else if (c == '\\' && (peekCommandName().equals(MARKUP))) {
                 readCommandName();
                 parseMarkupArgument();
             } else if (c == '\\' && variables.get(peekCommandName()) instanceof Markup) {
                 readCommandName();
-            } else if (c == '{' && type.contains("markup")) {
+            } else if (c == '{' && type.contains(MARKUP)) {
                 parseMarkupArgument();
             } else if (Character.isDigit(c) || c == '-' || c == '+' || c == '.') {
                 pos++;
@@ -646,7 +662,7 @@ final class LilyPondParser {
         }
         if (c == '\\') {
             String command = peekCommandName();
-            if (command.equals("markup") || command.equals("markuplist")) {
+            if (command.equals(MARKUP) || command.equals(MARKUPLIST)) {
                 readCommandName();
                 return parseMarkupArgument().text();
             }
@@ -1112,7 +1128,7 @@ final class LilyPondParser {
                     continue;
                 }
                 String name = peekCommandName();
-                if (name.equals("tweak") || name.equals("offset")) {
+                if (name.equals(TWEAK) || name.equals(OFFSET)) {
                     readCommandName();
                     skipCommandArguments(name);
                     continue;
@@ -1211,11 +1227,11 @@ final class LilyPondParser {
                 return new LyMusic.Slur(next == '(', true);
             }
             String name = readCommandName();
-            if (name.equals("markup")) {
+            if (name.equals(MARKUP)) {
                 Markup m = parseMarkupArgument();
                 return new LyMusic.Text(m.text(), placement, m.bold(), m.italic());
             }
-            if (name.equals("tweak") || name.equals("offset")) {
+            if (name.equals(TWEAK) || name.equals(OFFSET)) {
                 skipCommandArguments(name);
                 skipWhitespace();
                 if (peek() == '-' || peek() == '^' || peek() == '_') {
@@ -1512,7 +1528,7 @@ final class LilyPondParser {
             case "addlyrics" -> {
                 return parseLyricsArgument();
             }
-            case "lyricmode", "lyrics" -> {
+            case LYRICMODE, LYRICS -> {
                 return parseLyricsArgument();
             }
             case "chordmode" -> {
@@ -1542,7 +1558,7 @@ final class LilyPondParser {
                 }
                 return new LyMusic.Empty();
             }
-            case "markup", "markuplist" -> {
+            case MARKUP, MARKUPLIST -> {
                 parseMarkupArgument();
                 return new LyMusic.Empty();
             }
@@ -1600,7 +1616,7 @@ final class LilyPondParser {
                         readCommandName();
                         return new LyMusic.Mark(null);
                     }
-                    if (arg.equals("markup")) {
+                    if (arg.equals(MARKUP)) {
                         readCommandName();
                         return new LyMusic.Mark(parseMarkupArgument().text());
                     }
@@ -1624,7 +1640,7 @@ final class LilyPondParser {
                 Markup m = parseMarkupArgument();
                 return m.text().isBlank() ? new LyMusic.Empty() : new LyMusic.TextMark(m.text());
             }
-            case "set", "override", "unset", "revert" -> {
+            case "set", OVERRIDE, UNSET, REVERT -> {
                 return parsePropertyCommand(name);
             }
             case "once", "temporary", "undo", "single" -> {
@@ -1641,8 +1657,8 @@ final class LilyPondParser {
                 return new LyMusic.SetProperty(dot >= 0 ? path.substring(0, dot) : null,
                         "hide." + path.substring(dot + 1), "##t");
             }
-            case "tweak", "offset", "accidentalStyle", "transposition", "instrumentSwitch",
-                 "ottava", "label", "bendAfter", "footnote", "parenthesize", "shape", "unfolded",
+            case TWEAK, OFFSET, "accidentalStyle", "transposition", "instrumentSwitch",
+                 "ottava", "label", BENDAFTER, "footnote", "parenthesize", "shape", "unfolded",
                  "keepWithTag_", "displayLilyMusic", "void", "harmonicByFret", "harmonicByRatio" -> {
                 skipCommandArguments(name);
                 return new LyMusic.Empty();
@@ -1838,7 +1854,7 @@ final class LilyPondParser {
             text = readString();
         } else if (peek() == '\\') {
             String command = peekCommandName();
-            if (command.equals("markup")) {
+            if (command.equals(MARKUP)) {
                 readCommandName();
                 text = parseMarkupArgument().text();
             } else if (variables.get(command) instanceof Markup m) {
@@ -1884,23 +1900,23 @@ final class LilyPondParser {
 
     private LyMusic parsePropertyCommand(String command) {
         skipWhitespace();
-        if (command.equals("override")) {
+        if (command.equals(OVERRIDE)) {
             String[] setting = readOverride();
-            if (setting[0].endsWith("Stem.direction")) {
+            if (setting[0].endsWith(STEM_DIRECTION)) {
                 return new LyMusic.StemDirection(stemDirection(setting[1]));
             }
             return new LyMusic.Empty();
         }
-        if (command.equals("revert")) {
+        if (command.equals(REVERT)) {
             int save = pos;
             String path = readPropertyPath();
             pos = save;
             skipPropertySetting(command);
-            return path.endsWith("Stem.direction") ? new LyMusic.StemDirection(null) : new LyMusic.Empty();
+            return path.endsWith(STEM_DIRECTION) ? new LyMusic.StemDirection(null) : new LyMusic.Empty();
         }
         String path = readPropertyPath();
         skipWhitespace();
-        if (command.equals("unset")) {
+        if (command.equals(UNSET)) {
             return new LyMusic.Empty();
         }
         if (peek() != '=') {
@@ -1967,7 +1983,7 @@ final class LilyPondParser {
             skipScheme();
             skipWhitespace();
         }
-        if (command.equals("revert") || command.equals("unset")) {
+        if (command.equals(REVERT) || command.equals(UNSET)) {
             return;
         }
         if (peek() == '=') {
@@ -1987,7 +2003,7 @@ final class LilyPondParser {
             readString();
         } else if (c == '\\') {
             String command = readCommandName();
-            if (command.equals("markup") || command.equals("markuplist")) {
+            if (command.equals(MARKUP) || command.equals(MARKUPLIST)) {
                 parseMarkupArgument();
             }
         } else if (c == '{') {
@@ -2005,7 +2021,7 @@ final class LilyPondParser {
      */
     private void skipCommandArguments(String command) {
         switch (command) {
-            case "tweak", "offset" -> {
+            case TWEAK, OFFSET -> {
                 skipWhitespace();
                 if (peek() == '#') {
                     skipScheme();
@@ -2032,7 +2048,7 @@ final class LilyPondParser {
                     skipScheme();
                 }
             }
-            case "ottava", "bendAfter", "shape", "harmonicByFret", "harmonicByRatio" -> {
+            case "ottava", BENDAFTER, "shape", "harmonicByFret", "harmonicByRatio" -> {
                 skipWhitespace();
                 while (peek() == '#') {
                     skipScheme();
@@ -2116,7 +2132,7 @@ final class LilyPondParser {
         }
         if (peek() == '\\') {
             String command = readCommandName();
-            if (command.equals("lyricmode") || command.equals("lyrics")) {
+            if (command.equals(LYRICMODE) || command.equals(LYRICS)) {
                 return parseLyricsArgument();
             }
             Object value = variables.get(command);
@@ -2185,7 +2201,7 @@ final class LilyPondParser {
             if (c == '\\') {
                 String command = readCommandName();
                 switch (command) {
-                    case "markup" -> out.add(LyMusic.Syllable.of(parseMarkupArgument().text()));
+                    case MARKUP -> out.add(LyMusic.Syllable.of(parseMarkupArgument().text()));
                     case "skip" -> {
                         skipWhitespace();
                         Duration d = parseDuration();
@@ -2194,7 +2210,7 @@ final class LilyPondParser {
                             readWordToken();
                         }
                     }
-                    case "set", "override", "unset", "revert" -> skipPropertySetting(command);
+                    case "set", OVERRIDE, UNSET, REVERT -> skipPropertySetting(command);
                     case "repeat" -> {
                         skipWhitespace();
                         String type = readIdentifier();
@@ -2210,13 +2226,13 @@ final class LilyPondParser {
                             }
                         }
                     }
-                    case "lyricmode", "lyrics" -> {
+                    case LYRICMODE, LYRICS -> {
                         skipWhitespace();
                         if (peek() == '{') {
                             parseLyricsInto(out);
                         }
                     }
-                    case "tweak", "offset", "once" -> skipCommandArguments(command);
+                    case TWEAK, OFFSET, "once" -> skipCommandArguments(command);
                     default -> {
                         Object value = variables.get(command);
                         if (value instanceof LyMusic.Lyrics lyrics) {
@@ -2275,7 +2291,7 @@ final class LilyPondParser {
             "draw-circle", "draw-dashed-line", "draw-dotted-line", "epsfile", "musicglyph", "note",
             "note-by-number", "rest", "rest-by-number", "char", "page-ref", "page-link", "strut",
             "fret-diagram", "fret-diagram-terse", "fret-diagram-verbose", "harp-pedal", "woodwind-diagram",
-            "doubleflat", "flat", "natural", "sharp", "doublesharp", "semiflat", "semisharp", "sesquiflat",
+            "doubleflat", "flat", "natural", SHARP, "doublesharp", "semiflat", "semisharp", "sesquiflat",
             "sesquisharp", "triangle", "arrow-head", "beam", "path", "postscript", "stencil", "verbatim-file",
             "eyeglasses", "left-brace", "right-brace", "segno", "coda", "varcoda", "fermata", "tie", "undertie",
             "overtie", "parenthesize_", "tied-lyric", "first-visible", "wordwrap-field", "justify-field",
@@ -2355,7 +2371,7 @@ final class LilyPondParser {
                     b.text.append('♭');
                     return;
                 }
-                case "sharp" -> {
+                case SHARP -> {
                     b.text.append('♯');
                     return;
                 }
@@ -2370,7 +2386,7 @@ final class LilyPondParser {
                     }
                     return;
                 }
-                case "markup", "markuplist" -> {
+                case MARKUP, MARKUPLIST -> {
                     parseMarkup(b, depth + 1);
                     return;
                 }
@@ -2517,7 +2533,7 @@ final class LilyPondParser {
         while (!atEnd() && Character.isLetter(peek())) {
             pos++;
         }
-        while (peek() == '-' && (src.startsWith("sharp", pos + 1) || src.startsWith("flat", pos + 1))) {
+        while (peek() == '-' && (src.startsWith(SHARP, pos + 1) || src.startsWith("flat", pos + 1))) {
             pos++;
             while (!atEnd() && Character.isLetter(peek())) {
                 pos++;

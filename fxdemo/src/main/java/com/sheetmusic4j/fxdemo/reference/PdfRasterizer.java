@@ -23,6 +23,7 @@ import java.util.OptionalInt;
  * this class also degrade gracefully if that transitive path ever changes.
  */
 public final class PdfRasterizer {
+    private static final String ORG_APACHE_PDFBOX_PDMODEL_PDDOCUMENT = "org.apache.pdfbox.pdmodel.PDDocument";
 
     private PdfRasterizer() {
     }
@@ -39,7 +40,7 @@ public final class PdfRasterizer {
         Class<?> pdDocumentClass;
         try {
             document = loadDocument(pdf.toFile());
-            pdDocumentClass = Class.forName("org.apache.pdfbox.pdmodel.PDDocument");
+            pdDocumentClass = Class.forName(ORG_APACHE_PDFBOX_PDMODEL_PDDOCUMENT);
             int count = (int) pdDocumentClass.getMethod("getNumberOfPages").invoke(document);
             return OptionalInt.of(count);
         } catch (Throwable t) {
@@ -76,7 +77,7 @@ public final class PdfRasterizer {
         Object document = null;
         try {
             document = loadDocument(pdf.toFile());
-            Class<?> pdDocumentClass = Class.forName("org.apache.pdfbox.pdmodel.PDDocument");
+            Class<?> pdDocumentClass = Class.forName(ORG_APACHE_PDFBOX_PDMODEL_PDDOCUMENT);
             Class<?> rendererClass = Class.forName("org.apache.pdfbox.rendering.PDFRenderer");
 
             Object renderer = rendererClass.getConstructor(pdDocumentClass).newInstance(document);
@@ -104,7 +105,7 @@ public final class PdfRasterizer {
         Object document = null;
         try {
             document = loadDocument(pdf.toFile());
-            Class<?> pdDocumentClass = Class.forName("org.apache.pdfbox.pdmodel.PDDocument");
+            Class<?> pdDocumentClass = Class.forName(ORG_APACHE_PDFBOX_PDMODEL_PDDOCUMENT);
             Class<?> rendererClass = Class.forName("org.apache.pdfbox.rendering.PDFRenderer");
 
             int pageCount = (int) pdDocumentClass.getMethod("getNumberOfPages").invoke(document);
@@ -134,7 +135,7 @@ public final class PdfRasterizer {
             return loaderClass.getMethod("loadPDF", File.class).invoke(null, file);
         } catch (ClassNotFoundException notV3) {
             // PDFBox 2.x
-            Class<?> pdDocumentClass = Class.forName("org.apache.pdfbox.pdmodel.PDDocument");
+            Class<?> pdDocumentClass = Class.forName(ORG_APACHE_PDFBOX_PDMODEL_PDDOCUMENT);
             return pdDocumentClass.getMethod("load", File.class).invoke(null, file);
         }
     }

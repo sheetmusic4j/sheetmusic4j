@@ -25,6 +25,7 @@ import javafx.scene.layout.Priority;
  * sibling image with its own zoom controls.
  */
 public final class PreviewPane {
+    private static final String PREVIEW = "Preview";
 
     private final PDFView pdfView = new PDFView();
     private final ImageView imageView = new ImageView();
@@ -43,7 +44,7 @@ public final class PreviewPane {
         imageScroll.setPannable(true);
         imageScroll.addEventFilter(ScrollEvent.SCROLL, this::handleImageScroll);
         imageToolbar = buildImageToolbar();
-        pane.setTop(Ui.sectionTitle("Preview"));
+        pane.setTop(Ui.sectionTitle(PREVIEW));
     }
 
     public BorderPane node() {
@@ -59,7 +60,7 @@ public final class PreviewPane {
         try (InputStream in = Files.newInputStream(pdf)) {
             pdfView.load(in);
         }
-        pane.setTop(Ui.sectionTitle("Preview"));
+        pane.setTop(Ui.sectionTitle(PREVIEW));
         pane.setCenter(pdfView);
     }
 
@@ -101,7 +102,7 @@ public final class PreviewPane {
 
         HBox spacer = new HBox();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        Node title = Ui.sectionTitle("Preview");
+        Node title = Ui.sectionTitle(PREVIEW);
         HBox bar = new HBox(8, title, spacer, zoomOut, zoomIn, zoomReset, zoomLabel);
         bar.setPadding(new Insets(4));
         return bar;

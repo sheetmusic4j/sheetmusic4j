@@ -59,6 +59,7 @@ import com.sheetmusic4j.core.model.Tuplet;
  * machine producer).
  */
 public final class LilyPondWriter implements ScoreWriter {
+    private static final String TREBLE = "treble";
 
     /** LilyPond version declared at the top of emitted files. */
     private static final String LILY_VERSION = "2.24.0";
@@ -704,10 +705,10 @@ public final class LilyPondWriter implements ScoreWriter {
 
     private static String clefName(Clef clef) {
         if (clef == null) {
-            return "treble";
+            return TREBLE;
         }
         return switch (clef.sign()) {
-            case G -> "treble";
+            case G -> TREBLE;
             case F -> "bass";
             case C -> switch (clef.line()) {
                 case 1 -> "soprano";
@@ -719,7 +720,7 @@ public final class LilyPondWriter implements ScoreWriter {
             };
             case PERCUSSION -> "percussion";
             case TAB -> "tab";
-            case NONE -> "treble";
+            case NONE -> TREBLE;
         };
     }
 

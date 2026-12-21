@@ -71,6 +71,8 @@ import com.sheetmusic4j.core.model.Tuplet;
  * dots, ties). Unknown elements are ignored leniently.
  */
 public final class MusicXmlReader implements ScoreReader {
+    private static final String PLACEMENT = "placement";
+    private static final String PRINT_OBJECT = "print-object";
 
     /**
      * Set of {@code <credit-type>} values recognised as creator roles when we
@@ -270,7 +272,7 @@ public final class MusicXmlReader implements ScoreReader {
     private void handlePartGroup(XMLStreamReader reader, Score.Builder score,
                                  Map<Integer, PendingGroup> openGroups, int currentIndex)
             throws XMLStreamException {
-        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
+        int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
         String type = reader.getAttributeValue(null, "type");
         ParsedPartGroup parsed = readPartGroup(reader);
         if ("start".equalsIgnoreCase(type)) {
@@ -444,12 +446,12 @@ public final class MusicXmlReader implements ScoreReader {
             if (event == XMLStreamConstants.START_ELEMENT) {
                 switch (reader.getLocalName()) {
                     case "part-name" -> {
-                        namePrinted = !"no".equals(reader.getAttributeValue(null, "print-object"));
+                        namePrinted = !"no".equals(reader.getAttributeValue(null, PRINT_OBJECT));
                         String text = readText(reader);
                         name = text.isBlank() ? null : text;
                     }
                     case "part-abbreviation" -> {
-                        abbreviationPrinted = !"no".equals(reader.getAttributeValue(null, "print-object"));
+                        abbreviationPrinted = !"no".equals(reader.getAttributeValue(null, PRINT_OBJECT));
                         abbreviation = readText(reader);
                     }
                     default -> { /* ignore other score-part children */ }
@@ -480,7 +482,7 @@ public final class MusicXmlReader implements ScoreReader {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
                 if ("measure".equals(reader.getLocalName())) {
-                    int number = parseIntOr(reader.getAttributeValue(null, "number"), 0);
+                    int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 0);
                     part.addMeasure(readMeasure(reader, number, divisions, clefsByStaff, openEnding));
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT && "part".equals(reader.getLocalName())) {
@@ -704,10 +706,10 @@ public final class MusicXmlReader implements ScoreReader {
      * {@code null} for an unknown type.
      */
     private Tuplet readTuplet(XMLStreamReader reader) throws XMLStreamException {
-        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
+        int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
         String type = reader.getAttributeValue(null, "type");
         boolean bracket = !"no".equals(reader.getAttributeValue(null, "bracket"));
-        Placement placement = Placement.fromXml(reader.getAttributeValue(null, "placement"));
+        Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
         int actual = 0;
         int normal = 0;
         boolean inActual = false;
@@ -758,7 +760,7 @@ public final class MusicXmlReader implements ScoreReader {
                     }
                     case "ending" -> {
                         if ("start".equals(reader.getAttributeValue(null, "type"))) {
-                            openEnding[0] = reader.getAttributeValue(null, "number");
+                            openEnding[0] = reader.getAttributeValue(null, NUMBER);
                             measure.ending(openEnding[0]);
                         } else {
                             openEnding[0] = null; // "stop" or "discontinue": this measure is the last
@@ -877,7 +879,7 @@ public final class MusicXmlReader implements ScoreReader {
                     case "beat-type" -> beatType = parseIntOr(readText(reader), 4);
                     case "staves" -> stavesValue = parseIntOr(readText(reader), 1);
                     case "clef" -> {
-                        int staffNumber = parseIntOr(reader.getAttributeValue(null, "number"), nextClefNumber);
+                        int staffNumber = parseIntOr(reader.getAttributeValue(null, NUMBER), nextClefNumber);
                         Clef clef = readClef(reader);
                         if (clef != null) {
                             clefsByStaff.put(staffNumber, clef);
@@ -956,7 +958,7 @@ public final class MusicXmlReader implements ScoreReader {
      * only the first recognised one wins.
      */
     private Direction readDirection(XMLStreamReader reader) throws XMLStreamException {
-        Placement placement = Placement.fromXml(reader.getAttributeValue(null, "placement"));
+        Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
         DirectionType type = null;
         while (reader.hasNext()) {
             int event = reader.next();
@@ -1042,7 +1044,7 @@ public final class MusicXmlReader implements ScoreReader {
 
     private DirectionType readWedge(XMLStreamReader reader) {
         String type = reader.getAttributeValue(null, "type");
-        int number = parseIntOr(reader.getAttributeValue(null, "number"), 1);
+        int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
         DirectionType.WedgeType wedgeType = switch (type == null ? "" : type) {
             case "crescendo" -> DirectionType.WedgeType.CRESCENDO;
             case "diminuendo" -> DirectionType.WedgeType.DIMINUENDO;
@@ -1224,7 +1226,7 @@ public final class MusicXmlReader implements ScoreReader {
 
     private ParsedNote readNote(XMLStreamReader reader, int divisions, List<Pitch> graceNotes)
             throws XMLStreamException {
-        NoteParse parse = new NoteParse(!"no".equals(reader.getAttributeValue(null, "print-object")));
+        NoteParse parse = new NoteParse(!"no".equals(reader.getAttributeValue(null, PRINT_OBJECT)));
         while (reader.hasNext()) {
             int event = reader.next();
             if (event == XMLStreamConstants.START_ELEMENT) {
@@ -1330,7 +1332,7 @@ public final class MusicXmlReader implements ScoreReader {
 
         private void slur(XMLStreamReader reader) {
             int number = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
-            Placement placement = Placement.fromXml(reader.getAttributeValue(null, "placement"));
+            Placement placement = Placement.fromXml(reader.getAttributeValue(null, PLACEMENT));
             String slurType = reader.getAttributeValue(null, "type");
             if ("start".equals(slurType)) {
                 slurs.add(new Slur(number, Slur.Type.START, placement));
@@ -1390,7 +1392,7 @@ public final class MusicXmlReader implements ScoreReader {
      * entry.
      */
     private Lyric readLyric(XMLStreamReader reader) throws XMLStreamException {
-        int verse = parseIntOr(reader.getAttributeValue(null, "number"), 1);
+        int verse = parseIntOr(reader.getAttributeValue(null, NUMBER), 1);
         if (verse < 1) {
             verse = 1;
         }
